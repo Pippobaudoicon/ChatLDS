@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { UI_TEXT } from "@/components/chat/i18n";
 import { LegalMailLink, LegalPageLayout } from "@/components/legal/LegalPageLayout";
+import { WithdrawConsentButton } from "@/components/legal/WithdrawConsentButton";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | ChatLDS",
@@ -88,6 +89,31 @@ export default function PrivacyPolicyPage() {
             </p>
           </Section>
 
+          <Section id="consent" title="Your Consent">
+            <p className={P}>
+              We process what your messages reveal about your beliefs only with
+              your explicit consent (GDPR Article 9(2)(a)). On the website,
+              before you send your first message, ChatLDS shows a separate
+              checkbox, not ticked in advance, asking for this consent; you can
+              chat only after ticking it and pressing Continue. This applies to
+              guests and to signed-in users, however the account was created.
+              We record when you gave consent and which version of this policy
+              it was given under, linked to your account or, for guests, to the
+              guest identifier in this browser. A guest who later creates an
+              account is asked again. The Android app does not ask for this
+              consent yet.
+            </p>
+            <p className={P}>
+              You can withdraw your consent at any time with the button below,
+              in the browser where you use ChatLDS (signed in, it applies to
+              your account). Withdrawing does not affect processing that took
+              place before, and ChatLDS will ask again before you send another
+              message. It does not delete what is already stored: to remove it,
+              delete your conversations or your account, or write to us.
+            </p>
+            <WithdrawConsentButton />
+          </Section>
+
           <Section id="information-we-collect" title="Information We Collect">
             <h3 className={H3}>Account information</h3>
             <p className={P}>
@@ -159,8 +185,9 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={H3}>Settings</h3>
             <p className={P}>
-              Our database stores your default response style and your progress
-              through the introductory tour. Your interface language, search
+              Our database stores your default response style, your progress
+              through the introductory tour, and your consent record (described
+              above). Your interface language, search
               mode, and selected sources are stored on your device (in the
               browser&apos;s local storage, or in the Android app&apos;s
               private storage) and sent with each request.
@@ -208,15 +235,16 @@ export default function PrivacyPolicyPage() {
                 version of your memory (and your full memory when the assistant
                 needs it), and the retrieved passages are sent through Vercel AI
                 Gateway to the third-party AI model provider that writes the
-                answer. We use a gateway model setting whose underlying model can
-                change over time; answers are currently written by Claude Haiku
-                5.5, made by Anthropic. Other AI model calls also receive your
-                question or the conversation to detect its language and
-                translate or rephrase it for searching, to suggest follow-up
-                questions, and to write memory summaries; these calls also go
-                through Vercel AI Gateway to third-party providers and may use
-                different models. Write to us to know which models and providers
-                are currently in use.
+                answer. Other AI model calls also receive your question or the
+                conversation to detect its language and translate or rephrase
+                it for searching, to suggest follow-up questions, and to write
+                memory summaries. The models we currently use are: Claude Haiku
+                5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
+                by DeepSeek, for memory summaries; and the free version of NVIDIA
+                Nemotron 3.5 Lightning, served by NVIDIA, for follow-up
+                suggestions. Vercel AI Gateway chooses which company hosts each
+                request, and we may change models over time. Write to us to know
+                which models and providers are currently in use.
               </li>
               <li>
                 <strong className={B}>Voyage AI</strong> receives the text of
@@ -255,7 +283,9 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               ChatLDS does not use your conversations to train AI models.
               Whether an AI provider keeps or uses the data it receives is
-              governed by that provider&apos;s terms.
+              governed by that provider&apos;s terms. In particular, Vercel
+              states that the provider of the free model used for follow-up
+              suggestions may retain prompts for model improvement.
             </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for
@@ -371,11 +401,12 @@ export default function PrivacyPolicyPage() {
                 account; they expire on their own, as described above.
               </li>
               <li>
-                The conversation list kept in your browser&apos;s local storage
-                and the pages cached by the service worker are not cleared when
-                you sign out or delete your account. To remove them, clear this
-                site&apos;s data in your browser settings. The Android app
-                deletes its cached conversation list when you sign out.
+                When you sign out or delete your account on the website, the
+                browser you do it in clears the conversation list kept in local
+                storage and the pages cached by the service worker. Other
+                browsers you used keep their copies until you sign out there or
+                clear this site&apos;s data. The Android app deletes its cached
+                conversation list when you sign out.
               </li>
             </ul>
             <p className={P}>
@@ -407,8 +438,11 @@ export default function PrivacyPolicyPage() {
               Area, the United Kingdom, and Switzerland, you may have the right
               to access, correct, delete, restrict, or object to the processing
               of your personal data, to receive a copy of it in a portable
-              format, and to withdraw consent where processing is based on
-              consent. You can also lodge a complaint with your local data
+              format, and to withdraw your consent (see{" "}
+              <a href="#consent" className={A}>
+                Your Consent
+              </a>
+              ). You can also lodge a complaint with your local data
               protection authority.
             </p>
             <p className={P}>

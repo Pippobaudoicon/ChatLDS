@@ -44,7 +44,10 @@ Read this first before deep code exploration.
 - Language selector: UI-only language preference. Users can pick only the languages with UI copy: English, Italian, Spanish (`SELECTABLE_UI_LANGUAGES` in `src/components/chat/i18n.ts`, derived from `UI_TEXT`). French, Portuguese, and German remain valid `UiLanguage` values in the types and API schemas (unchanged for clients such as the mobile app) but are hidden from the selector until they have copy; a stored pick of one of them is ignored in favor of the device language. Adding a `locales/<lang>.ts` file and its `UI_TEXT` entry makes a language selectable.
 - Installable PWA: web manifest (`src/app/manifest.ts`), service worker
   (`public/sw.js` — network-first navigation with an offline `/chat` fallback,
-  stale-while-revalidate for static assets), and install prompts
+  stale-while-revalidate for static assets; `ServiceWorkerRegistration` empties
+  every Cache Storage cache and removes the `chat:conversations:*` sidebar
+  caches from localStorage when the URL has `signed_out`, i.e. after sign-out
+  and account deletion), and install prompts
   (`src/components/pwa/`): Android `beforeinstallprompt`, iOS Add-to-Home-Screen
   instructions. The mobile shell (`AppShell.tsx`) adds a swipe-open sidebar drawer
   and safe-area-aware layout.
@@ -332,11 +335,24 @@ Read this first before deep code exploration.
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
 - `GET /api/settings`
-  - Auth required. Returns the user's persistent preferences
-    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`).
+  - Signed-in user or guest (guest cookie). Returns the persistent preferences
+    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`,
+    `sensitiveDataConsent: { version, consentedAt } | null`).
 - `PUT /api/settings`
-  - Auth required. Updates whichever preferences are present (default response
-    style and/or onboarding tour state); at least one field is required.
+  - Signed-in user or guest. Updates whichever preferences are present (default
+    response style, onboarding tour state, `sensitiveDataConsent: true|false`);
+    at least one field is required. `true` stores now + `PRIVACY_POLICY_VERSION`
+    (`src/lib/db/user-settings.ts`, the policy's "Last updated" date); `false`
+    clears both (withdrawal).
+- Sensitive-data consent (GDPR art. 9, explicit consent): the web chat
+  (`ChatInterface`) shows `SensitiveDataConsent` (unticked checkbox + Continue)
+  instead of the composer until consent is stored; submit, retry, regenerate
+  and suggestions are no-ops without it, the onboarding tour waits for it
+  (`chat:consent-given` event), and `/search` redirects to `/chat`. Covers
+  guests (keyed by guest id; a guest who signs up is asked again), email,
+  Google and One Tap sign-ups, and existing users. Withdrawal: button on
+  `/privacy-policy#consent` (`WithdrawConsentButton`). Not enforced by
+  `/api/chat`, so native app builds without the consent step keep working.
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
@@ -360,7 +376,9 @@ Read this first before deep code exploration.
     it (Clerk, AI Gateway models, Voyage, vector DB, Neon, Upstash, Vercel,
     Stripe), memory, feedback, voice features, cookies, retention and GDPR
     rights. It names the data controller and the model currently behind the
-    answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model).
+    answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
+    (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
+    the legal basis (explicit consent) and the withdrawal button.
     Update it in the same PR as any change to collected data, processors or
     that answer model.
 - Unofficial notice: `app.unofficial` in the locales ("ChatLDS is an
@@ -392,7 +410,9 @@ Read this first before deep code exploration.
 - `rag_user_settings`
   - Owner (`clerk_user_id`) primary key, `default_response_style`,
     `onboarding_status` (`pending|completed|skipped`), `onboarding_step`
-    (resume point), timestamps. Persistent per-user preferences, kept separate
+    (resume point), `sensitive_data_consent_at` + `sensitive_data_consent_version`
+    (explicit art. 9 consent; null = not given or withdrawn; migration
+    `0011_cuddly_spitfire.sql`), timestamps. Persistent per-user preferences, kept separate
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
@@ -755,6 +775,8 @@ Reference template: `.env.example`.
   - `src/lib/chat/rate-limit.ts` (plan-aware chat limiter + guest per-IP cap, 429 response)
   - `src/lib/chat/resumable-stream.ts` (`resumable-stream/generic` Upstash adapter)
   - `migrations/0010_sad_pestilence.sql` (conversation generation-state columns)
+  - `migrations/0011_cuddly_spitfire.sql` (sensitive-data consent columns on
+    `rag_user_settings`; apply before deploying the code that reads them)
   - `scripts/test/chat-lifecycle.test.ts` (pure lifecycle regression suite)
   - `scripts/test/chat-turn.test.ts` (per-turn helpers; `pnpm run test:chat-turn`)
 - Onboarding tour (first-visit guided tutorial, issue #12):

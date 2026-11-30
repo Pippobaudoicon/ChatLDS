@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.114
+
+- **Explicit consent for religious data (GDPR art. 9(2)(a)).** Before the first message
+  the web chat shows a separate, unticked checkbox (EN/IT/ES, links the policy) with a
+  Continue button in place of the composer; nothing is sent until it is saved. Covers
+  guests, email/Google/One Tap sign-ups and existing users; the onboarding tour waits for
+  it and `/search` redirects to `/chat` without it. Stored server-side with time and
+  policy version (`rag_user_settings.sensitive_data_consent_at/_version`, migration
+  `0011_cuddly_spitfire.sql`) through `GET/PUT /api/settings`
+  (`sensitiveDataConsent`). Withdrawal: button on `/privacy-policy#consent`. Not enforced
+  in `/api/chat`, so existing native app builds keep working (see `docs/MOBILE.md`).
+- **Browser data cleared on sign-out and account deletion:** on `?signed_out` the site
+  removes the `chat:conversations:*` sidebar caches from localStorage and empties the
+  service worker's caches.
+- **Privacy policy:** legal basis is explicit consent, with how it is asked, recorded and
+  withdrawn; current models (answers Claude Haiku 5.5, memory DeepSeek V4.1 Flash,
+  follow-ups the free NVIDIA Nemotron 3.5 Lightning, whose provider may retain prompts
+  for model improvement per Vercel); browser data now cleared on sign-out/deletion.
+
 ## 0.12.113
 
 - **Privacy policy rewritten from the code** (web + Android app): account data (Clerk),

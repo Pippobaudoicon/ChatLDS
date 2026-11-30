@@ -64,6 +64,15 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   skips the ticket and sends it straight to `/billing`; if it is signed in as a
   different user, it stays on that account's home (no purchase on the wrong
   account). Consumed by `../chatlds-app`.
+- **Sensitive-data consent** (0.12.114, GDPR art. 9) — `GET /api/settings` now also
+  returns `sensitiveDataConsent: { version: string, consentedAt: string } | null`;
+  `PUT /api/settings` accepts `{ "sensitiveDataConsent": true }` (record: server stamps
+  now + policy version) or `false` (withdraw), alone or with the other fields. The web
+  chat asks before the first message; the server does **not** reject chats without
+  consent, so current app builds keep working, but app-only users are not asked until
+  the apps show the same step (unticked checkbox, link to the policy, block sending
+  until `true` is saved, a withdraw action in Settings). The Android `UserSettings`
+  model decodes with `ignoreUnknownKeys`, so the extra field is safe.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
 
 ## Copied types

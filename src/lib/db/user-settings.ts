@@ -11,10 +11,21 @@ import {
   type OnboardingStatus,
 } from "@/lib/onboarding/steps";
 
+// The privacy policy's "Last updated" date (src/app/privacy-policy/page.tsx).
+// Stored with each consent so we know which text the user agreed to.
+export const PRIVACY_POLICY_VERSION = "2026-11-30";
+
+export interface SensitiveDataConsent {
+  version: string;
+  consentedAt: string; // ISO 8601
+}
+
 export interface UserPreferences {
   defaultResponseStyle: ResponseStyleId;
   onboardingStatus: OnboardingStatus;
   onboardingStep: number;
+  // Explicit GDPR art. 9 consent; null = never given or withdrawn.
+  sensitiveDataConsent: SensitiveDataConsent | null;
 }
 
 /**
@@ -33,7 +44,33 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
       : DEFAULT_RESPONSE_STYLE,
     onboardingStatus: row ? coerceOnboardingStatus(row.onboardingStatus) : "pending",
     onboardingStep: row ? Math.max(0, row.onboardingStep) : 0,
+    sensitiveDataConsent:
+      row?.sensitiveDataConsentAt && row.sensitiveDataConsentVersion
+        ? {
+            version: row.sensitiveDataConsentVersion,
+            consentedAt: row.sensitiveDataConsentAt.toISOString(),
+          }
+        : null,
   };
+}
+
+/**
+ * Record (true) or withdraw (false) the explicit consent to process sensitive
+ * data, creating the settings row if needed. Giving it stamps the current time
+ * and policy version; withdrawing clears both.
+ */
+export async function setSensitiveDataConsent(userId: string, given: boolean): Promise<void> {
+  const db = getDb();
+  const consent = given
+    ? { sensitiveDataConsentAt: new Date(), sensitiveDataConsentVersion: PRIVACY_POLICY_VERSION }
+    : { sensitiveDataConsentAt: null, sensitiveDataConsentVersion: null };
+  await db
+    .insert(userSettings)
+    .values({ clerkUserId: userId, ...consent })
+    .onConflictDoUpdate({
+      target: userSettings.clerkUserId,
+      set: { ...consent, updatedAt: new Date() },
+    });
 }
 
 /**
