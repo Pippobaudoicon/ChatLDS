@@ -78,6 +78,13 @@
       "when": 1784023150821,
       "tag": "0010_sad_pestilence",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796051593824,
+      "tag": "0012_play_subscriptions",
+      "breakpoints": true
     }
   ]
 }
