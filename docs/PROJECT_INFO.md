@@ -359,8 +359,10 @@ Read this first before deep code exploration.
     what the web and Android apps really collect and which providers receive
     it (Clerk, AI Gateway models, Voyage, vector DB, Neon, Upstash, Vercel,
     Stripe), memory, feedback, voice features, cookies, retention and GDPR
-    rights. Update it in the same PR as any change to collected data or
-    processors.
+    rights. It names the data controller and the model currently behind the
+    answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model).
+    Update it in the same PR as any change to collected data, processors or
+    that answer model.
 - Unofficial notice: `app.unofficial` in the locales ("ChatLDS is an
   independent, unofficial project...") shows under the composer on an empty
   chat (where the "AI can make mistakes" line shows once there are messages),

@@ -13,7 +13,9 @@
   storage, chat pages in the service-worker cache; neither is cleared on sign-out or account
   deletion), the search filters the vector DB receives, the full memory the assistant can
   read, guest-cookie and usage-counter lifetimes, and third-party checkout/bot-protection
-  scripts.
+  scripts. It names the data controller (Tommaso Lo Piparo, an individual; no postal address)
+  and says chat content goes through Vercel AI Gateway to third-party model providers that
+  may change, answers currently by Claude Haiku 5.5 (Anthropic).
 - **`/delete-account` copy (EN/IT/ES) made true:** short-lived technical data is tied to the
   account ID and expires on its own instead of "not linked to your profile"; the page names
   the Android app only (no iOS app is released).

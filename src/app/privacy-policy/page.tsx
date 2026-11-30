@@ -64,7 +64,9 @@ export default function PrivacyPolicyPage() {
             account and the same servers. It describes what the service
             actually does today. ChatLDS is an independent, unofficial project
             and is not operated by The Church of Jesus Christ of Latter-day
-            Saints.
+            Saints. It is run by Tommaso Lo Piparo, an individual, who is the
+            data controller for the personal data described here (&quot;we&quot;
+            in this policy).
           </p>
 
           <Section id="sensitive-data" title="Your Questions May Reveal Your Beliefs">
@@ -204,15 +206,17 @@ export default function PrivacyPolicyPage() {
                 <strong className={B}>AI models, through Vercel AI Gateway.</strong>{" "}
                 Your question, the recent messages of the conversation, a short
                 version of your memory (and your full memory when the assistant
-                needs it), and the retrieved passages are sent to the AI model
-                that writes the answer. Other AI model calls also
-                receive your question or the conversation to detect its
-                language and translate or rephrase it for searching, to suggest
-                follow-up questions, and to write memory summaries. These
-                models are provided by third-party AI companies: the gateway
-                forwards each request to a company that hosts the chosen model.
-                We may change models over time; write to us to know which
-                providers are currently in use.
+                needs it), and the retrieved passages are sent through Vercel AI
+                Gateway to the third-party AI model provider that writes the
+                answer. We use a gateway model setting whose underlying model can
+                change over time; answers are currently written by Claude Haiku
+                5.5, made by Anthropic. Other AI model calls also receive your
+                question or the conversation to detect its language and
+                translate or rephrase it for searching, to suggest follow-up
+                questions, and to write memory summaries; these calls also go
+                through Vercel AI Gateway to third-party providers and may use
+                different models. Write to us to know which models and providers
+                are currently in use.
               </li>
               <li>
                 <strong className={B}>Voyage AI</strong> receives the text of
@@ -433,7 +437,8 @@ export default function PrivacyPolicyPage() {
 
           <Section id="contact" title="Contact">
             <p className={P}>
-              For privacy questions, data access or deletion requests, write to{" "}
+              The data controller is Tommaso Lo Piparo. For privacy questions,
+              data access or deletion requests, write to{" "}
               <LegalMailLink accent="emerald" />.
             </p>
           </Section>
