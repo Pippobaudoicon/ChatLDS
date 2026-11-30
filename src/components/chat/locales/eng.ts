@@ -6,6 +6,8 @@ export const eng = {
     logIn: "Log in",
     closeSidebar: "Close sidebar",
     account: "Account",
+    unofficial:
+      "ChatLDS is an independent, unofficial project. It is not affiliated with, sponsored or endorsed by The Church of Jesus Christ of Latter-day Saints.",
   },
   sidebar: {
     newChat: "New Chat",

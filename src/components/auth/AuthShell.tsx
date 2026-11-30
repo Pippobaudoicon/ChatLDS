@@ -130,14 +130,8 @@ function FormSkeleton() {
 function BrandMark({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      {/* White silhouette of the logo: the teal/purple original disappears on dark surfaces. */}
-      <Image
-        src="/icons/logo-no-bg.png"
-        alt=""
-        width={28}
-        height={28}
-        className="brightness-0 invert"
-      />
+      {/* White mark: the purple/teal colour mark disappears on dark surfaces. */}
+      <Image src="/icons/logo-mark-white.png" alt="" width={28} height={28} unoptimized />
       <span className="font-brand text-lg font-semibold tracking-[-0.025em]">ChatLDS</span>
     </div>
   );
@@ -190,7 +184,7 @@ function FlowingLines() {
 }
 
 export async function AuthShell({ mode }: { mode: "sign-in" | "sign-up" }) {
-  const t = UI_TEXT[await deviceLanguage()].auth;
+  const { auth: t, app } = UI_TEXT[await deviceLanguage()];
   // <html>/<body> are overflow-hidden for the app shell, so the auth page
   // scrolls inside its own viewport-height container (long sign-up on phones).
   return (
@@ -253,6 +247,7 @@ export async function AuthShell({ mode }: { mode: "sign-in" | "sign-up" }) {
               </Link>
               {t.privacyAfter}
             </p>
+            <p className="text-xs text-muted-foreground/70">{app.unofficial}</p>
           </div>
         </div>
       </section>

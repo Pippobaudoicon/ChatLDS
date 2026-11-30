@@ -6,6 +6,8 @@ export const spa = {
     logIn: "Iniciar sesión",
     closeSidebar: "Cerrar barra lateral",
     account: "Cuenta",
+    unofficial:
+      "ChatLDS es un proyecto independiente y no oficial. No está afiliado, patrocinado ni respaldado por La Iglesia de Jesucristo de los Santos de los Últimos Días.",
   },
   sidebar: {
     newChat: "Nueva chat",

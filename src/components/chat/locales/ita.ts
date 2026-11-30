@@ -6,6 +6,8 @@ export const ita = {
     logIn: "Accedi",
     closeSidebar: "Chiudi barra laterale",
     account: "Account",
+    unofficial:
+      "ChatLDS è un progetto indipendente e non ufficiale. Non è affiliato, sponsorizzato né approvato dalla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni.",
   },
   sidebar: {
     newChat: "Nuova chat",

@@ -863,12 +863,8 @@ export function ChatInterface({
             />
           )}
           {composer}
-          <p
-            className={`mt-1.5 text-center text-[11px] text-muted-foreground/60 ${
-              isEmptyChat ? "hidden" : ""
-            }`}
-          >
-            {text.chat.disclaimer}
+          <p className="mt-1.5 text-balance text-center text-[11px] text-muted-foreground/60">
+            {isEmptyChat ? text.app.unofficial : text.chat.disclaimer}
           </p>
         </div>
       </div>

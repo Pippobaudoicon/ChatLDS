@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.113
+
+- **Privacy policy rewritten from the code** (web + Android app): account data (Clerk),
+  stored chats, guest chats, memory, feedback, settings, usage limits, payments (Clerk
+  Billing + Stripe), technical logs, the providers that receive chat content (AI Gateway
+  models, Voyage, vector DB, Neon, Upstash, Vercel), Android dictation and read aloud,
+  the experimental web voice chat, cookies/local storage/analytics, retention and deletion,
+  international transfers, GDPR rights, and a section on religious beliefs as special-category
+  data (GDPR art. 9). English only, as before.
+- **"Independent, unofficial project" notice** (EN/IT/ES, `app.unofficial`): under the
+  composer on an empty chat, under the sign-in/sign-up form, and in the legal-page footer.
+- **New logo.** Favicons, Apple touch icon, PWA manifest icons, the sidebar and sign-in
+  marks and the legal-page header (was a "C" placeholder) use the Liahona-around-a-spark
+  logo from `chatlds-app/design/brand`. Old icon files keep their URLs with the new image.
+  No API change; the native apps are unaffected.
+
 ## 0.12.111
 
 - **Public account-deletion page at `/delete-account`** (Google Play "delete account URL").

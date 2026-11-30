@@ -55,10 +55,15 @@ Read this first before deep code exploration.
   the greeting above it and three suggestion cards below it. The composer shows
   the response-style picker (icon + label pill that opens an upward menu of
   described styles with a "Use for new chats" checkbox) and the Super toggle.
-- Branding: the logo is `public/icons/logo-no-bg.png`, shown as a white
-  silhouette on the (always dark) UI: the sidebar uses the pre-rendered 96px
-  `logo-mark-white.png` (eager, no CSS filter), the sign-in page recolors the
-  original with `brightness-0 invert`. The mobile drawer only moves initial
+- Branding: the logo is the Liahona-around-a-spark mark whose masters live in
+  `chatlds-app/design/brand` (owner-approved, never redrawn here). Favicons
+  (`src/app/favicon.ico` 16/32/48, `public/icons/icon0.svg`, `icon1.png`),
+  the Apple touch icon and the PWA manifest icons are the full purple tile
+  (`icon-full.svg`); on the (always dark) UI the sidebar, sign-in pages and
+  legal-page header show the pre-rendered 96px white mark
+  `public/icons/logo-mark-white.png` (no CSS filter). Older files kept at
+  their URLs (`logo.png`, `logo-no-bg.png`, `icon-*.png`, `maskable-*`) hold
+  the new logo too. The mobile drawer only moves initial
   focus inside on keyboard opens (no focus ring on the logo on touch); the
   "ChatLDS" wordmark uses Fraunces via the `font-brand` utility (rest of the UI
   is Geist). On desktop the top-bar wordmark and new-chat icon hide while the
@@ -350,6 +355,17 @@ Read this first before deep code exploration.
     signed-in users confirms, calls this endpoint, then signs out to
     `/delete-account?deleted=1&signed_out=1` (confirmation; `signed_out` burns
     the remember-me cookie). Linked from the privacy policy and legal footer.
+  - `/privacy-policy` (English, `src/app/privacy-policy/page.tsx`) describes
+    what the web and Android apps really collect and which providers receive
+    it (Clerk, AI Gateway models, Voyage, vector DB, Neon, Upstash, Vercel,
+    Stripe), memory, feedback, voice features, cookies, retention and GDPR
+    rights. Update it in the same PR as any change to collected data or
+    processors.
+- Unofficial notice: `app.unofficial` in the locales ("ChatLDS is an
+  independent, unofficial project...") shows under the composer on an empty
+  chat (where the "AI can make mistakes" line shows once there are messages),
+  under the sign-in/sign-up form, and in the legal-page footer
+  (`LegalPageLayout` `notice` prop).
 - `POST /api/billing/handoff`
   - Real Clerk user only (cookie or bearer; `401 { error }` otherwise). Mints a
     60s single-use Clerk sign-in token and returns `{ url }` =
