@@ -353,10 +353,10 @@ export const spa = {
     eyebrow: "Cuenta",
     title: "Elimina tu cuenta",
     description:
-      "Cómo eliminar de forma definitiva tu cuenta de ChatLDS y los datos guardados con ella, desde el sitio web o desde las apps de ChatLDS.",
+      "Cómo eliminar de forma definitiva tu cuenta de ChatLDS y los datos guardados con ella, desde el sitio web o desde la app de ChatLDS para Android.",
     appTitle: "A qué app se aplica",
     appBody:
-      "Esta página se refiere a ChatLDS: chatlds.it y las apps de ChatLDS para Android e iOS, desarrolladas por ChatLDS. La misma cuenta sirve en todas, así que eliminarla aquí también la elimina en las apps.",
+      "Esta página se refiere a ChatLDS: chatlds.it y la app de ChatLDS para Android, desarrolladas por ChatLDS. La misma cuenta sirve en ambas, así que eliminarla aquí también la elimina en la app.",
     howTitle: "Cómo eliminar tu cuenta",
     howSteps: [
       "Inicia sesión en esta página con la cuenta que quieres eliminar.",
@@ -378,7 +378,7 @@ export const spa = {
     keptTitle: "Qué se puede conservar",
     keptItems: [
       "Los registros de pago y las facturas de compras Pro anteriores los conservan nuestros proveedores de pago (Clerk Billing y Stripe) durante el tiempo que exija la normativa fiscal y contable. ChatLDS no guarda datos de tarjetas.",
-      "Los datos técnicos temporales (contadores de uso, cookies de acceso y registros del servidor) no están vinculados a tu perfil y caducan solos.",
+      "Los datos técnicos temporales no se eliminan con la cuenta, pero caducan solos: los contadores de uso, vinculados al ID de tu cuenta, al terminar su periodo de límite, y los tokens de \"mantener la sesión\" que queden en otros navegadores, en un plazo de un año. Los registros del servidor los conserva nuestro proveedor de alojamiento según su propia configuración.",
     ],
     signInPrompt: "Inicia sesión para eliminar tu cuenta. Volverás a esta página.",
     signIn: "Iniciar sesión",

@@ -112,7 +112,8 @@ export default function PrivacyPolicyPage() {
             <h3 className={H3}>Using ChatLDS without an account</h3>
             <p className={P}>
               On the website you can chat as a guest. We then set a cookie with
-              a random identifier and store your guest chats under it. If you
+              a random identifier (kept for up to one year) and store your guest
+              chats under it. If you
               later sign up or sign in on the same browser, those chats are
               moved to your account. To limit abuse, guest requests are also
               counted by IP address.
@@ -137,8 +138,9 @@ export default function PrivacyPolicyPage() {
               These summaries are written by an AI model from your conversations
               and feedback, automatically on a regular schedule and, on paid
               plans, when you ask for a refresh. A short version is added to the
-              instructions the AI model receives with each of your questions.
-              You can see your memory on the{" "}
+              instructions the AI model receives with each of your questions,
+              and the assistant can read your full memory when it needs more
+              detail. You can see your memory on the website&apos;s{" "}
               <Link href="/memory" className={A}>
                 Memory page
               </Link>
@@ -168,7 +170,9 @@ export default function PrivacyPolicyPage() {
               make in a period of time. To enforce it we keep counters of your
               recent requests, linked to your account or guest identifier (and,
               for guests, also to your IP address). The counters expire
-              automatically shortly after the limit period ends.
+              automatically when the limit period ends (for guests the period
+              is 30 days), and a saved copy of your latest usage numbers
+              expires after one day.
             </p>
 
             <h3 className={H3}>Payments</h3>
@@ -199,8 +203,9 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className={B}>AI models, through Vercel AI Gateway.</strong>{" "}
                 Your question, the recent messages of the conversation, a short
-                version of your memory, and the retrieved passages are sent to
-                the AI model that writes the answer. Other AI model calls also
+                version of your memory (and your full memory when the assistant
+                needs it), and the retrieved passages are sent to the AI model
+                that writes the answer. Other AI model calls also
                 receive your question or the conversation to detect its
                 language and translate or rephrase it for searching, to suggest
                 follow-up questions, and to write memory summaries. These
@@ -215,9 +220,11 @@ export default function PrivacyPolicyPage() {
                 (embeddings) and to rank the passages found by relevance.
               </li>
               <li>
-                <strong className={B}>Vector database</strong> (Pinecone, or
-                Qdrant as an alternative) receives those numeric
-                representations, not your text, and returns matching passages.
+                <strong className={B}>Vector database</strong> (Qdrant or
+                Pinecone) receives those numeric representations and search
+                filters taken from your question, such as a scripture book and
+                chapter or a conference speaker and year, but not the text of
+                your question, and returns matching passages.
               </li>
               <li>
                 <strong className={B}>Neon</strong> hosts the database with your
@@ -314,8 +321,14 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className={B}>Local storage</strong> remembers your
                 language, search mode, sources, and which tips and prompts you
-                have already seen. The website&apos;s service worker caches
-                pages and static files so the site loads faster and can open
+                have already seen. It also keeps a copy of your conversation
+                list, including conversation titles, so the sidebar appears
+                quickly.
+              </li>
+              <li>
+                The website&apos;s <strong className={B}>service worker</strong>{" "}
+                keeps copies of the pages you open, including chat pages, in
+                your browser&apos;s cache, so the site loads faster and can open
                 without a connection.
               </li>
               <li>
@@ -324,9 +337,12 @@ export default function PrivacyPolicyPage() {
               </li>
             </ul>
             <p className={P}>
-              We do not use advertising or cross-site tracking cookies. The
-              Android app does not include analytics or advertising
-              libraries.
+              ChatLDS itself does not set advertising or cross-site tracking
+              cookies. When you open the payment checkout, Clerk and Stripe
+              load their own scripts, which may set their own cookies, for
+              example for fraud prevention, and sign-up may include a
+              bot-protection check run through Clerk. The Android app does not
+              include analytics or advertising libraries.
             </p>
           </Section>
 
@@ -346,8 +362,16 @@ export default function PrivacyPolicyPage() {
                 if you want them removed.
               </li>
               <li>
-                Cached search results expire after one hour, and usage counters
-                shortly after their limit period.
+                Cached search results expire after one hour. Usage counters and
+                &quot;stay signed in&quot; tokens are not deleted with your
+                account; they expire on their own, as described above.
+              </li>
+              <li>
+                The conversation list kept in your browser&apos;s local storage
+                and the pages cached by the service worker are not cleared when
+                you sign out or delete your account. To remove them, clear this
+                site&apos;s data in your browser settings. The Android app
+                deletes its cached conversation list when you sign out.
               </li>
             </ul>
             <p className={P}>
@@ -357,8 +381,8 @@ export default function PrivacyPolicyPage() {
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
               permanently deletes your conversations and messages, feedback,
-              memory, settings, and your Clerk account, and immediately cancels
-              any active paid subscription. Payment records held by Clerk and
+              memory, settings, and your Clerk account from our servers, and
+              immediately cancels any active paid subscription. Payment records held by Clerk and
               Stripe are kept according to their own terms.
             </p>
           </Section>
@@ -385,7 +409,8 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className={P}>
               Many of these you can do yourself: delete conversations from the
-              sidebar, see your memory on the Memory page, and delete your
+              sidebar, see your memory on the website&apos;s Memory page, and
+              delete your
               account. For anything else, write to us and we will answer as
               required by applicable law.
             </p>

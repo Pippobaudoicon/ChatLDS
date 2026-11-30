@@ -9,6 +9,14 @@
   the experimental web voice chat, cookies/local storage/analytics, retention and deletion,
   international transfers, GDPR rights, and a section on religious beliefs as special-category
   data (GDPR art. 9), and the 13+ audience decided for Play. English only, as before.
+  It also states what stays in the browser (the sidebar's conversation list in local
+  storage, chat pages in the service-worker cache; neither is cleared on sign-out or account
+  deletion), the search filters the vector DB receives, the full memory the assistant can
+  read, guest-cookie and usage-counter lifetimes, and third-party checkout/bot-protection
+  scripts.
+- **`/delete-account` copy (EN/IT/ES) made true:** short-lived technical data is tied to the
+  account ID and expires on its own instead of "not linked to your profile"; the page names
+  the Android app only (no iOS app is released).
 - **"Independent, unofficial project" notice** (EN/IT/ES, `app.unofficial`): under the
   composer on an empty chat, under the sign-in/sign-up form, and in the legal-page footer.
 - **New logo.** Favicons, Apple touch icon, PWA manifest icons, the sidebar and sign-in
