@@ -391,6 +391,14 @@ export default function PrivacyPolicyPage() {
             </p>
           </Section>
 
+          <Section id="children" title="Children">
+            <p className={P}>
+              ChatLDS is not intended for children under 13. If you believe a
+              child under 13 has given us personal data, contact us and we will
+              delete it.
+            </p>
+          </Section>
+
           <Section id="changes" title="Changes to This Policy">
             <p className={P}>
               When we change what we collect or who processes it, we update this
