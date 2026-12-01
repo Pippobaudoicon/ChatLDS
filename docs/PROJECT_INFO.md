@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -428,6 +428,15 @@ Read this first before deep code exploration.
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
+- `rag_play_subscriptions` (migration `0012_play_subscriptions.sql`)
+  - One row per Google Play purchase token (primary key): owner (`clerk_user_id`),
+    `account_hash` (sha256 hex of that id), `product_id`, `base_plan_id`, Google
+    `state`, `expires_at`, `entitled_until`, `auto_renewing`, `acknowledged`,
+    `replaced_by` (the newer token after an upgrade/resubscribe), `updated_at`.
+  - Written only by `syncPurchase` (`src/lib/billing/play.ts`). **Not wired yet:**
+    no route calls it, entitlements ignore the table and account deletion does not
+    touch it.
+
 Notes:
 
 - Assistant messages may include `sources_json` used by UI source panel.
@@ -726,6 +735,8 @@ Notes:
 - `CHAT_MAX_RESPONSE_SOURCES` (optional; defaults to 50) — per-turn cap on unique chunks exposed to the model and persisted/returned with the response
 - `CHAT_RATE_LIMIT_MAX_REQUESTS` (optional; defaults to 30)
 - `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used by
+  `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
 - `CLERK_BILLING_PRO_PLAN_ID` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_ID` (optional explicit Clerk Pro plan ID)
 - `CLERK_BILLING_PRO_PLAN_KEY` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_KEY` (optional Clerk Pro plan key; defaults to `pro_user`)
 - `CLERK_BILLING_PRO_PLAN_SLUG` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_SLUG` (optional; defaults include `pro_user` and `pro`)
@@ -828,6 +839,7 @@ Reference template: `.env.example`.
   - `src/components/billing/BillingContext.tsx`
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
+  - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
   - `src/app/(app)/billing/page.tsx`
   - `src/components/billing/BillingPageClient.tsx`
   - `src/components/billing/BillingActions.tsx`
@@ -836,6 +848,21 @@ Reference template: `.env.example`.
 
 - Current generation model defaults to `deepseek/deepseek-v4.1-flash` and can be overridden with `CHAT_MODEL`.
 - Clerk Billing is the subscription source of truth. Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
+- **Google Play Billing (server core only, 0.12.116).** `src/lib/billing/play.ts`
+  calls the Android Publisher API with `fetch` and a service-account RS256 JWT
+  signed with `node:crypto` (no SDK; access token cached 55 min per instance):
+  `purchases.subscriptionsv2.get` / `.cancel` and
+  `purchases.subscriptions.acknowledge`. Package `it.chatlds.app` and product
+  `chatlds_pro` are constants. `syncPurchase(token, userId?)` refetches from Google,
+  stores the row and acknowledges (the app never does). `entitled_until` is the
+  latest expiry for `ACTIVE`, `IN_GRACE_PERIOD` and `CANCELED`, otherwise null.
+  Ownership: a stored token keeps its user; a new one must match
+  `obfuscatedExternalAccountId` = sha256 hex of the Clerk user id (the app passes it
+  to `setObfuscatedAccountId`); without it, it stays with the linked/expired token's
+  user, else the first claim wins; violations throw
+  `PlayError("owned_by_other_account")`. A replaced token is turned off for good,
+  but a pending plan change leaves the old one in force. There are no routes yet,
+  so Pro is still decided by Clerk alone.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
 - Chat and search take the plan from the session token's `pla` claim via
   `has({ plan })` (`getSessionEntitlements`), never the Clerk Backend API; only
