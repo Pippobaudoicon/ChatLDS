@@ -219,10 +219,24 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={H3}>Payments</h3>
             <p className={P}>
-              Paid plans are managed with Clerk Billing, and payments are
-              processed by <strong className={B}>Stripe</strong>. ChatLDS does
-              not receive or store your full card details; we only learn which
+              Paid plans bought on the website are managed with Clerk Billing,
+              and payments are processed by{" "}
+              <strong className={B}>Stripe</strong>. ChatLDS does not receive or
+              store your full card details; for these plans we only learn which
               plan you are on and the status of your subscription.
+            </p>
+            <p className={P}>
+              For a subscription bought through{" "}
+              <strong className={B}>Google Play</strong>, Google handles the
+              payment. Our server receives a purchase token (a code identifying
+              the purchase) from the app or from Google&apos;s notifications and
+              asks Google for the details of that purchase. We store, linked to
+              your account: the purchase token, a one-way hash of your account
+              identifier, the product and plan, the subscription status, when
+              the paid period and your access end, whether it is set to renew,
+              whether the purchase has been confirmed to Google, the token of
+              any purchase that replaced it, and when we last updated the
+              record. We do not store your card details.
             </p>
 
             <h3 className={H3}>Technical logs</h3>
@@ -293,7 +307,15 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className={B}>Clerk</strong> provides sign-in, account
                 management, and billing; <strong className={B}>Stripe</strong>{" "}
-                processes payments.
+                processes payments for website plans.
+              </li>
+              <li>
+                <strong className={B}>Google Play</strong> takes payment for
+                subscriptions bought there. Our server sends Google the purchase
+                token to check a subscription, to confirm the purchase (for some
+                resubscriptions together with the hash of your account
+                identifier), and to cancel its renewal when you delete your
+                account.
               </li>
             </ul>
             <p className={P}>
@@ -401,7 +423,8 @@ export default function PrivacyPolicyPage() {
             <ul className={UL}>
               <li>
                 Account data, conversations, memory, feedback, and settings are
-                kept until you delete them or delete your account.
+                kept until you delete them or delete your account. Google Play
+                purchase records are kept until you delete your account.
               </li>
               <li>
                 Deleting a conversation removes its messages and the feedback
@@ -433,9 +456,13 @@ export default function PrivacyPolicyPage() {
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
               permanently deletes your conversations and messages, feedback,
-              memory, settings, and your Clerk account from our servers, and
-              immediately cancels any active paid subscription. Payment records held by Clerk and
-              Stripe are kept according to their own terms.
+              memory, settings, Google Play purchase records, and your Clerk
+              account from our servers, and immediately cancels any active paid
+              subscription bought on the website. A Google Play subscription
+              that is set to renew is cancelled so that it does not renew, with
+              no refund. This happens before anything is deleted: if the rest of
+              the deletion fails, renewal stays off. Payment records held by
+              Clerk, Stripe, and Google are kept according to their own terms.
             </p>
           </Section>
 

@@ -2,6 +2,7 @@
 
 import {
   CheckIcon,
+  ExternalLinkIcon,
   GaugeIcon,
   MessageSquareIcon,
   SearchIcon,
@@ -9,9 +10,11 @@ import {
 } from 'lucide-react';
 
 import { BillingActions } from '@/components/billing/BillingActions';
+import { buttonVariants } from '@/components/ui/button';
 import { uiText } from '@/components/chat/i18n';
 import { useLanguage } from '@/components/chat/language-context';
 import type { BillingEntitlements } from '@/lib/billing/entitlements';
+import { playStatus } from '@/lib/billing/play-status';
 import { UI_LANGUAGE_BCP47 } from '@/lib/types';
 import type {
   BillingUsageSnapshot,
@@ -111,6 +114,38 @@ function PlanCard({
   );
 }
 
+function PlayCard({ source, play }: {
+  source: BillingEntitlements["source"];
+  play: NonNullable<BillingEntitlements["play"]>;
+}) {
+  const { language } = useLanguage();
+  const text = uiText(language).billing.play;
+  const date = formatDate(play.expiresAt, UI_LANGUAGE_BCP47[language]);
+
+  return (
+    <section className="flex flex-col gap-4 rounded-lg border border-border/60 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="text-base font-semibold">{text.title}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          {text[playStatus(source, play)].replace("{date}", date ?? "")}
+        </p>
+        {source === "both" && (
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{text.both}</p>
+        )}
+      </div>
+      <a
+        href={`https://play.google.com/store/account/subscriptions?sku=${play.productId}&package=it.chatlds.app`}
+        target="_blank"
+        rel="noreferrer"
+        className={buttonVariants({ variant: "outline", className: "w-fit" })}
+      >
+        <ExternalLinkIcon />
+        {text.manage}
+      </a>
+    </section>
+  );
+}
+
 export function BillingPageClient({ entitlements, usage }: BillingPageClientProps) {
   const { language } = useLanguage();
   const text = uiText(language).billing;
@@ -137,12 +172,19 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
               {text.description}
             </p>
           </div>
-          <BillingActions
-            isPro={entitlements.isPro}
-            disabledReason={disabledReason}
-            labels={text.actions}
-          />
+          {/* Clerk's controls can't manage a Google Play subscription. */}
+          {entitlements.source !== "play" && (
+            <BillingActions
+              isPro={entitlements.isPro}
+              disabledReason={disabledReason}
+              labels={text.actions}
+            />
+          )}
         </header>
+
+        {entitlements.play && (
+          <PlayCard source={entitlements.source} play={entitlements.play} />
+        )}
 
         {entitlements.billingStatus === "disabled" && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
@@ -168,9 +210,12 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
           <div className="rounded-lg border border-border/60 bg-card p-5">
             <h2 className="text-sm font-medium text-muted-foreground">{text.currentPlan}</h2>
             <p className="mt-2 text-4xl font-semibold capitalize">{entitlements.plan}</p>
-            <p className="mt-3 text-sm text-muted-foreground">
-              {resetDate ? text.periodEnds.replace("{date}", resetDate) : text.noSubscription}
-            </p>
+            {/* Clerk's period: the Google Play card above has its own. */}
+            {entitlements.source !== "play" && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {resetDate ? text.periodEnds.replace("{date}", resetDate) : text.noSubscription}
+              </p>
+            )}
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-md bg-background p-3">
                 <p className="text-muted-foreground">{text.maxSources}</p>

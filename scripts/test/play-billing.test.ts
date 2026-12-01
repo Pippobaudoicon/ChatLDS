@@ -27,6 +27,7 @@ import {
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
+import { playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 
 let failures = 0;
@@ -488,6 +489,26 @@ void (async () => {
     check("401 refreshes the token; OAuth failure is `google`", refused === "google" && tokens() === before + 1);
     tokenReply = undefined;
   }
+
+  // The billing page's status line: the same state reads differently without access.
+  const status = (source: "play" | "web" | null, state: string, autoRenewing = true) =>
+    playStatus(source, {
+      productId: "chatlds_pro",
+      basePlanId: null,
+      state: `SUBSCRIPTION_STATE_${state}`,
+      expiresAt: null,
+      autoRenewing,
+    });
+  check(
+    "billing page status: renews, ends, grace, and states without access",
+    status("play", "ACTIVE") === "renews" &&
+      status("play", "CANCELED", false) === "ends" &&
+      status("play", "IN_GRACE_PERIOD") === "grace" &&
+      status(null, "ON_HOLD") === "onHold" &&
+      status("web", "PAUSED") === "paused" &&
+      status(null, "PENDING", false) === "pending" &&
+      status(null, "ACTIVE") === "inactive"
+  );
 
   // The two guarantees the real store enforces in SQL.
   let upsert = "";
