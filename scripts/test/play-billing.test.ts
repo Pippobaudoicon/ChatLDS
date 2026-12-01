@@ -27,7 +27,7 @@ import {
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
-import { offersWebCheckout, playStatus } from "@/lib/billing/play-status";
+import { hasWebPlan, offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 
 let failures = 0;
@@ -516,6 +516,14 @@ void (async () => {
       status("web", "PAUSED") === "paused" &&
       status(null, "PENDING", false) === "pending" &&
       status(null, "ACTIVE") === "inactive"
+  );
+
+  const buttons = (source: "web" | "play" | "both" | null, status = "active") =>
+    hasWebPlan({ source, subscription: { status } as never });
+  check(
+    "account window plan buttons: web, both and past due only",
+    buttons("web") && buttons("both") && buttons(null, "past_due") &&
+      !buttons("play") && !buttons(null) && !hasWebPlan(null)
   );
 
   const checkout = (state: string | null, source: "web" | null = null) =>

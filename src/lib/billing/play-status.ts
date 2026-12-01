@@ -33,3 +33,17 @@ export function offersWebCheckout({
   if (playUnknown) return false;
   return !play || !["onHold", "paused", "pending"].includes(playStatus(source, play));
 }
+
+/**
+ * Whether the Clerk account window keeps its subscription buttons. "Switch plans"
+ * there sells Pro past the check above, and shares its Clerk element key with
+ * "Manage", so only someone with a web plan to manage gets either.
+ */
+export function hasWebPlan(
+  entitlements: Pick<BillingEntitlements, "source" | "subscription"> | null
+) {
+  if (!entitlements) return false;
+  const { source, subscription } = entitlements;
+  // A past-due web plan can read as free, and still has to be cancellable.
+  return source === "web" || source === "both" || subscription.status === "past_due";
+}
