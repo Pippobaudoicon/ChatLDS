@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 type LegalPageLayoutProps = {
@@ -7,6 +8,8 @@ type LegalPageLayoutProps = {
   title: string;
   description: string;
   sidebar?: React.ReactNode;
+  /** The "independent, unofficial project" line, in the page's language. */
+  notice: string;
   children: React.ReactNode;
 };
 
@@ -40,9 +43,14 @@ function LegalNav({ focusClass }: { focusClass: string }) {
           href="/"
           className={`group inline-flex items-center gap-3 rounded-lg outline-none transition focus-visible:ring-2 ${focusClass} focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950`}
         >
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-white text-sm font-semibold text-zinc-950 shadow-sm transition group-hover:scale-[1.03]">
-            C
-          </span>
+          <Image
+            src="/icons/logo-mark-white.png"
+            alt=""
+            width={28}
+            height={28}
+            unoptimized
+            className="transition group-hover:scale-[1.03]"
+          />
           <span className="text-sm font-semibold tracking-tight text-white">
             ChatLDS
           </span>
@@ -52,10 +60,10 @@ function LegalNav({ focusClass }: { focusClass: string }) {
   );
 }
 
-function LegalFooter() {
+function LegalFooter({ notice }: { notice: string }) {
   return (
     <footer className="border-t border-white/10 bg-zinc-950/80">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 text-sm text-zinc-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-8 text-sm text-zinc-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>&copy; 2026 ChatLDS. All rights reserved.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link href="/privacy-policy" className="transition hover:text-white">
@@ -72,6 +80,9 @@ function LegalFooter() {
           </a>
         </div>
       </div>
+      <p className="mx-auto max-w-6xl px-5 pb-8 pt-4 text-xs text-zinc-500 sm:px-6">
+        {notice}
+      </p>
     </footer>
   );
 }
@@ -82,6 +93,7 @@ export function LegalPageLayout({
   title,
   description,
   sidebar,
+  notice,
   children,
 }: LegalPageLayoutProps) {
   const styles = accentStyles[accent];
@@ -120,7 +132,7 @@ export function LegalPageLayout({
         </section>
       </main>
 
-      <LegalFooter />
+      <LegalFooter notice={notice} />
     </div>
   );
 }

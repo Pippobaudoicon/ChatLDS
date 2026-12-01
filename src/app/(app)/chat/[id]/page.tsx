@@ -109,6 +109,7 @@ export default async function ConversationPage({ params }: Props) {
       }
       initialDefaultResponseStyle={prefs.defaultResponseStyle}
       initialOnboardingStatus={prefs.onboardingStatus}
+      initialSensitiveDataConsent={!!prefs.sensitiveDataConsent}
     />
   );
 }

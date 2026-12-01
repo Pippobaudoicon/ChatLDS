@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
+import { BrowserDataCleanup } from "@/components/auth/BrowserDataCleanup";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import "./globals.css";
 
@@ -83,6 +84,7 @@ export default async function RootLayout({
           <TooltipProvider>{children}</TooltipProvider>
           <InstallPrompt />
           <ServiceWorkerRegistration />
+          <BrowserDataCleanup />
           <Analytics />
           <SpeedInsights />
         </body>

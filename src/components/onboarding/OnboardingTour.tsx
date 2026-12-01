@@ -25,6 +25,14 @@ const MEMORY_SPOTLIGHT_PADDING = 14;
 // Client-side "closed once" flag so the tour never re-pops on this device even
 // if the server-side status write was lost or expired.
 const dismissedKey = (userId: string) => `onboarding:dismissed:${userId}`;
+
+// The part of GET /api/settings the tour reads.
+interface OnboardingPrefs {
+  onboardingStatus?: OnboardingStatus;
+  onboardingStep?: number;
+  sensitiveDataConsent?: unknown;
+}
+
 const REPLAY_READY_MAX_FRAMES = 180; // ~3s at 60fps for route/client hydration
 const REPLAY_READY_SELECTORS = [
   '[data-tour="composer"]',
@@ -121,6 +129,9 @@ export function OnboardingTour() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  // The tour anchors to the composer, which only exists once the user has given
+  // the sensitive-data consent (ChatInterface shows the consent card instead).
+  const [consented, setConsented] = useState(false);
 
   // Persisted status drives auto-start and whether we write terminal state.
   const persistedStatus = useRef<OnboardingStatus>("pending");
@@ -295,8 +306,9 @@ export function OnboardingTour() {
     let cancelled = false;
     fetch("/api/settings", { headers: { "Cache-Control": "no-store" } })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { onboardingStatus?: OnboardingStatus; onboardingStep?: number } | null) => {
+      .then((data: OnboardingPrefs | null) => {
         if (cancelled || !data) return;
+        setConsented(!!data.sensitiveDataConsent);
         persistedStatus.current = data.onboardingStatus ?? "pending";
         persistedStep.current = data.onboardingStep ?? 0;
         setPrefsLoaded(true); // triggers the auto-start effect below
@@ -307,9 +319,15 @@ export function OnboardingTour() {
     };
   }, [signedIn, userId]);
 
-  // Auto-start: only a pending user, only on /chat, only once.
   useEffect(() => {
-    if (!signedIn || !userId || !prefsLoaded || running || startedAuto.current) return;
+    const onConsent = () => setConsented(true);
+    window.addEventListener("chat:consent-given", onConsent);
+    return () => window.removeEventListener("chat:consent-given", onConsent);
+  }, []);
+
+  // Auto-start: only a pending, consented user, only on /chat, only once.
+  useEffect(() => {
+    if (!signedIn || !userId || !prefsLoaded || !consented || running || startedAuto.current) return;
     // A replay requested from another route owns startup. Waiting here avoids a
     // pending user's normal auto-start racing before ChatInterface has mounted.
     if (isReplayRequestedAfterNavigation()) return;
@@ -320,7 +338,7 @@ export function OnboardingTour() {
       startedAuto.current = true;
       start(persistedStep.current, false);
     }
-  }, [pathname, running, start, prefsLoaded, signedIn, userId]);
+  }, [pathname, running, start, prefsLoaded, consented, signedIn, userId]);
 
   // Replay from the permanent entry — local, never downgrades persisted status.
   useEffect(() => {
