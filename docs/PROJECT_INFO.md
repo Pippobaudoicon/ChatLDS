@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -875,6 +875,7 @@ Reference template: `.env.example`.
   - `src/app/(app)/billing/page.tsx`
   - `src/components/billing/BillingPageClient.tsx`
   - `src/components/billing/BillingActions.tsx`
+  - `src/lib/billing/play-status.ts`
 
 ## 10) Known constraints and non-features
 
@@ -904,10 +905,19 @@ Reference template: `.env.example`.
   - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
     Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
     3 s it answers with the stored rows and leaves the refetch running.
-  - A database error in the Play lookup reads as "not Pro". Account deletion does
+  - A database error in the Play lookup reads as "not Pro"; `getBillingEntitlements`
+    also sets `playUnknown` (not in the API body), and the billing page then offers a
+    non-Pro user no web checkout. Account deletion does
     not swallow it, so migration `0012` must be applied before deploying.
-  - Not done: the web billing page has no "Managed in Google Play" state and the
-    delete-account copy does not mention Play yet.
+  - **Web billing page.** When the API returns `play`, `BillingPageClient` shows a
+    "Managed in Google Play" card (status line from `playStatus`,
+    `src/lib/billing/play-status.ts`; link to Play's subscription management).
+    `source=play` hides Clerk's manage button and billing period; `both` shows them
+    and the card. A free user with an on-hold, paused or pending Play subscription
+    is offered no web checkout (`offersWebCheckout`: it could bill them twice),
+    only the card.
+  - Delete-account copy and the privacy policy cover Play: renewal is cancelled with
+    no refund before anything is deleted, and stays off if the deletion then fails.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
 - Chat, search and voice take the plan from the session token's `pla` claim via
   `has({ plan })`, then the Play table if that is not Pro (`getSessionEntitlements`,

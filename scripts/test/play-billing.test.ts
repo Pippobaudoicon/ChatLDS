@@ -27,6 +27,7 @@ import {
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
+import { offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 
 let failures = 0;
@@ -380,6 +381,10 @@ void (async () => {
     const full = await getBillingEntitlements("user_a", {}, store);
     clearBillingEntitlementsCache("user_a");
     const both = await getBillingEntitlements("user_a", { hasPlan: () => true }, store);
+    const lookupDown = await getBillingEntitlements("user_c", {}, {
+      ...store,
+      findByUser: async () => Promise.reject(new Error("database down")),
+    });
     process.env.DATABASE_URL = "postgresql://u:p@localhost/db"; // never reached: fetch is stubbed
     const key = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
     const configured = await getBillingOverview("user_a", () => true);
@@ -390,6 +395,10 @@ void (async () => {
     check(
       "`source` is sent only when Play is configured",
       configured.source === "web" && !("source" in unconfigured) && unconfigured.plan === "pro"
+    );
+    check(
+      "a failed Play lookup offers no web checkout; a successful one with no rows does",
+      !offersWebCheckout(lookupDown) && !full.playUnknown && offersWebCheckout({ source: null, play: null })
     );
     check(
       "billing entitlements: source and play",
@@ -488,6 +497,48 @@ void (async () => {
     check("401 refreshes the token; OAuth failure is `google`", refused === "google" && tokens() === before + 1);
     tokenReply = undefined;
   }
+
+  // The billing page's status line: the same state reads differently without access.
+  const status = (source: "play" | "web" | null, state: string, autoRenewing = true) =>
+    playStatus(source, {
+      productId: "chatlds_pro",
+      basePlanId: null,
+      state: `SUBSCRIPTION_STATE_${state}`,
+      expiresAt: null,
+      autoRenewing,
+    });
+  check(
+    "billing page status: renews, ends, grace, and states without access",
+    status("play", "ACTIVE") === "renews" &&
+      status("play", "CANCELED", false) === "ends" &&
+      status("play", "IN_GRACE_PERIOD") === "grace" &&
+      status(null, "ON_HOLD") === "onHold" &&
+      status("web", "PAUSED") === "paused" &&
+      status(null, "PENDING", false) === "pending" &&
+      status(null, "ACTIVE") === "inactive"
+  );
+
+  const checkout = (state: string | null, source: "web" | null = null) =>
+    offersWebCheckout({
+      source,
+      play: state
+        ? {
+            productId: "chatlds_pro",
+            basePlanId: null,
+            state: `SUBSCRIPTION_STATE_${state}`,
+            expiresAt: null,
+            autoRenewing: false,
+          }
+        : null,
+    });
+  check(
+    "no web checkout while Play is on hold, paused or pending",
+    !checkout("ON_HOLD") &&
+      !checkout("PAUSED") &&
+      !checkout("PENDING") &&
+      checkout(null) &&
+      checkout("PAUSED", "web")
+  );
 
   // The two guarantees the real store enforces in SQL.
   let upsert = "";

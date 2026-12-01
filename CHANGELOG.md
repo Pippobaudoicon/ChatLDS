@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.118
+
+- **Google Play on the website.** The billing page shows a "Managed in Google Play"
+  card with the Play subscription-management link and its status (renews, ends, grace
+  period, on hold, paused, pending). A Play-only Pro plan no longer shows Clerk's
+  manage button or billing period; with both web and Play active, both show. A free
+  user whose Play subscription is on hold, paused or pending is offered no web
+  checkout, so they can't pay twice. The same applies while the Play lookup fails.
+- Delete-account copy (EN/IT/ES): a renewing Play subscription is cancelled with no
+  refund, and renewal stays off even if the deletion then fails.
+- Privacy policy: Google Play purchases (what is stored, that Google takes payment,
+  what deletion removes). The date (December 1, 2026) and consent are unchanged.
+
 ## 0.12.117
 
 - **Google Play Billing, routes and entitlements.** Pro is now Clerk Pro **or** an
