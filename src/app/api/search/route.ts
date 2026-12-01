@@ -39,7 +39,7 @@ export async function GET(req: Request) {
   }
 
   const { q: query, sources, language: uiLanguage, topK } = parsedParams.data;
-  const entitlements = getSessionEntitlements(userId, (plan) => has({ plan }));
+  const entitlements = await getSessionEntitlements(userId, (plan) => has({ plan }));
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
   const rateLimit = getSlidingWindowRateLimit(
     `search:${entitlements.plan}`,

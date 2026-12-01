@@ -21,7 +21,7 @@ Read this first before deep code exploration.
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
   auto-detects pnpm 10 for dependency installation.
 - Auth: Clerk.
-- Billing: Clerk Billing for subscriptions; Stripe is used only for payment processing.
+- Billing: Clerk Billing (web, Stripe only processes payments) and Google Play Billing (Android).
 - DB: Neon Postgres + Drizzle ORM.
 - Vector DB: Pinecone.
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
@@ -89,7 +89,7 @@ Read this first before deep code exploration.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.
 - Dedicated semantic search page (`/search`) for authenticated retrieval-only source inspection.
-- Subscription-aware Free/Pro entitlements through Clerk Billing.
+- Subscription-aware Free/Pro entitlements through Clerk Billing or Google Play.
 - **Guest access** (`src/lib/auth/guest.ts`): signed-out visitors can use
   `/chat` without logging in. `src/proxy.ts` gives them a random-UUID httpOnly
   `chatlds_guest` cookie; `getViewer()` resolves it to the id `guest:<uuid>`,
@@ -195,7 +195,8 @@ Read this first before deep code exploration.
    `conversationId`, and `persistedUserMessageId`.
 3. The chat route verifies auth (Clerk user or guest cookie), extracts the latest user question, derives
    the plan from the session claims alone (`getSessionEntitlements`: `auth().has({ plan })`
-   against the configured Pro plan keys, no Clerk Backend API call), and
+   against the configured Pro plan keys, no Clerk Backend API call; only when that
+   says not Pro, one query on `rag_play_subscriptions`), and
    applies plan-aware chat rate limits plus a `topK` cap. These auth/ratelimit gates
    resolve first so a rejected request never pays for model/retrieval work; a rejected
    pending first turn is moved to `error` instead of remaining active.
@@ -293,13 +294,36 @@ Read this first before deep code exploration.
 - `GET /api/search`
   - Auth required.
   - Retrieval only, no generation.
-  - Plan-aware rate limiting and `topK` caps (plan from session claims, like chat).
+  - Plan-aware rate limiting and `topK` caps (same plan lookup as chat).
 - `GET /api/billing/subscription`
   - Auth required.
-  - Returns normalized Free/Pro entitlements from Clerk Billing plus Redis-backed usage snapshots.
+  - Returns normalized Free/Pro entitlements from Clerk Billing **or** Google Play
+    plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
+    (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
+    absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
+    offers no purchase `verify` could not check. Refetches from Google the user's Play
+    periods that lapsed in the last 7 days, waiting at most 3 s.
   - Optional `?refresh=1` clears the current user's short-lived entitlement
     cache before resolving. Clerk's checkout-complete and subscription-cancel
     callbacks use it so the badge reflects a billing change immediately.
+- `POST /api/billing/play/verify` `{ purchaseToken }`
+  - Real Clerk user only (cookie or bearer). Runs `syncPurchase` for the caller and
+    returns the same body as `GET /api/billing/subscription`.
+  - Errors are `{ error: <code> }`, never Google's body: `400 unknown_product`,
+    `409 owned_by_other_account`, `503 not_configured`, `502 google` (re-read the
+    subscription: only the acknowledge may have failed), `500 internal`.
+  - 120 calls per user per hour (Redis sliding window; off when Redis is not
+    configured), since each spends Google API quota: `429 { error: "rate_limited",
+    reset }` with `Retry-After`.
+- `POST /api/billing/play/rtdn?secret=…`
+  - Google Pub/Sub push, no Clerk auth (not a guest path, so the proxy passes it
+    through). `401` unless `secret` equals `PLAY_RTDN_SECRET` (constant-time; unset
+    rejects all).
+  - Syncs the token of a `subscriptionNotification` or a subscription
+    `voidedPurchaseNotification` for `it.chatlds.app`; the notification type is
+    ignored, the purchase is refetched. `204` for done, test, foreign or unreadable
+    messages and tokens Google rejects; `500` otherwise so Pub/Sub redelivers.
+  - Contract for the app: `docs/MOBILE.md`.
 - `GET /api/memory`
   - Auth required.
   - Returns the current user's saved profile memory, weekly/monthly rollups, and recent-conversation memory.
@@ -369,7 +393,11 @@ Read this first before deep code exploration.
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
     which cascade to messages; feedback; settings; memory profile, periods and
-    conversation memory) in one `db.batch`, then deletes the Clerk user. Paid
+    conversation memory; Play subscriptions) in one `db.batch`, then deletes the
+    Clerk user. Before anything else, every Play subscription that can still renew
+    (not replaced, auto-renewing, not expired or pending; on hold and paused count)
+    is cancelled with `DEVELOPER_REQUESTED_STOP_PAYMENTS` (no refund). A `410`, or a
+    refusal for one Google no longer renews, is ignored. Paid
     Clerk Billing subscription items (active/upcoming/past_due, non-default
     plan) are cancelled immediately first, with no proration/refund handling, so
     a billing failure leaves nothing deleted. `204` on success, `502 { error }`
@@ -433,9 +461,9 @@ Read this first before deep code exploration.
     `account_hash` (sha256 hex of that id), `product_id`, `base_plan_id`, Google
     `state`, `expires_at`, `entitled_until`, `auto_renewing`, `acknowledged`,
     `replaced_by` (the newer token after an upgrade/resubscribe), `updated_at`.
-  - Written only by `syncPurchase` (`src/lib/billing/play.ts`). **Not wired yet:**
-    no route calls it, entitlements ignore the table and account deletion does not
-    touch it.
+  - Written only by `syncPurchase` (`src/lib/billing/play.ts`); `updated_at` is when
+    the stored snapshot was fetched from Google, and an older one never overwrites it.
+    Deleted with the account.
 
 Notes:
 
@@ -737,6 +765,8 @@ Notes:
 - `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used by
   `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
+- `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
+  `/api/billing/play/rtdn`; unset rejects every notification. Server only)
 - `CLERK_BILLING_PRO_PLAN_ID` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_ID` (optional explicit Clerk Pro plan ID)
 - `CLERK_BILLING_PRO_PLAN_KEY` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_KEY` (optional Clerk Pro plan key; defaults to `pro_user`)
 - `CLERK_BILLING_PRO_PLAN_SLUG` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_SLUG` (optional; defaults include `pro_user` and `pro`)
@@ -840,6 +870,8 @@ Reference template: `.env.example`.
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
+  - `src/lib/billing/overview.ts` (body of the subscription and verify routes)
+  - `src/app/api/billing/play/verify/route.ts`, `src/app/api/billing/play/rtdn/route.ts`
   - `src/app/(app)/billing/page.tsx`
   - `src/components/billing/BillingPageClient.tsx`
   - `src/components/billing/BillingActions.tsx`
@@ -847,8 +879,8 @@ Reference template: `.env.example`.
 ## 10) Known constraints and non-features
 
 - Current generation model defaults to `deepseek/deepseek-v4.1-flash` and can be overridden with `CHAT_MODEL`.
-- Clerk Billing is the subscription source of truth. Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
-- **Google Play Billing (server core only, 0.12.116).** `src/lib/billing/play.ts`
+- Pro comes from Clerk Billing (web) or Google Play (Android). Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
+- **Google Play Billing (0.12.117).** `src/lib/billing/play.ts`
   calls the Android Publisher API with `fetch` and a service-account RS256 JWT
   signed with `node:crypto` (no SDK; access token cached 55 min per instance):
   `purchases.subscriptionsv2.get` / `.cancel` and
@@ -861,11 +893,25 @@ Reference template: `.env.example`.
   to `setObfuscatedAccountId`); without it, it stays with the linked/expired token's
   user, else the first claim wins; violations throw
   `PlayError("owned_by_other_account")`. A replaced token is turned off for good,
-  but a pending plan change leaves the old one in force. There are no routes yet,
-  so Pro is still decided by Clerk alone.
+  but a pending plan change leaves the old one in force. A previous holder is also
+  found through the expired account hash of an out-of-app resubscription, whose
+  acknowledge stamps that hash on the new purchase (retried without the stamp if
+  Google answers it with a 4xx). Google `400`/`410` on the refetch is
+  `unknown_product`; `404` is `google` (it can be our setup), so it is retried.
+  - **Entitlement** (`isEntitled`): `entitled_until` in the future, plus 24 h for a
+    renewing `ACTIVE` row (Play's silent grace period does not extend the expiry).
+    The cost: a lost "on hold"/"expired" notification keeps Pro at most 24 h longer.
+  - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
+    Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
+    3 s it answers with the stored rows and leaves the refetch running.
+  - A database error in the Play lookup reads as "not Pro". Account deletion does
+    not swallow it, so migration `0012` must be applied before deploying.
+  - Not done: the web billing page has no "Managed in Google Play" state and the
+    delete-account copy does not mention Play yet.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
-- Chat and search take the plan from the session token's `pla` claim via
-  `has({ plan })` (`getSessionEntitlements`), never the Clerk Backend API; only
+- Chat, search and voice take the plan from the session token's `pla` claim via
+  `has({ plan })`, then the Play table if that is not Pro (`getSessionEntitlements`,
+  latency phase `entitlements` in chat), never the Clerk Backend API; only
   billing/usage display (`/api/billing/subscription`, `/billing`, `/memory`) does the
   full subscription lookup. The claim holds plan **keys** (`u:pro_user`), never a
   `cplan_…` ID, so the Pro plan's key must be `CLERK_BILLING_PRO_PLAN_KEY`/`_SLUG`

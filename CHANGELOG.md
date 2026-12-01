@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.12.117
+
+- **Google Play Billing, routes and entitlements.** Pro is now Clerk Pro **or** an
+  entitled Google Play subscription. New `POST /api/billing/play/verify` (signed-in
+  user) and `POST /api/billing/play/rtdn?secret=…` (Pub/Sub push, new env var
+  `PLAY_RTDN_SECRET`). `GET /api/billing/subscription` adds `source` and `play` and
+  refetches Play periods that lapsed in the last 7 days. Chat, search and voice check
+  the Play table when the session claims say not Pro (new `entitlements` latency
+  phase). Account deletion cancels renewing Play subscriptions (no refund) and
+  deletes the rows. Contract for the Android app in `docs/MOBILE.md`.
+- Hardening from the 0.12.116 review: Google's error body is never kept in errors,
+  24 h silent grace period, a racing acknowledge is tolerated, resubscriptions are
+  stamped with the account hash, an older snapshot cannot overwrite a newer one, a
+  401 drops the cached access token, rejected tokens are `unknown_product`.
+- Hardening from the 0.12.117 review: `verify` allows 120 calls per user per hour
+  (`429 rate_limited`); page loads wait at most 3 s for a lapsed-period refetch; a
+  Google `404` is `google` (retried), not `unknown_product`; an acknowledge refused
+  with the account-hash stamp is retried without it. The billing body carries
+  `source` only when the Play service-account key is set, so the app offers no
+  purchase the server could not verify.
+- **Apply migration `0012` before deploying**: account deletion fails without the
+  table (chat reads a failed lookup as "not Pro").
+
 ## 0.12.116
 
 - **Google Play Billing, server core** (no routes, UI or entitlement change yet).

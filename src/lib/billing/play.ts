@@ -7,7 +7,7 @@
  * purchases.subscriptions.acknowledge; service-account OAuth (RS256 JWT grant).
  */
 import { createHash, createSign } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   playSubscriptions,
@@ -35,6 +35,20 @@ export class PlayError extends Error {
   }
 }
 
+/**
+ * What may be logged about a failed Play step: never an error message, which can
+ * hold the purchase token (drizzle puts the query parameters in it).
+ */
+export function logPlayError(where: string, error: unknown): void {
+  const { code, status, name, cause } = (error ?? {}) as {
+    code?: string;
+    status?: number;
+    name?: string;
+    cause?: { code?: string };
+  };
+  console.error(`[play] ${where} failed`, { code: code ?? cause?.code, status, name });
+}
+
 /** The fields of SubscriptionPurchaseV2 used here. */
 export type PlayPurchase = {
   subscriptionState?: string;
@@ -60,29 +74,41 @@ export function accountHash(userId: string): string {
 }
 
 async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
-  // The URL holds the purchase token, so it stays out of error messages.
+  // Errors carry only the status: the URL holds the purchase token, and Google's
+  // body can quote it.
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }).catch((err) => {
-    throw new PlayError("google", `Google request failed: ${(err as Error).message}`);
+    throw new PlayError("google", `Google request failed: ${(err as Error).name}`);
   });
   const body = await res.text();
   if (!res.ok) {
-    throw new PlayError("google", `Google ${res.status}: ${body.slice(0, 300)}`, res.status);
+    // A rotated or revoked key must not keep failing for the token's cache life.
+    if (res.status === 401) cachedToken = null;
+    throw new PlayError("google", `Google ${res.status}`, res.status);
   }
   return (body ? JSON.parse(body) : {}) as T;
 }
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
+function serviceAccountKey() {
+  try {
+    const key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
+    if (key?.client_email && key.private_key) {
+      return key as { client_email: string; private_key: string };
+    }
+  } catch {
+    // Reported as not configured, without echoing the secret.
+  }
+  return null;
+}
+
+export const isPlayConfigured = () => serviceAccountKey() !== null;
+
 async function accessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
 
-  let key: { client_email?: string; private_key?: string } = {};
-  try {
-    key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
-  } catch {
-    // Reported as not configured below, without echoing the secret.
-  }
-  if (!key?.client_email || !key.private_key) throw new PlayError("not_configured");
+  const key = serviceAccountKey();
+  if (!key) throw new PlayError("not_configured");
 
   const iat = Math.floor(Date.now() / 1000);
   const unsigned = [
@@ -99,6 +125,9 @@ async function accessToken(): Promise<string> {
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion: `${unsigned}.${signature}`,
     }),
+  }).catch((err: PlayError) => {
+    // No status: a refused key (400) must not read as a refused purchase token.
+    throw new PlayError("google", `OAuth: ${err.message}`);
   });
   cachedToken = { value: access_token, expiresAt: Date.now() + TOKEN_CACHE_MS };
   return access_token;
@@ -119,12 +148,23 @@ function getSubscription(token: string): Promise<PlayPurchase> {
   return publisher(`subscriptionsv2/tokens/${encodeURIComponent(token)}`);
 }
 
-async function acknowledgeSubscription(token: string): Promise<void> {
-  await publisher(
-    `subscriptions/${PLAY_PRODUCT_ID}/tokens/${encodeURIComponent(token)}:acknowledge`,
-    {}
-  );
+/** `resubscriberId` stamps the account hash; Google allows it only on resubscriptions. */
+async function acknowledgeSubscription(token: string, resubscriberId?: string): Promise<void> {
+  const ack = (body: object) =>
+    publisher(
+      `subscriptions/${PLAY_PRODUCT_ID}/tokens/${encodeURIComponent(token)}:acknowledge`,
+      body
+    );
+  if (!resubscriberId) return void (await ack({}));
+  const externalAccountIds = { obfuscatedAccountId: accountHash(resubscriberId) };
+  await ack({ externalAccountIds }).catch((err: PlayError) => {
+    // A refused stamp must not leave the purchase unacknowledged (refunded after 3 days).
+    if (!isClientError(err)) throw err;
+    return ack({});
+  });
 }
+
+const isClientError = (err: PlayError) => !!err.status && err.status >= 400 && err.status < 500;
 
 /** Stops future payments; access lasts until the current expiry. No refund. */
 export async function cancelSubscription(token: string): Promise<void> {
@@ -160,17 +200,37 @@ export function entitledUntil(purchase: PlayPurchase): Date | null {
     : null;
 }
 
+// Google keeps the user entitled through its silent grace period (up to 24h),
+// where the state stays ACTIVE and the expiry is not extended.
+const SILENT_GRACE_MS = 24 * 60 * 60 * 1000;
+// A paid period that ended this recently is refetched (a missed notification).
+const REFRESH_LAPSED_MS = 7 * 24 * 60 * 60 * 1000;
+// Page loads wait on that refetch no longer than this.
+const REFRESH_WAIT_MS = 3_000;
+
+export function isEntitled(row: PlaySubscription, now = Date.now()): boolean {
+  if (!row.entitledUntil) return false;
+  const silentGrace =
+    row.state === "SUBSCRIPTION_STATE_ACTIVE" && row.autoRenewing ? SILENT_GRACE_MS : 0;
+  return row.entitledUntil.getTime() + silentGrace > now;
+}
+
 // ponytail: a parameter of syncPurchase only so the test can use an in-memory one.
 export function playStore(db = getDb()) {
   const t = playSubscriptions;
   return {
     find: async (token: string): Promise<PlaySubscription | undefined> =>
       (await db.select().from(t).where(eq(t.purchaseToken, token)).limit(1))[0],
+    findByUser: async (userId: string): Promise<PlaySubscription[]> =>
+      db.select().from(t).where(eq(t.clerkUserId, userId)),
     findByHash: async (hash: string): Promise<PlaySubscription | undefined> =>
       (await db.select().from(t).where(eq(t.accountHash, hash)).limit(1))[0],
-    // Returns nothing when the token already belongs to someone else, so "first
-    // claim wins" also holds between concurrent requests.
-    save: async (row: NewPlaySubscription): Promise<PlaySubscription | undefined> =>
+    // Returns nothing when the token already belongs to someone else ("first
+    // claim wins", also between concurrent requests) or when the stored snapshot
+    // was fetched after this one (`updatedAt` is the fetch time).
+    save: async (
+      row: NewPlaySubscription & { updatedAt: Date }
+    ): Promise<PlaySubscription | undefined> =>
       (
         await db
           .insert(t)
@@ -180,9 +240,8 @@ export function playStore(db = getDb()) {
             set: {
               ...row,
               entitledUntil: sql`case when ${t.replacedBy} is null then excluded.entitled_until end`,
-              updatedAt: new Date(),
             },
-            setWhere: eq(t.clerkUserId, row.clerkUserId),
+            setWhere: and(eq(t.clerkUserId, row.clerkUserId), lte(t.updatedAt, row.updatedAt)),
           })
           .returning()
       )[0],
@@ -198,7 +257,14 @@ export function playStore(db = getDb()) {
  * (RTDN), which return null when no user can be attributed. Idempotent.
  */
 export async function syncPurchase(token: string, userId?: string, store = playStore()) {
-  const purchase = await getSubscription(token);
+  const fetchedAt = new Date();
+  const purchase = await getSubscription(token).catch((err: PlayError) => {
+    // Not a subscription token of this app, or one expired long ago: retrying is useless.
+    // A 404 stays `google`: it can be our setup (app unknown to Play), so it is retried.
+    throw [400, 410].includes(err.status ?? 0)
+      ? new PlayError("unknown_product", err.message, err.status)
+      : err;
+  });
   const item = latestItem(purchase);
   if (!item) throw new PlayError("unknown_product");
   const state = purchase.subscriptionState ?? "SUBSCRIPTION_STATE_UNSPECIFIED";
@@ -207,11 +273,15 @@ export async function syncPurchase(token: string, userId?: string, store = playS
   const ownHash = purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId;
   const outOfApp = purchase.outOfAppPurchaseContext;
   const previousToken = purchase.linkedPurchaseToken ?? outOfApp?.expiredPurchaseToken;
-  const previous = previousToken ? await store.find(previousToken) : undefined;
+  const expiredHash = outOfApp?.expiredExternalAccountIdentifiers?.obfuscatedExternalAccountId;
+  // Whoever held the subscription this one continues.
+  const previous =
+    (previousToken ? await store.find(previousToken) : undefined) ??
+    (expiredHash ? await store.findByHash(expiredHash) : undefined);
 
   // Ownership: a stored token keeps its user; a new one must match the account
-  // id set at purchase; without one, it stays with the token it replaces; else
-  // the first claim wins.
+  // id set at purchase; without one, it stays with the previous holder; else the
+  // first claim wins.
   if (
     userId &&
     ((row && row.clerkUserId !== userId) ||
@@ -226,8 +296,7 @@ export async function syncPurchase(token: string, userId?: string, store = playS
   if (!owner && previous && (!ownHash || ownHash === accountHash(previous.clerkUserId))) {
     owner = previous.clerkUserId;
   }
-  const hash = ownHash ?? outOfApp?.expiredExternalAccountIdentifiers?.obfuscatedExternalAccountId;
-  if (!owner && hash) owner = (await store.findByHash(hash))?.clerkUserId;
+  if (!owner && ownHash) owner = (await store.findByHash(ownHash))?.clerkUserId;
   if (!owner) {
     console.warn("Play purchase not attributed to a user", { state });
     return null;
@@ -244,9 +313,15 @@ export async function syncPurchase(token: string, userId?: string, store = playS
     entitledUntil: entitledUntil(purchase),
     autoRenewing: item.autoRenewingPlan?.autoRenewEnabled === true,
     acknowledged: purchase.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    updatedAt: fetchedAt,
   };
   const saved = await store.save(record);
-  if (!saved) throw new PlayError("owned_by_other_account");
+  if (!saved) {
+    // Either another user claimed it first, or a newer sync already stored it.
+    const current = await store.find(token);
+    if (current?.clerkUserId !== owner) throw new PlayError("owned_by_other_account");
+    return current;
+  }
 
   // A pending (or abandoned) plan change leaves the old subscription in force.
   if (previousToken && !/_(PENDING|UNSPECIFIED)/.test(state)) {
@@ -260,8 +335,67 @@ export async function syncPurchase(token: string, userId?: string, store = playS
     saved.entitledUntil &&
     saved.entitledUntil.getTime() > Date.now()
   ) {
-    await acknowledgeSubscription(token);
+    await acknowledgeSubscription(token, outOfApp && !ownHash ? owner : undefined).catch(
+      async (err: PlayError) => {
+        // A verify and a notification can race: fine if the other one got there.
+        if (!isClientError(err)) throw err;
+        const { acknowledgementState } = await getSubscription(token);
+        if (acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED") throw err;
+      }
+    );
     return (await store.save({ ...record, acknowledged: true })) ?? saved;
   }
   return saved;
+}
+
+/**
+ * The user's subscriptions, after refetching any whose paid period ended in the
+ * last 7 days without a notification. A failed or slow refetch keeps the stored
+ * row; a slow one is left running.
+ */
+export async function refreshedPlayRows(userId: string, store = playStore()) {
+  const rows = await store.findByUser(userId);
+  const now = Date.now();
+  const lapsed = rows.filter((row) => {
+    const until = row.entitledUntil?.getTime();
+    return until !== undefined && until <= now && until > now - REFRESH_LAPSED_MS;
+  });
+  if (lapsed.length === 0) return rows;
+  const refetch = Promise.all(
+    lapsed.map((row) =>
+      syncPurchase(row.purchaseToken, undefined, store).catch((err) => logPlayError("refresh", err))
+    )
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([refetch, new Promise((done) => (timer = setTimeout(done, REFRESH_WAIT_MS)))]);
+  clearTimeout(timer);
+  return store.findByUser(userId);
+}
+
+// A pending purchase has charged nothing, and unacknowledged it is refunded.
+const NOT_RENEWABLE = /_(EXPIRED|PENDING|PENDING_PURCHASE_CANCELED)$/;
+
+/**
+ * Stops every future payment before an account is deleted (no refund). Throws if
+ * a subscription might still renew.
+ */
+export async function cancelRenewable(rows: PlaySubscription[]): Promise<void> {
+  // 410: expired more than 60 days ago, so Google has already forgotten it.
+  const gone = (err: PlayError) => {
+    if (err.status !== 410) throw err;
+    return null;
+  };
+  for (const row of rows) {
+    if (row.replacedBy || !row.autoRenewing || NOT_RENEWABLE.test(row.state)) continue;
+    await cancelSubscription(row.purchaseToken).catch(async (err: PlayError) => {
+      if (err.status === 410) return;
+      // It may have ended with the notification missed: ask before giving up.
+      const now = await getSubscription(row.purchaseToken).catch(gone);
+      const renews =
+        now &&
+        latestItem(now)?.autoRenewingPlan?.autoRenewEnabled &&
+        !NOT_RENEWABLE.test(now.subscriptionState ?? "");
+      if (renews) throw err;
+    });
+  }
 }
