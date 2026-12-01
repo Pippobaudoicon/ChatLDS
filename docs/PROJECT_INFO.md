@@ -792,7 +792,7 @@ Reference template: `.env.example`.
 
 - Current generation model defaults to `deepseek/deepseek-v4.1-flash` and can be overridden with `CHAT_MODEL`.
 - Clerk Billing is the subscription source of truth. Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
-- **Google Play Billing (server core only, 0.12.115).** `src/lib/billing/play.ts`
+- **Google Play Billing (server core only, 0.12.116).** `src/lib/billing/play.ts`
   calls the Android Publisher API with `fetch` and a service-account RS256 JWT
   signed with `node:crypto` (no SDK; access token cached 55 min per instance):
   `purchases.subscriptionsv2.get` / `.cancel` and

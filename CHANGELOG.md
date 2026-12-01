@@ -1,13 +1,13 @@
 # Changelog
 
-## 0.12.115
+## 0.12.116
 
 - **Google Play Billing, server core** (no routes, UI or entitlement change yet).
   `src/lib/billing/play.ts`: service-account JWT with `node:crypto` and `fetch` (no new
   dependency), `subscriptionsv2.get` / `.cancel`, `subscriptions.acknowledge`, and
   `syncPurchase` with the one-purchase-one-account rule. New table
   `rag_play_subscriptions` (migration `0012_play_subscriptions.sql`; 0011 and versions
-  0.12.113–114 belong to PR #47). New env var `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+  0.12.113–115 belong to PR #47). New env var `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
   `pnpm run test:play-billing`. The native apps are unaffected until the verify
   endpoint ships.
 
