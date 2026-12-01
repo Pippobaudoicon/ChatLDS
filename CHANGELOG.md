@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.119
+
+- **No buying Pro from the account window.** In Manage account > Billing, the
+  "Switch plans" / "Subscribe to a plan" button is hidden unless the user has a web
+  plan (active or past due), so a Google Play subscriber can't pay twice there.
+  Checkout stays on `/billing`.
+
 ## 0.12.118
 
 - **Google Play on the website.** The billing page shows a "Managed in Google Play"

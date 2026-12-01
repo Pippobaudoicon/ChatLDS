@@ -916,6 +916,12 @@ Reference template: `.env.example`.
     and the card. A free user with an on-hold, paused or pending Play subscription
     is offered no web checkout (`offersWebCheckout`: it could bill them twice),
     only the card.
+  - **Clerk account window.** Its billing page sells Pro past the check above, so
+    `SidebarFooter` hides `profileSectionPrimaryButton__subscriptionsList` ("Switch
+    plans" and "Manage" share it) unless `hasWebPlan` (source `web`/`both`, or a
+    past-due web subscription). Clerk's hosted Account Portal ignores `appearance`.
+    Do not use the plan's "Publicly available" switch instead: Clerk refuses checkout
+    of a hidden plan.
   - Delete-account copy and the privacy policy cover Play: renewal is cancelled with
     no refund before anything is deleted, and stays off if the deletion then fails.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
