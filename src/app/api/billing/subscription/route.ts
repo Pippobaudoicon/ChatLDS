@@ -1,11 +1,6 @@
 import { getViewer } from "@/lib/auth/guest";
-import {
-  getBillingEntitlements,
-  getConfiguredProPlanIds,
-  getConfiguredProPlanSlugs,
-  clearBillingEntitlementsCache,
-} from "@/lib/billing/entitlements";
-import { getBillingUsageSummary } from "@/lib/billing/usage";
+import { clearBillingEntitlementsCache } from "@/lib/billing/entitlements";
+import { getBillingOverview } from "@/lib/billing/overview";
 
 export const runtime = "nodejs";
 
@@ -17,18 +12,5 @@ export async function GET(request: Request) {
     clearBillingEntitlementsCache(userId);
   }
 
-  const entitlements = await getBillingEntitlements(userId, {
-    hasPlan: (plan) => has({ plan }),
-  });
-  const usage = await getBillingUsageSummary(userId, entitlements);
-
-  return Response.json({
-    ...entitlements,
-    usage,
-    usageAvailable: usage.chat.available || usage.search.available,
-    configuredPlans: {
-      ids: getConfiguredProPlanIds(),
-      slugs: getConfiguredProPlanSlugs(),
-    },
-  });
+  return Response.json(await getBillingOverview(userId, (plan) => has({ plan })));
 }

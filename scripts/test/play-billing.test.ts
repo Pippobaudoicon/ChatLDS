@@ -10,11 +10,19 @@ import { createVerify, generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
+import { POST as rtdn } from "@/app/api/billing/play/rtdn/route";
+import {
+  clearBillingEntitlementsCache,
+  getBillingEntitlements,
+  getSessionEntitlements,
+} from "@/lib/billing/entitlements";
 import {
   accountHash,
   cancelSubscription,
+  isEntitled,
   playStore,
   PlayError,
+  refreshedPlayRows,
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
@@ -39,7 +47,11 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", {
   publicKeyEncoding: { type: "spki", format: "pem" },
 });
 
-// Fake Google: purchases by token; records every request.
+// Fake Google: purchases by token; records every request. The *Reply overrides
+// fake failures.
+let tokenReply: (() => Response) | undefined;
+let getReply: (() => Response) | undefined;
+let ackReply = () => new Response(null);
 const purchases: Record<string, PlayPurchase> = {};
 const requests: { method: string; url: string; auth: string | null; body: string }[] = [];
 globalThis.fetch = async (input, init) => {
@@ -51,9 +63,11 @@ globalThis.fetch = async (input, init) => {
     body: String(init?.body ?? ""),
   });
   if (url === "https://oauth2.googleapis.com/token") {
-    return Response.json({ access_token: "access", expires_in: 3600 });
+    return tokenReply?.() ?? Response.json({ access_token: "access", expires_in: 3600 });
   }
-  if (url.endsWith(":acknowledge")) return new Response(null);
+  if (!url.includes("androidpublisher")) throw new Error("no network in this test");
+  if (url.endsWith(":acknowledge")) return ackReply();
+  if (getReply) return getReply();
   if (url.endsWith(":cancel")) return Response.json({});
   const purchase = purchases[decodeURIComponent(url.split("/tokens/")[1])];
   return purchase ? Response.json(purchase) : new Response("gone", { status: 410 });
@@ -66,18 +80,21 @@ function memoryStore() {
   const rows = new Map<string, NonNullable<Row>>();
   const store: Store = {
     find: async (token) => rows.get(token),
+    findByUser: async (userId) => [...rows.values()].filter((r) => r.clerkUserId === userId),
     findByHash: async (hash) => [...rows.values()].find((r) => r.accountHash === hash),
     save: async (row) => {
       const old = rows.get(row.purchaseToken);
-      if (old && old.clerkUserId !== row.clerkUserId) return undefined;
-      const next = { replacedBy: null, updatedAt: new Date(), ...old, ...row } as NonNullable<Row>;
+      if (old && (old.clerkUserId !== row.clerkUserId || old.updatedAt > row.updatedAt)) {
+        return undefined;
+      }
+      const next = { replacedBy: null, ...old, ...row } as NonNullable<Row>;
       if (next.replacedBy) next.entitledUntil = null;
       rows.set(row.purchaseToken, next);
       return next;
     },
     retire: async (token, replacedBy) => {
       const old = rows.get(token);
-      if (old) rows.set(token, { ...old, replacedBy, entitledUntil: null });
+      if (old) rows.set(token, { ...old, replacedBy, entitledUntil: null, updatedAt: new Date() });
     },
   };
   return { rows, store };
@@ -226,20 +243,197 @@ void (async () => {
 
   purchases.other = fixtures.otherProduct;
   check("unknown product", (await code(syncPurchase("other", "user_a", memoryStore().store))) === "unknown_product");
-  check("Google error", (await code(syncPurchase("missing", "user_a", memoryStore().store))) === "google");
+  // "missing" is answered with a 410.
+  check(
+    "token Google rejects → unknown_product",
+    (await code(syncPurchase("missing", "user_a", memoryStore().store))) === "unknown_product"
+  );
+
+  // A resubscription from the Play Store: the acknowledge stamps the account hash,
+  // and another account can't claim it while the previous holder is known.
+  {
+    const { rows, store } = memoryStore();
+    purchases.old = fixtures.revoked;
+    purchases.new = {
+      ...fixtures.outOfApp,
+      outOfAppPurchaseContext: {
+        ...fixtures.outOfApp.outOfAppPurchaseContext,
+        expiredPurchaseToken: "forgotten",
+      },
+    };
+    await syncPurchase("old", "user_a", store);
+    check(
+      "expired account hash of a known user → 409 for another",
+      (await code(syncPurchase("new", "user_b", store))) === "owned_by_other_account" && !rows.has("new")
+    );
+    await syncPurchase("new", "user_a", store);
+    check(
+      "resubscription acknowledge carries the account hash",
+      requests.findLast((r) => r.url.endsWith(":acknowledge"))?.body ===
+        JSON.stringify({ externalAccountIds: { obfuscatedAccountId: accountHash("user_a") } })
+    );
+  }
+
+  // Two overlapping syncs: the one fetched first must not win by writing last.
+  {
+    const { rows, store } = memoryStore();
+    purchases.t = fixtures.active;
+    await syncPurchase("t", "user_a", store);
+    const later = new Date(Date.now() + 60_000);
+    rows.set("t", { ...rows.get("t")!, state: "SUBSCRIPTION_STATE_EXPIRED", entitledUntil: null, updatedAt: later });
+    check("older snapshot is dropped", !pro(await syncPurchase("t", "user_a", store)));
+  }
+
+  // Acknowledge: a racing sync may get there first; a server error is retried.
+  {
+    const { rows, store } = memoryStore();
+    purchases.t = fixtures.active;
+    ackReply = () => {
+      purchases.t = { ...fixtures.active, acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" };
+      return new Response("already", { status: 400 });
+    };
+    check("already acknowledged is success", (await syncPurchase("t", "user_a", store))?.acknowledged === true);
+    purchases.t = fixtures.active;
+    ackReply = () => new Response("secret detail", { status: 500 });
+    const error = await syncPurchase("t", "user_a", store).catch((e: PlayError) => e);
+    check(
+      "failed acknowledge: row kept, error without Google's body",
+      error instanceof PlayError && error.message === "Google 500" && pro(rows.get("t"))
+    );
+    ackReply = () => new Response(null);
+  }
+
+  // Silent grace (ACTIVE past expiry) and the refetch of lapsed periods.
+  {
+    const row = (agoMs: number, state: string, autoRenewing = true) =>
+      ({ state, autoRenewing, entitledUntil: new Date(Date.now() - agoMs) }) as NonNullable<Row>;
+    const hour = 3_600_000;
+    check(
+      "silent grace: 24h, only ACTIVE and renewing",
+      isEntitled(row(hour, "SUBSCRIPTION_STATE_ACTIVE")) &&
+        !isEntitled(row(25 * hour, "SUBSCRIPTION_STATE_ACTIVE")) &&
+        !isEntitled(row(hour, "SUBSCRIPTION_STATE_ACTIVE", false)) &&
+        !isEntitled(row(hour, "SUBSCRIPTION_STATE_CANCELED"))
+    );
+
+    const { rows, store } = memoryStore();
+    purchases.t = fixtures.active;
+    await syncPurchase("t", "user_a", store);
+    const lapse = (days: number) =>
+      rows.set("t", { ...rows.get("t")!, entitledUntil: new Date(Date.now() - days * 24 * hour), updatedAt: new Date(0) });
+    lapse(8);
+    check("lapsed over 7 days ago: not refetched", !isEntitled((await refreshedPlayRows("user_a", store))[0]));
+    lapse(2);
+    check("lapsed renewal is refetched", isEntitled((await refreshedPlayRows("user_a", store))[0]));
+  }
+
+  // Entitlements: Play is OR'd in, and not even queried when Clerk says Pro.
+  {
+    const { store } = memoryStore();
+    purchases.t = fixtures.active;
+    await syncPurchase("t", "user_a", store);
+    const play = await getSessionEntitlements("user_a", () => false, store);
+    const none = await getSessionEntitlements("user_b", () => false, store);
+    const unqueried = await getSessionEntitlements("user_a", () => true, {
+      ...store,
+      findByUser: () => Promise.reject(new Error("queried")),
+    });
+    const down = await getSessionEntitlements("user_a", () => false, {
+      ...store,
+      findByUser: () => Promise.reject(new Error("down")),
+    });
+    check(
+      "session entitlements",
+      play.isPro && play.source === "play" && play.limits.chatRequests === 300 &&
+        !none.isPro && unqueried.source === "web" && !down.isPro
+    );
+
+    delete process.env.CLERK_SECRET_KEY; // Clerk lookup fails: web half is free or from has()
+    const log = console.error;
+    console.error = () => {};
+    const full = await getBillingEntitlements("user_a", {}, store);
+    clearBillingEntitlementsCache("user_a");
+    const both = await getBillingEntitlements("user_a", { hasPlan: () => true }, store);
+    console.error = log;
+    check(
+      "billing entitlements: source and play",
+      full.plan === "pro" && full.source === "play" && full.play?.basePlanId === "monthly" &&
+        full.play.autoRenewing && typeof full.play.expiresAt === "number" && both.source === "both"
+    );
+  }
+
+  // The public notification route: only the shared secret opens it.
+  {
+    const post = async (secret: string | null, notification?: object) => {
+      const data = notification && Buffer.from(JSON.stringify(notification)).toString("base64");
+      const url = `https://chatlds.it/api/billing/play/rtdn${secret === null ? "" : `?secret=${secret}`}`;
+      const body = JSON.stringify({ message: { data } });
+      return (await rtdn(new Request(url, { method: "POST", body }))).status;
+    };
+    const sub = { packageName: "it.chatlds.app", subscriptionNotification: { purchaseToken: "t" } };
+    const before = requests.length;
+    delete process.env.PLAY_RTDN_SECRET;
+    const unset = [await post("", sub), await post(null, sub)];
+    process.env.PLAY_RTDN_SECRET = "s3cret";
+    const wrong = [await post(null, sub), await post("", sub), await post("s3cre", sub), await post("S3CRET", sub)];
+    check(
+      "rtdn rejects a missing, wrong or unconfigured secret before any work",
+      [...unset, ...wrong].every((status) => status === 401) && requests.length === before
+    );
+    check(
+      "rtdn acknowledges test, foreign-package and one-time notifications unprocessed",
+      (await post("s3cret", { packageName: "it.chatlds.app", testNotification: {} })) === 204 &&
+        (await post("s3cret", { ...sub, packageName: "other" })) === 204 &&
+        (await post("s3cret", { packageName: "it.chatlds.app", voidedPurchaseNotification: { purchaseToken: "t", productType: 2 } })) === 204 &&
+        (await post("s3cret")) === 204 &&
+        requests.length === before
+    );
+    // A rejected token is dropped; a Google or database failure is redelivered
+    // (the route's real store reaches no database here).
+    purchases.t = fixtures.active;
+    process.env.DATABASE_URL = "postgresql://u:p@localhost/db";
+    check(
+      "rtdn: 204 for a rejected token, 500 when processing fails",
+      (await post("s3cret", { ...sub, subscriptionNotification: { purchaseToken: "missing" } })) === 204 &&
+        (await post("s3cret", sub)) === 500
+    );
+  }
+
+  // A 401 drops the cached access token; a refused key is not a refused purchase.
+  {
+    const tokens = () => requests.filter((r) => r.url.includes("oauth2")).length;
+    const before = tokens();
+    getReply = () => new Response("no", { status: 401 });
+    await code(syncPurchase("t", "user_a", memoryStore().store));
+    getReply = undefined;
+    tokenReply = () => new Response("invalid_grant", { status: 400 });
+    const refused = await code(syncPurchase("t", "user_a", memoryStore().store));
+    check("401 refreshes the token; OAuth failure is `google`", refused === "google" && tokens() === before + 1);
+    tokenReply = undefined;
+  }
 
   // The two guarantees the real store enforces in SQL.
   let upsert = "";
   const client = neon("postgresql://u:p@localhost/db");
   const db = drizzle({ client, schema, logger: { logQuery: (q) => void (upsert = q) } });
   await playStore(db)
-    .save({ purchaseToken: "t", clerkUserId: "user_a", accountHash: "h", productId: "chatlds_pro", state: "s" })
+    .save({
+      purchaseToken: "t",
+      clerkUserId: "user_a",
+      accountHash: "h",
+      productId: "chatlds_pro",
+      state: "s",
+      updatedAt: new Date(),
+    })
     .catch(() => {}); // the stubbed fetch is not a database
   check(
-    "upsert keeps replaced tokens off and never changes owner",
+    "upsert keeps replaced tokens off, never changes owner, drops older snapshots",
     upsert.includes(
       '"entitled_until" = case when "rag_play_subscriptions"."replaced_by" is null then excluded.entitled_until end'
-    ) && /do update set .* where "rag_play_subscriptions"\."clerk_user_id" = \$\d+ returning/.test(upsert)
+    ) &&
+      /do update set .* where \("rag_play_subscriptions"\."clerk_user_id" = \$\d+ and "rag_play_subscriptions"\."updated_at" <= \$\d+\) returning/.test(
+        upsert
+      )
   );
 
   if (failures > 0) {

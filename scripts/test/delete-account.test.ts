@@ -1,5 +1,5 @@
 /**
- * Account deletion: paid billing is cancelled, then every user-keyed table is
+ * Account deletion: paid billing (Google Play and Clerk) is cancelled, then every user-keyed table is
  * wiped in one batch, then Clerk. The route's 401 is not covered here (Clerk
  * auth() needs a request context; the repo has no route-handler test pattern),
  * so this tests the extracted deleteAccount() with a real (unconnected)
@@ -7,6 +7,7 @@
  *
  * Run: `pnpm run test:delete-account`
  */
+import { generateKeyPairSync } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { deleteAccount } from "@/lib/auth/delete-account";
@@ -19,6 +20,7 @@ const check = (label: string, ok: boolean) => {
 };
 
 const tables = [
+  "rag_play_subscriptions",
   "rag_message_feedback",
   "rag_user_memory_periods",
   "rag_conversation_memories",
@@ -29,11 +31,55 @@ const tables = [
 
 type Item = { id: string; status: string; plan: { isDefault: boolean } | null };
 
-async function run(opts: { items?: Item[]; billingError?: number; deleteError?: number }) {
+// Google Play cancel: a stubbed fetch records the calls. `token` fails with
+// `playError`; asked again, Google says it still renews unless `ended`.
+const { privateKey } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  publicKeyEncoding: { type: "spki", format: "pem" },
+});
+process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = JSON.stringify({
+  client_email: "play@test.iam.gserviceaccount.com",
+  private_key: privateKey,
+});
+
+type PlayRow = { purchaseToken: string; state: string; autoRenewing: boolean; replacedBy: string | null };
+const playRow = (purchaseToken: string, state = "ACTIVE", autoRenewing = true): PlayRow => ({
+  purchaseToken,
+  state: `SUBSCRIPTION_STATE_${state}`,
+  autoRenewing,
+  replacedBy: null,
+});
+
+async function run(opts: {
+  items?: Item[];
+  billingError?: number;
+  deleteError?: number;
+  play?: PlayRow[];
+  playError?: number;
+  ended?: boolean;
+}) {
   const calls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("oauth2")) return Response.json({ access_token: "access" });
+    const token = url.split("/tokens/")[1];
+    if (token.endsWith(":cancel")) {
+      calls.push(`play:${token}`);
+      return opts.playError
+        ? new Response("no", { status: opts.playError })
+        : Response.json({});
+    }
+    return Response.json({
+      subscriptionState: opts.ended ? "SUBSCRIPTION_STATE_EXPIRED" : "SUBSCRIPTION_STATE_ACTIVE",
+      lineItems: [{ productId: "chatlds_pro", autoRenewingPlan: { autoRenewEnabled: !opts.ended } }],
+    });
+  };
   let statements: { sql: string; params: unknown[] }[] = [];
   const real = drizzle({ client: neon("postgresql://u:p@localhost/db"), schema });
   const db = {
+    // The one read: the user's Play subscriptions.
+    select: () => ({ from: () => ({ where: async () => opts.play ?? [] }) }),
     delete: real.delete.bind(real),
     batch: async (qs: { toSQL: () => { sql: string; params: unknown[] } }[]) => {
       calls.push("batch");
@@ -100,6 +146,34 @@ void (async () => {
   check("Clerk 404 (retry) is success after the batch", gone.error === null && gone.calls.join(",") === "batch,delete:user_1");
   const fail = await run({ deleteError: 500 });
   check("other Clerk errors propagate", fail.error !== null);
+
+  const play = [
+    playRow("renewing"),
+    playRow("hold", "ON_HOLD"),
+    playRow("cancelled", "CANCELED", false),
+    playRow("expired", "EXPIRED"),
+    playRow("pending", "PENDING"),
+    { ...playRow("replaced"), replacedBy: "renewing" },
+  ];
+  const p = await run({ items, play });
+  check(
+    "cancels the renewable Play subscriptions first, then the rest",
+    p.error === null &&
+      p.calls.join(",") ===
+        "play:renewing:cancel,play:hold:cancel,cancel:pro:true,cancel:next:true,batch,delete:user_1"
+  );
+  const down = await run({ items, play: [playRow("renewing")], playError: 500 });
+  check(
+    "a Play cancel failure aborts before anything is cancelled or deleted",
+    down.error !== null && down.calls.join(",") === "play:renewing:cancel"
+  );
+  for (const [label, opts] of [
+    ["410 (long gone)", { playError: 410 }],
+    ["refused but already ended", { playError: 400, ended: true }],
+  ] as const) {
+    const t = await run({ play: [playRow("renewing")], ...opts });
+    check(`Play ${label} is tolerated`, t.error === null && t.calls.includes("delete:user_1"));
+  }
 
   if (failures > 0) {
     console.error(`\n${failures} failure(s)`);

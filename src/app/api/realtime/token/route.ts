@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (isGuestId(userId)) return new Response("Voice requires an account", { status: 403 });
 
   // Each session start counts once against the chat limit.
-  const entitlements = getSessionEntitlements(userId, (plan) => has({ plan }));
+  const entitlements = await getSessionEntitlements(userId, (plan) => has({ plan }));
   const limitChatRequest = getChatRateLimiter(entitlements);
   if (limitChatRequest) {
     const result = await limitChatRequest(req, userId);

@@ -6,16 +6,18 @@ import {
   conversations,
   messageFeedback,
   userMemoryPeriods,
+  playSubscriptions,
   userMemoryProfiles,
   userSettings,
 } from "@/lib/db/schema";
+import { cancelRenewable, playStore } from "@/lib/billing/play";
 
 const CANCELLABLE = ["active", "upcoming", "past_due"];
 
-// Cancel paid billing first (a deleted user can't sign in to cancel later, and
-// a failure here leaves nothing half-deleted), then wipe every table keyed by
-// clerk_user_id, then the Clerk user. Deleting conversations also cascades to
-// rag_messages (and any feedback still pointing at them).
+// Cancel paid billing first, Google Play then Clerk (a deleted user can't sign in
+// to cancel later, and a failure here leaves nothing half-deleted), then wipe
+// every table keyed by clerk_user_id, then the Clerk user. Deleting conversations
+// also cascades to rag_messages (and any feedback still pointing at them).
 // ponytail: db/clerk are parameters only so the test can pass fakes; cancels
 // immediately, no proration/refund handling.
 export async function deleteAccount(
@@ -23,6 +25,8 @@ export async function deleteAccount(
   db = getDb(),
   clerk: typeof clerkClient = clerkClient
 ) {
+  await cancelRenewable(await playStore(db).findByUser(userId));
+
   const client = await clerk();
 
   const sub = await client.billing.getUserBillingSubscription(userId).catch((err) => {
@@ -37,6 +41,7 @@ export async function deleteAccount(
   }
 
   await db.batch([
+    db.delete(playSubscriptions).where(eq(playSubscriptions.clerkUserId, userId)),
     db.delete(messageFeedback).where(eq(messageFeedback.clerkUserId, userId)),
     db.delete(userMemoryPeriods).where(eq(userMemoryPeriods.clerkUserId, userId)),
     db.delete(conversationMemories).where(eq(conversationMemories.clerkUserId, userId)),

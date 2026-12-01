@@ -145,7 +145,9 @@ export async function POST(req: Request) {
   const releasePendingInitialTurn = () =>
     releasePendingTurn(conversationId, persistedUserMessageId, userId);
 
-  const entitlements = getSessionEntitlements(userId, (plan) => has({ plan }));
+  const entitlements = await latency.phase("entitlements", () =>
+    getSessionEntitlements(userId, (plan) => has({ plan }))
+  );
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
   // Free and guest answers show at most FREE_MAX_RESPONSE_SOURCES sources in total, across every retrieval in the turn.
   const maxResponseSources = entitlements.isPro

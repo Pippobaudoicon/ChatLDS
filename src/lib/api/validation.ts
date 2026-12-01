@@ -108,6 +108,11 @@ export const searchParamsSchema = z.object({
   topK: z.coerce.number().int().min(1).max(20).default(20),
 });
 
+// POST /api/billing/play/verify
+export const playVerifySchema = z.object({
+  purchaseToken: z.string().min(1).max(2000),
+});
+
 export const feedbackRequestSchema = z.object({
   conversationId: uuidSchema,
   assistantMessageId: z.number().int().positive().nullable().optional(),
