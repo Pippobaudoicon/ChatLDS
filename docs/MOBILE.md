@@ -84,7 +84,7 @@ a license tester.
 {
   "plan": "pro",              // "guest" | "free" | "pro": gate the UI on this
   "isPro": true,
-  "source": "play",           // "web" | "play" | "both" | null (not Pro)
+  "source": "play",           // "web" | "play" | "both" | null (not Pro); see below
   "play": {                   // null when there is nothing current
     "productId": "chatlds_pro",
     "basePlanId": "monthly",  // string | null
@@ -99,6 +99,9 @@ a license tester.
 
 - `play` can be set while `plan` is `free`: `…_ON_HOLD`, `…_PAUSED`, `…_PENDING`
   (show the state and the Play subscription centre link, not a Subscribe button).
+- `source` is **absent** (not null) while the server has no Google Play service-account
+  key: offer no Play purchase then (`verify` would answer 503). `play` can still be
+  present.
 - `source` `web` in a Play install: no offers, and no link to web billing.
 - `expiresAt` can be slightly in the past while `plan` is `pro` (Play's 24 h silent
   grace period).
@@ -108,8 +111,9 @@ a license tester.
 ### `POST /api/billing/play/verify`
 
 Bearer (or cookie) auth. Body `{ "purchaseToken": "…" }`. Idempotent. Call it right
-after a purchase, and for every `queryPurchasesAsync(SUBS)` result after sign-in, at
-app start and on foreground. **Google refunds a purchase that is not acknowledged
+after a purchase; after sign-in, at app start and on foreground, call it for every
+`queryPurchasesAsync(SUBS)` result that is not acknowledged, and for all of them when
+the server's `plan` is not `pro`. **Google refunds a purchase that is not acknowledged
 within 3 days**, and a first purchase can't be attributed to a user until this call.
 
 | Status | Body | App |
@@ -118,7 +122,7 @@ within 3 days**, and a first purchase can't be attributed to a user until this c
 | 400 | `{ "error": "unknown_product" }` (or `"Bad Request"` for a bad body) | not a current `chatlds_pro` purchase: don't retry |
 | 401 | `{ "error": "Unauthorized" }` | sign in (guests can't buy) |
 | 409 | `{ "error": "owned_by_other_account" }` | "linked to another ChatLDS account", no Subscribe button |
-| 429 | `{ "error": "rate_limited", "reset": <epoch ms> }` + `Retry-After` (seconds) | more than 30 calls per user in an hour: treat as "retry later" (silent on background checks), don't loop |
+| 429 | `{ "error": "rate_limited", "reset": <epoch ms> }` + `Retry-After` (seconds) | more than 120 calls per user in an hour: treat as "retry later" (silent on background checks), don't loop |
 | 502 | `{ "error": "google" }` | **re-read the GET first**: Pro may already be on (only the acknowledge failed). Show no failure then; retry verify later |
 | 503 | `{ "error": "not_configured" }` | server not set up: retry later |
 | 500 | `{ "error": "internal" }` | retry later |

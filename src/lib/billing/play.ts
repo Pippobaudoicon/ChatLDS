@@ -90,16 +90,25 @@ async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
+function serviceAccountKey() {
+  try {
+    const key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
+    if (key?.client_email && key.private_key) {
+      return key as { client_email: string; private_key: string };
+    }
+  } catch {
+    // Reported as not configured, without echoing the secret.
+  }
+  return null;
+}
+
+export const isPlayConfigured = () => serviceAccountKey() !== null;
+
 async function accessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
 
-  let key: { client_email?: string; private_key?: string } = {};
-  try {
-    key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
-  } catch {
-    // Reported as not configured below, without echoing the secret.
-  }
-  if (!key?.client_email || !key.private_key) throw new PlayError("not_configured");
+  const key = serviceAccountKey();
+  if (!key) throw new PlayError("not_configured");
 
   const iat = Math.floor(Date.now() / 1000);
   const unsigned = [

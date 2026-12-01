@@ -16,6 +16,7 @@ import {
   getBillingEntitlements,
   getSessionEntitlements,
 } from "@/lib/billing/entitlements";
+import { getBillingOverview } from "@/lib/billing/overview";
 import {
   accountHash,
   cancelSubscription,
@@ -379,7 +380,17 @@ void (async () => {
     const full = await getBillingEntitlements("user_a", {}, store);
     clearBillingEntitlementsCache("user_a");
     const both = await getBillingEntitlements("user_a", { hasPlan: () => true }, store);
+    process.env.DATABASE_URL = "postgresql://u:p@localhost/db"; // never reached: fetch is stubbed
+    const key = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const configured = await getBillingOverview("user_a", () => true);
+    delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+    const unconfigured = await getBillingOverview("user_a", () => true);
+    process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = key;
     console.error = log;
+    check(
+      "`source` is sent only when Play is configured",
+      configured.source === "web" && !("source" in unconfigured) && unconfigured.plan === "pro"
+    );
     check(
       "billing entitlements: source and play",
       full.plan === "pro" && full.source === "play" && full.play?.basePlanId === "monthly" &&
@@ -454,14 +465,14 @@ void (async () => {
     const refused = await post();
     const body = await refused.json();
     check(
-      "verify: 30 per hour per user, 429 without calling Google",
+      "verify: 120 per hour per user, 429 without calling Google",
       passed.status === 400 &&
         refused.status === 429 &&
         body.error === "rate_limited" &&
         typeof body.reset === "number" &&
         Number(refused.headers.get("retry-after")) > 0 &&
         requests.length === before &&
-        String(limited[0]) === "play-verify,30,1 h,user_a"
+        String(limited[0]) === "play-verify,120,1 h,user_a"
     );
   }
 

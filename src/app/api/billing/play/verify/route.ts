@@ -25,7 +25,8 @@ export async function POST(req: Request) {
 
   try {
     // Every call spends Google API quota, which notifications and acknowledges need.
-    const limit = await getSlidingWindowRateLimit("play-verify", 30, "1 h")?.limit(userId);
+    // Generous: the app verifies on start and on every foreground while not Pro.
+    const limit = await getSlidingWindowRateLimit("play-verify", 120, "1 h")?.limit(userId);
     if (limit && !limit.success) {
       const retryAfter = Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000));
       return Response.json(

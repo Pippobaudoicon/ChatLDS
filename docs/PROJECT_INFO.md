@@ -288,8 +288,10 @@ Read this first before deep code exploration.
   - Auth required.
   - Returns normalized Free/Pro entitlements from Clerk Billing **or** Google Play
     plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
-    (`productId, basePlanId, state, expiresAt, autoRenewing` or null). Refetches from
-    Google the user's Play periods that lapsed in the last 7 days, waiting at most 3 s.
+    (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
+    absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
+    offers no purchase `verify` could not check. Refetches from Google the user's Play
+    periods that lapsed in the last 7 days, waiting at most 3 s.
   - Optional `?refresh=1` clears the current user's short-lived entitlement
     cache before resolving. Clerk's checkout-complete and subscription-cancel
     callbacks use it so the badge reflects a billing change immediately.
@@ -299,7 +301,7 @@ Read this first before deep code exploration.
   - Errors are `{ error: <code> }`, never Google's body: `400 unknown_product`,
     `409 owned_by_other_account`, `503 not_configured`, `502 google` (re-read the
     subscription: only the acknowledge may have failed), `500 internal`.
-  - 30 calls per user per hour (Redis sliding window; off when Redis is not
+  - 120 calls per user per hour (Redis sliding window; off when Redis is not
     configured), since each spends Google API quota: `429 { error: "rate_limited",
     reset }` with `Retry-After`.
 - `POST /api/billing/play/rtdn?secret=…`
