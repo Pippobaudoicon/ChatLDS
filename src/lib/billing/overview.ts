@@ -14,6 +14,7 @@ export async function getBillingOverview(userId: string, hasPlan: (plan: string)
 
   return {
     ...rest,
+    playUnknown: undefined, // for the web billing page; JSON drops it
     // The Android app offers Play purchases only when `source` is present: leave it
     // out while `verify` would answer 503.
     ...(isPlayConfigured() && { source }),

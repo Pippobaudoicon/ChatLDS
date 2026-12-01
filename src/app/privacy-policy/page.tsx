@@ -311,11 +311,13 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong className={B}>Google Play</strong> takes payment for
-                subscriptions bought there. Our server sends Google the purchase
-                token to check a subscription, to confirm the purchase (for some
-                resubscriptions together with the hash of your account
-                identifier), and to cancel its renewal when you delete your
-                account.
+                subscriptions bought there. With every purchase you start in the
+                Android app, the app gives Google Play a one-way hash of your
+                account identifier, so that the purchase can be matched to your
+                account. Our server sends Google the purchase token to check a
+                subscription, to confirm the purchase (for some resubscriptions
+                together with that hash), and to cancel its renewal when you
+                delete your account.
               </li>
             </ul>
             <p className={P}>

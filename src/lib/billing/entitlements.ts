@@ -33,6 +33,8 @@ export type BillingEntitlements = {
     expiresAt: number | null;
     autoRenewing: boolean;
   } | null;
+  /** The Play lookup failed, so `play` null doesn't mean "no subscription". Not in the API body. */
+  playUnknown?: boolean;
 };
 
 type BillingEntitlementOptions = {
@@ -227,12 +229,12 @@ export async function getBillingEntitlements(
     getClerkEntitlements(userId, options),
     Promise.resolve()
       .then(() => refreshedPlayRows(userId, store ?? playStore()))
-      .catch((error): PlaySubscription[] => {
+      .catch((error) => {
         logPlayError("entitlement", error);
-        return [];
+        return null;
       }),
   ]);
-  return withPlay(web, rows);
+  return rows ? withPlay(web, rows) : { ...withPlay(web, []), playUnknown: true };
 }
 
 function withPlay(web: BillingEntitlements, rows: PlaySubscription[]): BillingEntitlements {

@@ -905,7 +905,9 @@ Reference template: `.env.example`.
   - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
     Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
     3 s it answers with the stored rows and leaves the refetch running.
-  - A database error in the Play lookup reads as "not Pro". Account deletion does
+  - A database error in the Play lookup reads as "not Pro"; `getBillingEntitlements`
+    also sets `playUnknown` (not in the API body), and the billing page then offers a
+    non-Pro user no web checkout. Account deletion does
     not swallow it, so migration `0012` must be applied before deploying.
   - **Web billing page.** When the API returns `play`, `BillingPageClient` shows a
     "Managed in Google Play" card (status line from `playStatus`,

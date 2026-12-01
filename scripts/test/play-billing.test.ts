@@ -381,6 +381,10 @@ void (async () => {
     const full = await getBillingEntitlements("user_a", {}, store);
     clearBillingEntitlementsCache("user_a");
     const both = await getBillingEntitlements("user_a", { hasPlan: () => true }, store);
+    const lookupDown = await getBillingEntitlements("user_c", {}, {
+      ...store,
+      findByUser: async () => Promise.reject(new Error("database down")),
+    });
     process.env.DATABASE_URL = "postgresql://u:p@localhost/db"; // never reached: fetch is stubbed
     const key = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
     const configured = await getBillingOverview("user_a", () => true);
@@ -391,6 +395,10 @@ void (async () => {
     check(
       "`source` is sent only when Play is configured",
       configured.source === "web" && !("source" in unconfigured) && unconfigured.plan === "pro"
+    );
+    check(
+      "a failed Play lookup offers no web checkout; a successful one with no rows does",
+      !offersWebCheckout(lookupDown) && !full.playUnknown && offersWebCheckout({ source: null, play: null })
     );
     check(
       "billing entitlements: source and play",
