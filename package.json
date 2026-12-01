@@ -10,7 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "pnpm run test:routing && pnpm run test:language-policy && pnpm run test:onboarding && pnpm run test:cross-language && pnpm run test:chat-lifecycle && pnpm run test:chat-turn && pnpm run test:guest && pnpm run test:follow-ups && pnpm run test:delete-account && pnpm run test:billing-handoff && pnpm run test:play-billing && pnpm run test:resumable-stream && pnpm run test:scripture-reference && pnpm run test:sources",
+    "test": "pnpm run test:routing && pnpm run test:language-policy && pnpm run test:onboarding && pnpm run test:cross-language && pnpm run test:chat-lifecycle && pnpm run test:chat-turn && pnpm run test:guest && pnpm run test:follow-ups && pnpm run test:delete-account && pnpm run test:billing-handoff && pnpm run test:play-billing && pnpm run test:resumable-stream && pnpm run test:scripture-reference && pnpm run test:sources && pnpm run test:browser-data",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "prepare": "git config core.hooksPath .githooks || true",
     "db:generate": "dotenv -o -e .env -e .env.local -- drizzle-kit generate",
@@ -34,6 +34,7 @@
     "test:play-billing": "tsx scripts/test/play-billing.test.ts",
     "test:resumable-stream": "tsx scripts/test/resumable-stream.test.ts",
     "test:sources": "tsx scripts/test/sources-route.test.ts",
+    "test:browser-data": "tsx scripts/test/browser-data.test.ts",
     "realtime:smoke": "dotenv -o -e .env -e .env.local -- tsx scripts/realtime-smoke.ts"
   },
   "dependencies": {

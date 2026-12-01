@@ -6,6 +6,19 @@ export const eng = {
     logIn: "Log in",
     closeSidebar: "Close sidebar",
     account: "Account",
+    unofficial:
+      "ChatLDS is an independent, unofficial project. It is not affiliated with, sponsored or endorsed by The Church of Jesus Christ of Latter-day Saints.",
+  },
+  consent: {
+    title: "Before your first question",
+    body: "Your questions can reveal your religious beliefs, which the law treats as sensitive data. To answer, ChatLDS stores your chats and sends them to the AI services listed in the Privacy Policy. The provider of the free AI model that suggests follow-up questions may keep your question and the answer to improve its models.",
+    checkboxBefore:
+      "I explicitly consent to ChatLDS processing my messages, including what they reveal about my religious beliefs, as described in the ",
+    policyLink: "Privacy Policy",
+    checkboxAfter: ".",
+    withdrawNote: "You can withdraw your consent at any time on the Privacy Policy page.",
+    continue: "Continue",
+    failed: "Your choice could not be saved. Please try again.",
   },
   sidebar: {
     newChat: "New Chat",
@@ -352,10 +365,10 @@ export const eng = {
     eyebrow: "Account",
     title: "Delete your account",
     description:
-      "How to permanently delete your ChatLDS account and the data stored with it, from the website or from the ChatLDS apps.",
+      "How to permanently delete your ChatLDS account and the data stored with it, from the website or from the ChatLDS Android app.",
     appTitle: "Which app this applies to",
     appBody:
-      "This page covers ChatLDS: chatlds.it and the ChatLDS apps for Android and iOS, developed by ChatLDS. One account works on all of them, so deleting it here also deletes it in the apps.",
+      "This page covers ChatLDS: chatlds.it and the ChatLDS app for Android, developed by ChatLDS. One account works on both, so deleting it here also deletes it in the app.",
     howTitle: "How to delete your account",
     howSteps: [
       "Sign in on this page with the account you want to delete.",
@@ -377,7 +390,7 @@ export const eng = {
     keptTitle: "What may be kept",
     keptItems: [
       "Payment and invoice records for past Pro purchases are kept by our payment providers (Clerk Billing and Stripe) for as long as tax and accounting law requires. ChatLDS does not store card details.",
-      "Short-lived technical data (usage counters, sign-in cookies, and server logs) is not linked to your profile and expires automatically.",
+      "Short-lived technical data is not deleted with your account but expires on its own: usage counters, tied to your account ID, after their limit period, and \"stay signed in\" tokens left on other browsers within a year. Server logs are kept by our hosting provider under its own retention settings.",
     ],
     signInPrompt: "Sign in to delete your account. You will come back to this page.",
     signIn: "Sign in",

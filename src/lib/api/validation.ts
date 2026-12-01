@@ -92,12 +92,15 @@ export const userSettingsSchema = z
     defaultResponseStyle: responseStyleSchema.optional(),
     onboardingStatus: z.enum(["pending", "completed", "skipped"]).optional(),
     onboardingStep: z.number().int().min(0).max(50).optional(),
+    // true = give explicit GDPR art. 9 consent, false = withdraw it.
+    sensitiveDataConsent: z.boolean().optional(),
   })
   .refine(
     (data) =>
       data.defaultResponseStyle !== undefined ||
       data.onboardingStatus !== undefined ||
-      data.onboardingStep !== undefined,
+      data.onboardingStep !== undefined ||
+      data.sensitiveDataConsent !== undefined,
     { message: "At least one settings field is required" }
   );
 

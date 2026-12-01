@@ -1,5 +1,5 @@
 import { generateObject, gateway, tool } from "ai";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { isGuestId } from "@/lib/auth/guest";
@@ -9,7 +9,15 @@ import {
   messages,
   userMemoryPeriods,
   userMemoryProfiles,
+  userSettings,
 } from "@/lib/db/schema";
+import { getUserPreferences } from "@/lib/db/user-settings";
+
+// Memory is built from what users say about their beliefs (GDPR art. 9), so it
+// runs only for users with a recorded, not withdrawn, sensitive-data consent.
+async function hasConsent(clerkUserId: string) {
+  return (await getUserPreferences(clerkUserId)).sensitiveDataConsent !== null;
+}
 
 type MemoryCadence = "weekly" | "monthly";
 type ConversationRefreshStatus = "updated" | "skipped" | "empty" | "failed";
@@ -626,7 +634,7 @@ export async function refreshUserMemory(
   options: { force?: boolean; forcePeriods?: boolean; conversationLimit?: number } = {}
 ) {
   // Guests get no long-term memory; their chats are claimed on sign-up.
-  if (!MEMORY_ENABLED || isGuestId(clerkUserId)) {
+  if (!MEMORY_ENABLED || isGuestId(clerkUserId) || !(await hasConsent(clerkUserId))) {
     return {
       enabled: false,
       conversationsScanned: 0,
@@ -685,9 +693,23 @@ export async function refreshActiveUsersMemory(options: { userLimit?: number } =
     .orderBy(desc(conversations.updatedAt))
     .limit(userLimit * 20);
 
-  const userIds = [...new Set(recentConversationOwners.map((row) => row.clerkUserId))]
-    .filter((userId) => !isGuestId(userId))
-    .slice(0, userLimit);
+  const candidates = [...new Set(recentConversationOwners.map((row) => row.clerkUserId))].filter(
+    (userId) => !isGuestId(userId)
+  );
+  // Only users who consented; filtered before the slice so they are not crowded out.
+  const consenting = candidates.length
+    ? await db
+        .select({ clerkUserId: userSettings.clerkUserId })
+        .from(userSettings)
+        .where(
+          and(
+            inArray(userSettings.clerkUserId, candidates),
+            isNotNull(userSettings.sensitiveDataConsentAt)
+          )
+        )
+    : [];
+  const consentingIds = new Set(consenting.map((row) => row.clerkUserId));
+  const userIds = candidates.filter((userId) => consentingIds.has(userId)).slice(0, userLimit);
 
   const results = [];
   for (const userId of userIds) {
@@ -863,6 +885,7 @@ export async function recordFeedbackMemory({
 }: RecordFeedbackMemoryInput): Promise<void> {
   if (!MEMORY_ENABLED || isGuestId(clerkUserId)) return;
   if (feedback === "up" && !comment?.trim()) return;
+  if (!(await hasConsent(clerkUserId))) return;
 
   try {
     const db = getDb();

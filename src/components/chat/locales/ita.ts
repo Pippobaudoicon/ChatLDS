@@ -6,6 +6,19 @@ export const ita = {
     logIn: "Accedi",
     closeSidebar: "Chiudi barra laterale",
     account: "Account",
+    unofficial:
+      "ChatLDS è un progetto indipendente e non ufficiale. Non è affiliato, sponsorizzato né approvato dalla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni.",
+  },
+  consent: {
+    title: "Prima della tua prima domanda",
+    body: "Le tue domande possono rivelare le tue convinzioni religiose, che la legge considera dati sensibili. Per risponderti, ChatLDS salva le tue chat e le invia ai servizi di intelligenza artificiale elencati nell’Informativa sulla privacy. Il fornitore del modello di IA gratuito che suggerisce le domande successive può conservare la tua domanda e la risposta per migliorare i propri modelli.",
+    checkboxBefore:
+      "Acconsento esplicitamente al trattamento dei miei messaggi da parte di ChatLDS, compreso ciò che rivelano sulle mie convinzioni religiose, come descritto nell’",
+    policyLink: "Informativa sulla privacy",
+    checkboxAfter: ".",
+    withdrawNote: "Puoi revocare il consenso in qualsiasi momento dalla pagina dell’Informativa sulla privacy.",
+    continue: "Continua",
+    failed: "Non è stato possibile salvare la tua scelta. Riprova.",
   },
   sidebar: {
     newChat: "Nuova chat",
@@ -352,10 +365,10 @@ export const ita = {
     eyebrow: "Account",
     title: "Elimina il tuo account",
     description:
-      "Come eliminare in modo definitivo il tuo account ChatLDS e i dati collegati, dal sito o dalle app ChatLDS.",
+      "Come eliminare in modo definitivo il tuo account ChatLDS e i dati collegati, dal sito o dall’app ChatLDS per Android.",
     appTitle: "A quale app si riferisce",
     appBody:
-      "Questa pagina riguarda ChatLDS: chatlds.it e le app ChatLDS per Android e iOS, sviluppate da ChatLDS. Lo stesso account vale ovunque, quindi eliminarlo qui lo elimina anche nelle app.",
+      "Questa pagina riguarda ChatLDS: chatlds.it e l’app ChatLDS per Android, sviluppata da ChatLDS. Lo stesso account vale per entrambe, quindi eliminarlo qui lo elimina anche nell’app.",
     howTitle: "Come eliminare l’account",
     howSteps: [
       "Accedi in questa pagina con l’account che vuoi eliminare.",
@@ -377,7 +390,7 @@ export const ita = {
     keptTitle: "Cosa può restare",
     keptItems: [
       "I dati di pagamento e le fatture degli acquisti Pro passati restano presso i nostri fornitori di pagamento (Clerk Billing e Stripe) per il tempo richiesto dalle norme fiscali e contabili. ChatLDS non conserva i dati delle carte.",
-      "I dati tecnici temporanei (contatori di utilizzo, cookie di accesso e log del server) non sono collegati al tuo profilo e scadono da soli.",
+      "I dati tecnici temporanei non vengono eliminati con l’account ma scadono da soli: i contatori di utilizzo, legati all’ID del tuo account, alla fine del loro periodo di limite, e i token \"resta connesso\" rimasti su altri browser entro un anno. I log del server sono conservati dal nostro fornitore di hosting secondo le sue impostazioni.",
     ],
     signInPrompt: "Accedi per eliminare il tuo account. Tornerai su questa pagina.",
     signIn: "Accedi",
