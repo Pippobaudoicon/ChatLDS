@@ -106,10 +106,10 @@ export default function PrivacyPolicyPage() {
               The Android app does not ask for this consent yet. Until an app
               update adds this step, messages you send from the app are still
               answered and kept in your chat history without it. Wherever you
-              chat, memory is built and updated (memory summaries, things the
-              assistant is asked to remember, and memory from your feedback)
-              only while your account has this consent recorded. You can give it
-              on the website.
+              chat, without this consent recorded ChatLDS does not build, update
+              or use your memory (memory summaries, things the assistant is asked
+              to remember, and memory from your feedback) and does not ask an AI
+              model for follow-up suggestions. You can give it on the website.
             </p>
             <p className={P}>
               You can withdraw your consent at any time with the button below,
@@ -176,7 +176,7 @@ export default function PrivacyPolicyPage() {
               plans, when you ask for a refresh. A short version is added to the
               instructions the AI model receives with each of your questions,
               and the assistant can read your full memory when it needs more
-              detail. Memory is built and updated only if you have given the
+              detail. Memory is built, updated and used only if you have given the
               consent described in{" "}
               <a href="#consent" className={A}>
                 Your Consent
@@ -255,9 +255,9 @@ export default function PrivacyPolicyPage() {
                 5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
                 by DeepSeek, for memory summaries; and the free version of NVIDIA
                 Nemotron 3.5 Lightning, served by NVIDIA, for follow-up
-                suggestions. Detecting the language of your question uses other
-                models, and rephrasing it for searching uses the model that
-                writes answers.
+                suggestions. Detecting the language of your question and
+                translating it for searching use other models; rephrasing it
+                uses the model that writes answers.
                 Vercel AI Gateway chooses which company hosts each
                 request, and we may change models over time. Write to us to know
                 which models and providers are currently in use.

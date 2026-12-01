@@ -494,7 +494,8 @@ export async function POST(req: Request) {
     conversationStyle ?? userPreferences.defaultResponseStyle;
 
   const baseSystemPrompt = buildSystemPrompt(effectiveStyle);
-  const systemPrompt = memoryBrief
+  // The memory brief only with the art. 9 consent (the Android app does not ask yet).
+  const systemPrompt = memoryBrief && userPreferences.sensitiveDataConsent
     ? `${baseSystemPrompt}\n\nMemory brief:\n${memoryBrief}`
     : baseSystemPrompt;
 

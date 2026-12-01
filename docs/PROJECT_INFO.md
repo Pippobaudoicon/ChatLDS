@@ -332,7 +332,8 @@ Read this first before deep code exploration.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
-    while the conversation is still generating. Generated once per answer
+    while the conversation is still generating. Without recorded art. 9
+    consent it returns `followUps: []` and makes no model call. Generated once per answer
     (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, one "- " suggestion per line (questions or requests), written in the question's language) and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
@@ -361,7 +362,9 @@ Read this first before deep code exploration.
   consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
   which then returns `result.enabled: false`) and `recordFeedbackMemory` skip
   users without it, and `/api/chat` only gives the model the memory tools
-  when it is recorded. The existing memory brief is still read.
+  and the memory brief when it is recorded. `POST
+  /api/conversations/[id]/follow-ups` returns `followUps: []` without it (no
+  model call; already stored suggestions are still returned).
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,

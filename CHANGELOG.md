@@ -11,11 +11,14 @@
 - **Memory only with consent (server-side).** The weekly memory cron selects only users
   with recorded art. 9 consent; `refreshUserMemory` (cron, manual `POST /api/memory`)
   and `recordFeedbackMemory` skip users without it; `/api/chat` offers the memory tools
-  only with it. Matters for Android app users, who are not asked yet.
+  only with it, and injects the stored memory brief into the prompt only with it;
+  `POST /api/conversations/{id}/follow-ups` returns `followUps: []` without consent (no
+  call to the free follow-up model; stored suggestions are still returned). Matters for
+  Android app users, who are not asked yet.
 - **Privacy policy (December 1, 2026; consent version `2026-12-01`):** consent section
   says plainly that the Android app does not ask yet and its messages are still answered
   and stored, and that memory is built only with consent; "main models", with language
-  detection on other models and search rephrasing on the answer model; follow-up model
+  detection and search translation on other models, rephrasing on the answer model; follow-up model
   retention spelled out. The consent box (EN/IT/ES) adds one sentence on it.
 - Copy fixes: Spanish "desarrollada", Italian ’ in the delete-page strings; two stale
   comments removed or corrected.

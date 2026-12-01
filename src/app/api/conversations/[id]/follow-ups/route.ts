@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { uuidSchema } from "@/lib/api/validation";
 import { generateFollowUps } from "@/lib/chat/follow-ups";
+import { getUserPreferences } from "@/lib/db/user-settings";
 
 export const runtime = "nodejs";
 
@@ -49,6 +50,12 @@ export async function POST(_req: Request, { params }: Params) {
   const stored = answer.detailsJson?.followUps;
   if (Array.isArray(stored)) {
     return Response.json({ messageId: answer.id, followUps: stored });
+  }
+
+  // No model call without the art. 9 consent: the free follow-up model's
+  // provider may keep prompts (the Android app does not ask for consent yet).
+  if (!(await getUserPreferences(userId)).sensitiveDataConsent) {
+    return Response.json({ messageId: answer.id, followUps: [] });
   }
 
   const followUps = await generateFollowUps(question.content, answer.content);
