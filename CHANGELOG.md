@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.12.115
+
+- **Browser data really cleared on sign-out and account deletion.** Clerk signs out with
+  a soft `router.push`, so the root-layout mount effect that read `?signed_out` never
+  re-ran. New `BrowserDataCleanup` (root layout) watches `useAuth()`: when the signed-in
+  user goes away or changes it removes the `chat:conversations:*` caches and empties
+  Cache Storage; a full load with `?signed_out` still clears. Test:
+  `pnpm run test:browser-data`.
+- **Memory only with consent (server-side).** The weekly memory cron selects only users
+  with recorded art. 9 consent; `refreshUserMemory` (cron, manual `POST /api/memory`)
+  and `recordFeedbackMemory` skip users without it; `/api/chat` offers the memory tools
+  only with it, and injects the stored memory brief into the prompt only with it;
+  `POST /api/conversations/{id}/follow-ups` returns `followUps: []` without consent (no
+  call to the free follow-up model; stored suggestions are still returned). Matters for
+  Android app users, who are not asked yet.
+- **Privacy policy (December 1, 2026; consent version `2026-12-01`):** consent section
+  says plainly that the Android app does not ask yet and its messages are still answered
+  and stored, and that memory is built only with consent; "main models", with language
+  detection and search translation on other models, rephrasing on the answer model; follow-up model
+  retention spelled out. The consent box (EN/IT/ES) adds one sentence on it.
+- Copy fixes: Spanish "desarrollada", Italian ’ in the delete-page strings; two stale
+  comments removed or corrected.
+
+## 0.12.114
+
+- **Explicit consent for religious data (GDPR art. 9(2)(a)).** Before the first message
+  the web chat shows a separate, unticked checkbox (EN/IT/ES, links the policy) with a
+  Continue button in place of the composer; nothing is sent until it is saved. Covers
+  guests, email/Google/One Tap sign-ups and existing users; the onboarding tour waits for
+  it and `/search` redirects to `/chat` without it. Stored server-side with time and
+  policy version (`rag_user_settings.sensitive_data_consent_at/_version`, migration
+  `0011_cuddly_spitfire.sql`) through `GET/PUT /api/settings`
+  (`sensitiveDataConsent`). Withdrawal: button on `/privacy-policy#consent`. Not enforced
+  in `/api/chat`, so existing native app builds keep working (see `docs/MOBILE.md`).
+- **Browser data cleared on sign-out and account deletion:** on `?signed_out` the site
+  removes the `chat:conversations:*` sidebar caches from localStorage and empties the
+  service worker's caches.
+- **Privacy policy:** legal basis is explicit consent, with how it is asked, recorded and
+  withdrawn; current models (answers Claude Haiku 5.5, memory DeepSeek V4.1 Flash,
+  follow-ups the free NVIDIA Nemotron 3.5 Lightning, whose provider may retain prompts
+  for model improvement per Vercel); browser data now cleared on sign-out/deletion.
+
+## 0.12.113
+
+- **Privacy policy rewritten from the code** (web + Android app): account data (Clerk),
+  stored chats, guest chats, memory, feedback, settings, usage limits, payments (Clerk
+  Billing + Stripe), technical logs, the providers that receive chat content (AI Gateway
+  models, Voyage, vector DB, Neon, Upstash, Vercel), Android dictation and read aloud,
+  the experimental web voice chat, cookies/local storage/analytics, retention and deletion,
+  international transfers, GDPR rights, and a section on religious beliefs as special-category
+  data (GDPR art. 9), and the 13+ audience decided for Play. English only, as before.
+  It also states what stays in the browser (the sidebar's conversation list in local
+  storage, chat pages in the service-worker cache; neither is cleared on sign-out or account
+  deletion), the search filters the vector DB receives, the full memory the assistant can
+  read, guest-cookie and usage-counter lifetimes, and third-party checkout/bot-protection
+  scripts. It names the data controller (Tommaso Lo Piparo, an individual; no postal address)
+  and says chat content goes through Vercel AI Gateway to third-party model providers that
+  may change, answers currently by Claude Haiku 5.5 (Anthropic).
+- **`/delete-account` copy (EN/IT/ES) made true:** short-lived technical data is tied to the
+  account ID and expires on its own instead of "not linked to your profile"; the page names
+  the Android app only (no iOS app is released).
+- **"Independent, unofficial project" notice** (EN/IT/ES, `app.unofficial`): under the
+  composer on an empty chat, under the sign-in/sign-up form, and in the legal-page footer.
+- **New logo.** Favicons, Apple touch icon, PWA manifest icons, the sidebar and sign-in
+  marks and the legal-page header (was a "C" placeholder) use the Liahona-around-a-spark
+  logo from `chatlds-app/design/brand`. Old icon files keep their URLs with the new image.
+  No API change; the native apps are unaffected.
+
 ## 0.12.112
 
 - **Release merge of `main` into development (`release/0.12.x`).** Production runs the

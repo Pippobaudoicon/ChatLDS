@@ -10,6 +10,7 @@ export default async function NewChatPage() {
     <ChatInterface
       initialDefaultResponseStyle={prefs?.defaultResponseStyle}
       initialOnboardingStatus={prefs?.onboardingStatus}
+      initialSensitiveDataConsent={!!prefs?.sensitiveDataConsent}
     />
   );
 }
