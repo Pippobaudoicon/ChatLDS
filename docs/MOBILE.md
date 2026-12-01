@@ -73,6 +73,9 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   the apps show the same step (unticked checkbox, link to the policy, block sending
   until `true` is saved, a withdraw action in Settings). The Android `UserSettings`
   model decodes with `ignoreUnknownKeys`, so the extra field is safe.
+  Since 0.12.115 memory needs it too: without recorded consent the server does not
+  build or update memory (no cron refresh, no feedback memory, no memory tools in
+  chat), and a manual `POST /api/memory` returns `result.enabled: false`.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
 
 ## Copied types

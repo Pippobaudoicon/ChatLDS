@@ -11,7 +11,7 @@ export const spa = {
   },
   consent: {
     title: "Antes de tu primera pregunta",
-    body: "Tus preguntas pueden revelar tus creencias religiosas, que la ley considera datos sensibles. Para responderte, ChatLDS guarda tus chats y los envía a los servicios de inteligencia artificial indicados en la Política de privacidad.",
+    body: "Tus preguntas pueden revelar tus creencias religiosas, que la ley considera datos sensibles. Para responderte, ChatLDS guarda tus chats y los envía a los servicios de inteligencia artificial indicados en la Política de privacidad. El proveedor del modelo de IA gratuito que sugiere las siguientes preguntas puede conservar tu pregunta y la respuesta para mejorar sus modelos.",
     checkboxBefore:
       "Doy mi consentimiento explícito para que ChatLDS trate mis mensajes, incluido lo que revelan sobre mis creencias religiosas, como se describe en la ",
     policyLink: "Política de privacidad",
@@ -367,7 +367,7 @@ export const spa = {
       "Cómo eliminar de forma definitiva tu cuenta de ChatLDS y los datos guardados con ella, desde el sitio web o desde la app de ChatLDS para Android.",
     appTitle: "A qué app se aplica",
     appBody:
-      "Esta página se refiere a ChatLDS: chatlds.it y la app de ChatLDS para Android, desarrolladas por ChatLDS. La misma cuenta sirve en ambas, así que eliminarla aquí también la elimina en la app.",
+      "Esta página se refiere a ChatLDS: chatlds.it y la app de ChatLDS para Android, desarrollada por ChatLDS. La misma cuenta sirve en ambas, así que eliminarla aquí también la elimina en la app.",
     howTitle: "Cómo eliminar tu cuenta",
     howSteps: [
       "Inicia sesión en esta página con la cuenta que quieres eliminar.",

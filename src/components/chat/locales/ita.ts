@@ -11,7 +11,7 @@ export const ita = {
   },
   consent: {
     title: "Prima della tua prima domanda",
-    body: "Le tue domande possono rivelare le tue convinzioni religiose, che la legge considera dati sensibili. Per risponderti, ChatLDS salva le tue chat e le invia ai servizi di intelligenza artificiale elencati nell’Informativa sulla privacy.",
+    body: "Le tue domande possono rivelare le tue convinzioni religiose, che la legge considera dati sensibili. Per risponderti, ChatLDS salva le tue chat e le invia ai servizi di intelligenza artificiale elencati nell’Informativa sulla privacy. Il fornitore del modello di IA gratuito che suggerisce le domande successive può conservare la tua domanda e la risposta per migliorare i propri modelli.",
     checkboxBefore:
       "Acconsento esplicitamente al trattamento dei miei messaggi da parte di ChatLDS, compreso ciò che rivelano sulle mie convinzioni religiose, come descritto nell’",
     policyLink: "Informativa sulla privacy",
@@ -365,10 +365,10 @@ export const ita = {
     eyebrow: "Account",
     title: "Elimina il tuo account",
     description:
-      "Come eliminare in modo definitivo il tuo account ChatLDS e i dati collegati, dal sito o dall'app ChatLDS per Android.",
+      "Come eliminare in modo definitivo il tuo account ChatLDS e i dati collegati, dal sito o dall’app ChatLDS per Android.",
     appTitle: "A quale app si riferisce",
     appBody:
-      "Questa pagina riguarda ChatLDS: chatlds.it e l'app ChatLDS per Android, sviluppata da ChatLDS. Lo stesso account vale per entrambe, quindi eliminarlo qui lo elimina anche nell'app.",
+      "Questa pagina riguarda ChatLDS: chatlds.it e l’app ChatLDS per Android, sviluppata da ChatLDS. Lo stesso account vale per entrambe, quindi eliminarlo qui lo elimina anche nell’app.",
     howTitle: "Come eliminare l’account",
     howSteps: [
       "Accedi in questa pagina con l’account che vuoi eliminare.",
@@ -390,7 +390,7 @@ export const ita = {
     keptTitle: "Cosa può restare",
     keptItems: [
       "I dati di pagamento e le fatture degli acquisti Pro passati restano presso i nostri fornitori di pagamento (Clerk Billing e Stripe) per il tempo richiesto dalle norme fiscali e contabili. ChatLDS non conserva i dati delle carte.",
-      "I dati tecnici temporanei non vengono eliminati con l'account ma scadono da soli: i contatori di utilizzo, legati all'ID del tuo account, alla fine del loro periodo di limite, e i token \"resta connesso\" rimasti su altri browser entro un anno. I log del server sono conservati dal nostro fornitore di hosting secondo le sue impostazioni.",
+      "I dati tecnici temporanei non vengono eliminati con l’account ma scadono da soli: i contatori di utilizzo, legati all’ID del tuo account, alla fine del loro periodo di limite, e i token \"resta connesso\" rimasti su altri browser entro un anno. I log del server sono conservati dal nostro fornitore di hosting secondo le sue impostazioni.",
     ],
     signInPrompt: "Accedi per eliminare il tuo account. Tornerai su questa pagina.",
     signIn: "Accedi",

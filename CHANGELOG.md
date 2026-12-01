@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.12.115
+
+- **Browser data really cleared on sign-out and account deletion.** Clerk signs out with
+  a soft `router.push`, so the root-layout mount effect that read `?signed_out` never
+  re-ran. New `BrowserDataCleanup` (root layout) watches `useAuth()`: when the signed-in
+  user goes away or changes it removes the `chat:conversations:*` caches and empties
+  Cache Storage; a full load with `?signed_out` still clears. Test:
+  `pnpm run test:browser-data`.
+- **Memory only with consent (server-side).** The weekly memory cron selects only users
+  with recorded art. 9 consent; `refreshUserMemory` (cron, manual `POST /api/memory`)
+  and `recordFeedbackMemory` skip users without it; `/api/chat` offers the memory tools
+  only with it. Matters for Android app users, who are not asked yet.
+- **Privacy policy (December 1, 2026; consent version `2026-12-01`):** consent section
+  says plainly that the Android app does not ask yet and its messages are still answered
+  and stored, and that memory is built only with consent; "main models", with language
+  detection on other models and search rephrasing on the answer model; follow-up model
+  retention spelled out. The consent box (EN/IT/ES) adds one sentence on it.
+- Copy fixes: Spanish "desarrollada", Italian ’ in the delete-page strings; two stale
+  comments removed or corrected.
+
 ## 0.12.114
 
 - **Explicit consent for religious data (GDPR art. 9(2)(a)).** Before the first message

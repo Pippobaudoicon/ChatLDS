@@ -44,10 +44,13 @@ Read this first before deep code exploration.
 - Language selector: UI-only language preference. Users can pick only the languages with UI copy: English, Italian, Spanish (`SELECTABLE_UI_LANGUAGES` in `src/components/chat/i18n.ts`, derived from `UI_TEXT`). French, Portuguese, and German remain valid `UiLanguage` values in the types and API schemas (unchanged for clients such as the mobile app) but are hidden from the selector until they have copy; a stored pick of one of them is ignored in favor of the device language. Adding a `locales/<lang>.ts` file and its `UI_TEXT` entry makes a language selectable.
 - Installable PWA: web manifest (`src/app/manifest.ts`), service worker
   (`public/sw.js` — network-first navigation with an offline `/chat` fallback,
-  stale-while-revalidate for static assets; `ServiceWorkerRegistration` empties
-  every Cache Storage cache and removes the `chat:conversations:*` sidebar
-  caches from localStorage when the URL has `signed_out`, i.e. after sign-out
-  and account deletion), and install prompts
+  stale-while-revalidate for static assets; `BrowserDataCleanup`
+  (`src/components/auth/`, root layout, `useAuth()`) empties every Cache
+  Storage cache and removes the `chat:conversations:*` sidebar caches from
+  localStorage when the signed-in user goes away or changes (sign-out and
+  account deletion are soft `router.push` navigations, so it watches auth
+  state, not the URL) or on a full load with `?signed_out`; logic in
+  `src/lib/browser-data.ts`, test `pnpm run test:browser-data`), and install prompts
   (`src/components/pwa/`): Android `beforeinstallprompt`, iOS Add-to-Home-Screen
   instructions. The mobile shell (`AppShell.tsx`) adds a swipe-open sidebar drawer
   and safe-area-aware layout.
@@ -353,6 +356,12 @@ Read this first before deep code exploration.
   Google and One Tap sign-ups, and existing users. Withdrawal: button on
   `/privacy-policy#consent` (`WithdrawConsentButton`). Not enforced by
   `/api/chat`, so native app builds without the consent step keep working.
+  Memory work is server-gated on it (`hasConsent` in
+  `src/lib/memory/conversation-memory.ts`): the weekly cron only picks
+  consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
+  which then returns `result.enabled: false`) and `recordFeedbackMemory` skip
+  users without it, and `/api/chat` only gives the model the memory tools
+  when it is recorded. The existing memory brief is still read.
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,

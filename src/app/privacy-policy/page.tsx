@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">November 30, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 1, 2026</p>
         </div>
       }
     >
@@ -91,8 +91,8 @@ export default function PrivacyPolicyPage() {
 
           <Section id="consent" title="Your Consent">
             <p className={P}>
-              We process what your messages reveal about your beliefs only with
-              your explicit consent (GDPR Article 9(2)(a)). On the website,
+              We ask for your explicit consent (GDPR Article 9(2)(a)) to process
+              what your messages reveal about your beliefs. On the website,
               before you send your first message, ChatLDS shows a separate
               checkbox, not ticked in advance, asking for this consent; you can
               chat only after ticking it and pressing Continue. This applies to
@@ -100,8 +100,16 @@ export default function PrivacyPolicyPage() {
               We record when you gave consent and which version of this policy
               it was given under, linked to your account or, for guests, to the
               guest identifier in this browser. A guest who later creates an
-              account is asked again. The Android app does not ask for this
-              consent yet.
+              account is asked again.
+            </p>
+            <p className={P}>
+              The Android app does not ask for this consent yet. Until an app
+              update adds this step, messages you send from the app are still
+              answered and kept in your chat history without it. Wherever you
+              chat, memory is built and updated (memory summaries, things the
+              assistant is asked to remember, and memory from your feedback)
+              only while your account has this consent recorded. You can give it
+              on the website.
             </p>
             <p className={P}>
               You can withdraw your consent at any time with the button below,
@@ -168,7 +176,12 @@ export default function PrivacyPolicyPage() {
               plans, when you ask for a refresh. A short version is added to the
               instructions the AI model receives with each of your questions,
               and the assistant can read your full memory when it needs more
-              detail. You can see your memory on the website&apos;s{" "}
+              detail. Memory is built and updated only if you have given the
+              consent described in{" "}
+              <a href="#consent" className={A}>
+                Your Consent
+              </a>
+              . You can see your memory on the website&apos;s{" "}
               <Link href="/memory" className={A}>
                 Memory page
               </Link>
@@ -179,8 +192,8 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               When you rate an answer with a thumbs up or down, we store the
               rating, any comment you write, and a copy of the question, the
-              answer, and its sources. Feedback from signed-in users also
-              updates their memory.
+              answer, and its sources. Feedback from signed-in users who have
+              given that consent also updates their memory.
             </p>
 
             <h3 className={H3}>Settings</h3>
@@ -238,11 +251,14 @@ export default function PrivacyPolicyPage() {
                 answer. Other AI model calls also receive your question or the
                 conversation to detect its language and translate or rephrase
                 it for searching, to suggest follow-up questions, and to write
-                memory summaries. The models we currently use are: Claude Haiku
+                memory summaries. The main models we currently use are: Claude Haiku
                 5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
                 by DeepSeek, for memory summaries; and the free version of NVIDIA
                 Nemotron 3.5 Lightning, served by NVIDIA, for follow-up
-                suggestions. Vercel AI Gateway chooses which company hosts each
+                suggestions. Detecting the language of your question uses other
+                models, and rephrasing it for searching uses the model that
+                writes answers.
+                Vercel AI Gateway chooses which company hosts each
                 request, and we may change models over time. Write to us to know
                 which models and providers are currently in use.
               </li>
@@ -285,7 +301,8 @@ export default function PrivacyPolicyPage() {
               Whether an AI provider keeps or uses the data it receives is
               governed by that provider&apos;s terms. In particular, Vercel
               states that the provider of the free model used for follow-up
-              suggestions may retain prompts for model improvement.
+              suggestions may retain prompts (your question and the answer) for
+              model improvement.
             </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for

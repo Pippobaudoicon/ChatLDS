@@ -144,7 +144,7 @@ const jitter = (i: number) => {
 };
 
 // Adapted from hirael login-03's FloatingPaths, with CSS dash animation instead
-// of the motion library, stroked in the logo's teal→purple.
+// of the motion library, stroked in a blue→purple gradient.
 function FlowingLines() {
   const paths = [1, -1].flatMap((position) =>
     Array.from({ length: 36 }, (_, i) => ({

@@ -13,7 +13,7 @@ import {
 
 // The privacy policy's "Last updated" date (src/app/privacy-policy/page.tsx).
 // Stored with each consent so we know which text the user agreed to.
-export const PRIVACY_POLICY_VERSION = "2026-11-30";
+export const PRIVACY_POLICY_VERSION = "2026-12-01";
 
 export interface SensitiveDataConsent {
   version: string;
