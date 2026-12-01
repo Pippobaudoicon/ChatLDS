@@ -3,6 +3,7 @@ import {
   getUserPreferences,
   setDefaultResponseStyle,
   setOnboardingState,
+  setSensitiveDataConsent,
 } from "@/lib/db/user-settings";
 import { badRequestFromZod, userSettingsSchema } from "@/lib/api/validation";
 
@@ -20,7 +21,7 @@ export async function GET() {
 }
 
 // PUT /api/settings — update whichever persistent preferences are present
-// (default response style and/or onboarding tour state).
+// (default response style, onboarding tour state, sensitive-data consent).
 export async function PUT(req: Request) {
   const { userId } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
@@ -28,7 +29,8 @@ export async function PUT(req: Request) {
   const parsed = userSettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return badRequestFromZod(parsed.error);
 
-  const { defaultResponseStyle, onboardingStatus, onboardingStep } = parsed.data;
+  const { defaultResponseStyle, onboardingStatus, onboardingStep, sensitiveDataConsent } =
+    parsed.data;
 
   if (defaultResponseStyle !== undefined) {
     await setDefaultResponseStyle(userId, defaultResponseStyle);
@@ -38,6 +40,10 @@ export async function PUT(req: Request) {
       status: onboardingStatus,
       step: onboardingStep,
     });
+  }
+
+  if (sensitiveDataConsent !== undefined) {
+    await setSensitiveDataConsent(userId, sensitiveDataConsent);
   }
 
   return Response.json(await getUserPreferences(userId));

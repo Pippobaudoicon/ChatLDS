@@ -1,6 +1,6 @@
 {
-  "id": "c3cc067f-d53b-49ab-a679-343422e2dd52",
-  "prevId": "7d5d4c4a-72a2-41f6-936f-b67a75af8243",
+  "id": "b9015684-20be-45d3-bfdb-9bf894d45e10",
+  "prevId": "c28653b1-2bec-438b-9ac6-03f828d13255",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -822,6 +822,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "sensitive_data_consent_at": {
+          "name": "sensitive_data_consent_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sensitive_data_consent_version": {
+          "name": "sensitive_data_consent_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

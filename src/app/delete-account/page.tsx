@@ -31,7 +31,7 @@ export default async function DeleteAccountPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const t = UI_TEXT[await deviceLanguage()].deleteAccount;
+  const { deleteAccount: t, app } = UI_TEXT[await deviceLanguage()];
   const { userId } = await auth();
   const deleted = (await searchParams).deleted === "1";
 
@@ -42,6 +42,7 @@ export default async function DeleteAccountPage({
       eyebrow={t.eyebrow}
       title={t.title}
       description={t.description}
+      notice={app.unofficial}
     >
       <article className="rounded-lg border border-white/10 bg-zinc-900/70 p-6 shadow-xl shadow-black/30 sm:p-8 lg:p-10">
         <div className="max-w-none space-y-9">

@@ -248,8 +248,6 @@ function AppShellContent({ children }: AppShellProps) {
             onClick={handleNewChatFromLogo}
             className={`ml-1 rounded-lg px-1.5 py-1 font-brand text-base font-semibold tracking-tight text-foreground transition-colors hover:bg-accent ${TOP_BAR_ENTER} ${desktopOpen ? "md:hidden" : ""}`}
           >
-            {/* FUTURE LOGO (still ugly) */}
-            {/* <Image src="/icons/logo-no-bg.png" alt="ChatLDS" width={24} height={24} className="shrink-0" /> */}
             ChatLDS
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
