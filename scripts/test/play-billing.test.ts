@@ -249,6 +249,13 @@ void (async () => {
     (await code(syncPurchase("missing", "user_a", memoryStore().store))) === "unknown_product"
   );
 
+  getReply = () => new Response("applicationNotFound", { status: 404 });
+  check(
+    "a 404 (setup) is `google`, so it is retried",
+    (await code(syncPurchase("t", "user_a", memoryStore().store))) === "google"
+  );
+  getReply = undefined;
+
   // A resubscription from the Play Store: the acknowledge stamps the account hash,
   // and another account can't claim it while the previous holder is known.
   {
@@ -272,6 +279,15 @@ void (async () => {
       requests.findLast((r) => r.url.endsWith(":acknowledge"))?.body ===
         JSON.stringify({ externalAccountIds: { obfuscatedAccountId: accountHash("user_a") } })
     );
+    const before = acks();
+    ackReply = () =>
+      requests.at(-1)!.body === "{}" ? new Response(null) : new Response("no stamp", { status: 400 });
+    const unstamped = await syncPurchase("new", "user_a", store);
+    check(
+      "refused stamp: acknowledged again without it",
+      unstamped?.acknowledged === true && acks() === before + 2
+    );
+    ackReply = () => new Response(null);
   }
 
   // Two overlapping syncs: the one fetched first must not win by writing last.
@@ -325,6 +341,15 @@ void (async () => {
     check("lapsed over 7 days ago: not refetched", !isEntitled((await refreshedPlayRows("user_a", store))[0]));
     lapse(2);
     check("lapsed renewal is refetched", isEntitled((await refreshedPlayRows("user_a", store))[0]));
+    lapse(2);
+    const answer = globalThis.fetch;
+    globalThis.fetch = () =>
+      new Promise<Response>((done) => setTimeout(() => done(new Response("late", { status: 500 })), 6_000));
+    const start = Date.now();
+    const [stale] = await refreshedPlayRows("user_a", store);
+    const waited = Date.now() - start;
+    globalThis.fetch = answer;
+    check("slow Google: stored row after about 3s", !isEntitled(stale) && waited >= 2900 && waited < 5000);
   }
 
   // Entitlements: Play is OR'd in, and not even queried when Clerk says Pro.
@@ -396,6 +421,47 @@ void (async () => {
       "rtdn: 204 for a rejected token, 500 when processing fails",
       (await post("s3cret", { ...sub, subscriptionNotification: { purchaseToken: "missing" } })) === 204 &&
         (await post("s3cret", sub)) === 500
+    );
+  }
+
+  // Verify is rate limited per user before it spends any Google quota. Clerk and
+  // the limiter are replaced in the module cache; the route is loaded after that.
+  {
+    const stub = (id: string, exports: object) => {
+      const path = require.resolve(id);
+      require.cache[path] = { id: path, filename: path, loaded: true, exports } as NodeJS.Module;
+    };
+    let allowed = true;
+    const limited: unknown[][] = [];
+    stub("@clerk/nextjs/server", { auth: async () => ({ userId: "user_a", has: () => false }) });
+    stub("@/lib/rag/cache", {
+      getSlidingWindowRateLimit: (...config: unknown[]) => ({
+        limit: async (key: string) => {
+          limited.push([...config, key]);
+          return { success: allowed, reset: Date.now() + 60_000 };
+        },
+      }),
+    });
+    const { POST: verify } = await import("@/app/api/billing/play/verify/route");
+    const post = () =>
+      verify(new Request("https://chatlds.it", { method: "POST", body: '{"purchaseToken":"missing"}' }));
+    const log = console.error;
+    console.error = () => {};
+    const passed = await post();
+    console.error = log;
+    allowed = false;
+    const before = requests.length;
+    const refused = await post();
+    const body = await refused.json();
+    check(
+      "verify: 30 per hour per user, 429 without calling Google",
+      passed.status === 400 &&
+        refused.status === 429 &&
+        body.error === "rate_limited" &&
+        typeof body.reset === "number" &&
+        Number(refused.headers.get("retry-after")) > 0 &&
+        requests.length === before &&
+        String(limited[0]) === "play-verify,30,1 h,user_a"
     );
   }
 

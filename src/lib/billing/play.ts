@@ -141,13 +141,21 @@ function getSubscription(token: string): Promise<PlayPurchase> {
 
 /** `resubscriberId` stamps the account hash; Google allows it only on resubscriptions. */
 async function acknowledgeSubscription(token: string, resubscriberId?: string): Promise<void> {
-  await publisher(
-    `subscriptions/${PLAY_PRODUCT_ID}/tokens/${encodeURIComponent(token)}:acknowledge`,
-    resubscriberId
-      ? { externalAccountIds: { obfuscatedAccountId: accountHash(resubscriberId) } }
-      : {}
-  );
+  const ack = (body: object) =>
+    publisher(
+      `subscriptions/${PLAY_PRODUCT_ID}/tokens/${encodeURIComponent(token)}:acknowledge`,
+      body
+    );
+  if (!resubscriberId) return void (await ack({}));
+  const externalAccountIds = { obfuscatedAccountId: accountHash(resubscriberId) };
+  await ack({ externalAccountIds }).catch((err: PlayError) => {
+    // A refused stamp must not leave the purchase unacknowledged (refunded after 3 days).
+    if (!isClientError(err)) throw err;
+    return ack({});
+  });
 }
+
+const isClientError = (err: PlayError) => !!err.status && err.status >= 400 && err.status < 500;
 
 /** Stops future payments; access lasts until the current expiry. No refund. */
 export async function cancelSubscription(token: string): Promise<void> {
@@ -188,6 +196,8 @@ export function entitledUntil(purchase: PlayPurchase): Date | null {
 const SILENT_GRACE_MS = 24 * 60 * 60 * 1000;
 // A paid period that ended this recently is refetched (a missed notification).
 const REFRESH_LAPSED_MS = 7 * 24 * 60 * 60 * 1000;
+// Page loads wait on that refetch no longer than this.
+const REFRESH_WAIT_MS = 3_000;
 
 export function isEntitled(row: PlaySubscription, now = Date.now()): boolean {
   if (!row.entitledUntil) return false;
@@ -241,7 +251,8 @@ export async function syncPurchase(token: string, userId?: string, store = playS
   const fetchedAt = new Date();
   const purchase = await getSubscription(token).catch((err: PlayError) => {
     // Not a subscription token of this app, or one expired long ago: retrying is useless.
-    throw [400, 404, 410].includes(err.status ?? 0)
+    // A 404 stays `google`: it can be our setup (app unknown to Play), so it is retried.
+    throw [400, 410].includes(err.status ?? 0)
       ? new PlayError("unknown_product", err.message, err.status)
       : err;
   });
@@ -318,8 +329,7 @@ export async function syncPurchase(token: string, userId?: string, store = playS
     await acknowledgeSubscription(token, outOfApp && !ownHash ? owner : undefined).catch(
       async (err: PlayError) => {
         // A verify and a notification can race: fine if the other one got there.
-        const rejected = err.status && err.status >= 400 && err.status < 500;
-        if (!rejected) throw err;
+        if (!isClientError(err)) throw err;
         const { acknowledgementState } = await getSubscription(token);
         if (acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED") throw err;
       }
@@ -331,7 +341,8 @@ export async function syncPurchase(token: string, userId?: string, store = playS
 
 /**
  * The user's subscriptions, after refetching any whose paid period ended in the
- * last 7 days without a notification. A failed refetch keeps the stored row.
+ * last 7 days without a notification. A failed or slow refetch keeps the stored
+ * row; a slow one is left running.
  */
 export async function refreshedPlayRows(userId: string, store = playStore()) {
   const rows = await store.findByUser(userId);
@@ -341,11 +352,14 @@ export async function refreshedPlayRows(userId: string, store = playStore()) {
     return until !== undefined && until <= now && until > now - REFRESH_LAPSED_MS;
   });
   if (lapsed.length === 0) return rows;
-  await Promise.all(
+  const refetch = Promise.all(
     lapsed.map((row) =>
       syncPurchase(row.purchaseToken, undefined, store).catch((err) => logPlayError("refresh", err))
     )
   );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([refetch, new Promise((done) => (timer = setTimeout(done, REFRESH_WAIT_MS)))]);
+  clearTimeout(timer);
   return store.findByUser(userId);
 }
 

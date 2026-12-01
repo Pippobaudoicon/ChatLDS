@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { badRequestFromZod, playVerifySchema } from "@/lib/api/validation";
 import { getBillingOverview } from "@/lib/billing/overview";
 import { logPlayError, PlayError, syncPurchase } from "@/lib/billing/play";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,15 @@ export async function POST(req: Request) {
   if (!body.success) return badRequestFromZod(body.error);
 
   try {
+    // Every call spends Google API quota, which notifications and acknowledges need.
+    const limit = await getSlidingWindowRateLimit("play-verify", 30, "1 h")?.limit(userId);
+    if (limit && !limit.success) {
+      const retryAfter = Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000));
+      return Response.json(
+        { error: "rate_limited", reset: limit.reset },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
+      );
+    }
     await syncPurchase(body.data.purchaseToken, userId);
     return Response.json(await getBillingOverview(userId, (plan) => has({ plan })));
   } catch (error) {

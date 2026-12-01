@@ -118,6 +118,7 @@ within 3 days**, and a first purchase can't be attributed to a user until this c
 | 400 | `{ "error": "unknown_product" }` (or `"Bad Request"` for a bad body) | not a current `chatlds_pro` purchase: don't retry |
 | 401 | `{ "error": "Unauthorized" }` | sign in (guests can't buy) |
 | 409 | `{ "error": "owned_by_other_account" }` | "linked to another ChatLDS account", no Subscribe button |
+| 429 | `{ "error": "rate_limited", "reset": <epoch ms> }` + `Retry-After` (seconds) | more than 30 calls per user in an hour: treat as "retry later" (silent on background checks), don't loop |
 | 502 | `{ "error": "google" }` | **re-read the GET first**: Pro may already be on (only the acknowledge failed). Show no failure then; retry verify later |
 | 503 | `{ "error": "not_configured" }` | server not set up: retry later |
 | 500 | `{ "error": "internal" }` | retry later |

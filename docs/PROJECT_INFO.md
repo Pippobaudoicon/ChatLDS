@@ -289,7 +289,7 @@ Read this first before deep code exploration.
   - Returns normalized Free/Pro entitlements from Clerk Billing **or** Google Play
     plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). Refetches from
-    Google the user's Play periods that lapsed in the last 7 days.
+    Google the user's Play periods that lapsed in the last 7 days, waiting at most 3 s.
   - Optional `?refresh=1` clears the current user's short-lived entitlement
     cache before resolving. Clerk's checkout-complete and subscription-cancel
     callbacks use it so the badge reflects a billing change immediately.
@@ -299,6 +299,9 @@ Read this first before deep code exploration.
   - Errors are `{ error: <code> }`, never Google's body: `400 unknown_product`,
     `409 owned_by_other_account`, `503 not_configured`, `502 google` (re-read the
     subscription: only the acknowledge may have failed), `500 internal`.
+  - 30 calls per user per hour (Redis sliding window; off when Redis is not
+    configured), since each spends Google API quota: `429 { error: "rate_limited",
+    reset }` with `Retry-After`.
 - `POST /api/billing/play/rtdn?secret=…`
   - Google Pub/Sub push, no Clerk auth (not a guest path, so the proxy passes it
     through). `401` unless `secret` equals `PLAY_RTDN_SECRET` (constant-time; unset
@@ -834,16 +837,19 @@ Reference template: `.env.example`.
   `PlayError("owned_by_other_account")`. A replaced token is turned off for good,
   but a pending plan change leaves the old one in force. A previous holder is also
   found through the expired account hash of an out-of-app resubscription, whose
-  acknowledge stamps that hash on the new purchase.
+  acknowledge stamps that hash on the new purchase (retried without the stamp if
+  Google answers it with a 4xx). Google `400`/`410` on the refetch is
+  `unknown_product`; `404` is `google` (it can be our setup), so it is retried.
   - **Entitlement** (`isEntitled`): `entitled_until` in the future, plus 24 h for a
     renewing `ACTIVE` row (Play's silent grace period does not extend the expiry).
     The cost: a lost "on hold"/"expired" notification keeps Pro at most 24 h longer.
   - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
-    Play purchase shows at once; it refetches rows lapsed in the last 7 days.
+    Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
+    3 s it answers with the stored rows and leaves the refetch running.
   - A database error in the Play lookup reads as "not Pro". Account deletion does
     not swallow it, so migration `0012` must be applied before deploying.
   - Not done: the web billing page has no "Managed in Google Play" state and the
-    delete-account copy does not mention Play yet; verify is not rate limited.
+    delete-account copy does not mention Play yet.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
 - Chat, search and voice take the plan from the session token's `pla` claim via
   `has({ plan })`, then the Play table if that is not Pro (`getSessionEntitlements`,
