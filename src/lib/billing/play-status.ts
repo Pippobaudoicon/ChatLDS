@@ -17,3 +17,15 @@ export function playStatus(
   if (state === "SUBSCRIPTION_STATE_PENDING") return "pending";
   return "inactive";
 }
+
+/**
+ * False for a free user whose Google Play subscription is on hold, paused or
+ * pending: it can still charge them, so a web checkout could bill them twice.
+ */
+export function offersWebCheckout({
+  source,
+  play,
+}: Pick<BillingEntitlements, "source" | "play">) {
+  // With Pro there is no checkout to hide, and web Pro keeps its manage button.
+  return source !== null || !play || !["onHold", "paused", "pending"].includes(playStatus(source, play));
+}

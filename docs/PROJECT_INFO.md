@@ -912,7 +912,8 @@ Reference template: `.env.example`.
     `src/lib/billing/play-status.ts`; link to Play's subscription management).
     `source=play` hides Clerk's manage button and billing period; `both` shows them
     and the card. A free user with an on-hold, paused or pending Play subscription
-    still sees the web checkout.
+    is offered no web checkout (`offersWebCheckout`: it could bill them twice),
+    only the card.
   - Delete-account copy and the privacy policy cover Play: renewal is cancelled with
     no refund before anything is deleted, and stays off if the deletion then fails.
 - Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.

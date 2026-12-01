@@ -27,7 +27,7 @@ import {
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
-import { playStatus } from "@/lib/billing/play-status";
+import { offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 
 let failures = 0;
@@ -508,6 +508,28 @@ void (async () => {
       status("web", "PAUSED") === "paused" &&
       status(null, "PENDING", false) === "pending" &&
       status(null, "ACTIVE") === "inactive"
+  );
+
+  const checkout = (state: string | null, source: "web" | null = null) =>
+    offersWebCheckout({
+      source,
+      play: state
+        ? {
+            productId: "chatlds_pro",
+            basePlanId: null,
+            state: `SUBSCRIPTION_STATE_${state}`,
+            expiresAt: null,
+            autoRenewing: false,
+          }
+        : null,
+    });
+  check(
+    "no web checkout while Play is on hold, paused or pending",
+    !checkout("ON_HOLD") &&
+      !checkout("PAUSED") &&
+      !checkout("PENDING") &&
+      checkout(null) &&
+      checkout("PAUSED", "web")
   );
 
   // The two guarantees the real store enforces in SQL.

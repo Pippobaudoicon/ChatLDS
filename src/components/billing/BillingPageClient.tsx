@@ -14,7 +14,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { uiText } from '@/components/chat/i18n';
 import { useLanguage } from '@/components/chat/language-context';
 import type { BillingEntitlements } from '@/lib/billing/entitlements';
-import { playStatus } from '@/lib/billing/play-status';
+import { offersWebCheckout, playStatus } from '@/lib/billing/play-status';
 import { UI_LANGUAGE_BCP47 } from '@/lib/types';
 import type {
   BillingUsageSnapshot,
@@ -152,7 +152,9 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
   const locale = UI_LANGUAGE_BCP47[language];
   const resetDate = formatDate(entitlements.subscription.currentPeriodEnd, locale);
   const usageAvailable = usage.chat.available || usage.search.available;
+  const offerCheckout = offersWebCheckout(entitlements);
   const isCloseToLimit =
+    offerCheckout &&
     entitlements.plan === "free" &&
     (usage.chat.percentUsed >= 75 || usage.search.percentUsed >= 75);
   const disabledReason =
@@ -173,7 +175,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             </p>
           </div>
           {/* Clerk's controls can't manage a Google Play subscription. */}
-          {entitlements.source !== "play" && (
+          {entitlements.source !== "play" && offerCheckout && (
             <BillingActions
               isPro={entitlements.isPro}
               disabledReason={disabledReason}
@@ -186,7 +188,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
           <PlayCard source={entitlements.source} play={entitlements.play} />
         )}
 
-        {entitlements.billingStatus === "disabled" && (
+        {entitlements.billingStatus === "disabled" && offerCheckout && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
             {text.billingDisabled}
           </div>
@@ -273,7 +275,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
           />
         </section>
 
-        {!entitlements.isPro && (
+        {!entitlements.isPro && offerCheckout && (
           <section className="rounded-lg border border-border/60 bg-card p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
