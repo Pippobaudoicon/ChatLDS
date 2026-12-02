@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.120
+
+- **Privacy policy for the Play review** (Last updated December 2, 2026; consent
+  version `2026-12-02`). The Android app now asks the religious-data consent the
+  same way as the web (the "does not ask for this consent yet" paragraph is gone;
+  withdrawal also in the app's Settings). New "Follow-up suggestions" paragraph:
+  the free NVIDIA Nemotron model receives the latest question and the start of the
+  answer, may retain them, and is treated as sharing; it runs only with consent.
+  Minimum age is 14 (GDPR art. 8, Italy/Spain), with what happens to an under-14
+  account. Payments: the app is distributed through Google Play and Pro is a Play
+  Billing subscription cancelled in Google Play. Existing consents stay valid.
+
 ## 0.12.119
 
 - **No buying Pro from the account window.** In Manage account > Billing, the
