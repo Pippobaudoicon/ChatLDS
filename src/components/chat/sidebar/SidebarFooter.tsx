@@ -3,16 +3,25 @@
 import { BadgeCheckIcon, BrainIcon, CircleHelpIcon, CreditCardIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+import { useBillingOverview } from "@/components/billing/BillingContext";
 import { FeatureGate } from "@/components/ui/feature-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SubscriptionPlan } from "@/lib/billing/entitlements";
+import { hasWebPlan } from "@/lib/billing/play-status";
 import { cn } from "@/lib/utils";
 import { UserButton } from "@clerk/nextjs";
 
 import { uiText } from "../i18n";
 
 type UiText = ReturnType<typeof uiText>;
+
+// No buying Pro from the account window: checkout lives on /billing only.
+const NO_PLAN_BUTTONS = {
+  appearance: {
+    elements: { profileSectionPrimaryButton__subscriptionsList: { display: "none" } },
+  },
+};
 
 /** Account, plan badge, memory and billing. */
 export function SidebarFooter({
@@ -31,6 +40,7 @@ export function SidebarFooter({
   onNavigate: (path: "/memory" | "/billing") => void;
 }) {
   const router = useRouter();
+  const { billingOverview } = useBillingOverview();
   const subscriptionPlanLabel =
     subscriptionPlan === "pro" ? text.billing.proPlan : text.billing.freePlan;
 
@@ -48,7 +58,9 @@ export function SidebarFooter({
         ) : (
           <>
             <span className="shrink-0">
-              <UserButton>
+              <UserButton
+                userProfileProps={hasWebPlan(billingOverview) ? undefined : NO_PLAN_BUTTONS}
+              >
                 <UserButton.MenuItems>
                   <UserButton.Action
                     label={text.onboarding.replayLabel}

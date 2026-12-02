@@ -1,4 +1,4 @@
-import { index, pgTable, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, pgTable, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 import type {
   AssistantVersion,
   ChatGenerationStatus,
@@ -197,6 +197,35 @@ export const userMemoryPeriods = pgTable(
   ]
 );
 
+// One row per Google Play purchase token, written only by src/lib/billing/play.ts.
+// The user is Pro through Play while any of their rows has entitled_until > now().
+export const playSubscriptions = pgTable(
+  "rag_play_subscriptions",
+  {
+    purchaseToken: text("purchase_token").primaryKey(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    // sha256 hex of the owner's Clerk id: the app's obfuscatedAccountId.
+    accountHash: text("account_hash").notNull(),
+    productId: text("product_id").notNull(),
+    basePlanId: text("base_plan_id"),
+    state: text("state").notNull(), // Google's SUBSCRIPTION_STATE_*
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    entitledUntil: timestamp("entitled_until", { withTimezone: true }),
+    autoRenewing: boolean("auto_renewing").notNull().default(false),
+    acknowledged: boolean("acknowledged").notNull().default(false),
+    // The newer token that took over (upgrade, resubscribe). Never entitled again.
+    replacedBy: text("replaced_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("rag_play_subscriptions_user_idx").on(table.clerkUserId),
+    index("rag_play_subscriptions_hash_idx").on(table.accountHash),
+  ]
+);
+
 export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;
 export type Message = typeof messages.$inferSelect;
@@ -211,3 +240,5 @@ export type ConversationMemory = typeof conversationMemories.$inferSelect;
 export type NewConversationMemory = typeof conversationMemories.$inferInsert;
 export type UserMemoryPeriod = typeof userMemoryPeriods.$inferSelect;
 export type NewUserMemoryPeriod = typeof userMemoryPeriods.$inferInsert;
+export type PlaySubscription = typeof playSubscriptions.$inferSelect;
+export type NewPlaySubscription = typeof playSubscriptions.$inferInsert;

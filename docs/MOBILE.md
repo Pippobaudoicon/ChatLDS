@@ -78,7 +78,76 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   memory brief in chat), a manual `POST /api/memory` returns `result.enabled: false`,
   and `POST /api/conversations/{id}/follow-ups` returns `{ messageId, followUps: [] }`
   (no model call), which the apps already treat as "no suggestions".
+- **Google Play Billing** (0.12.117) — see the section below.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
+
+## Google Play Billing contract (0.12.117)
+
+Package `it.chatlds.app`, subscription `chatlds_pro` (1.99 EUR/month, 18.99 EUR/year,
+7-day trial). The server verifies and **acknowledges**; the app never acknowledges.
+
+**Account id (required).** Pass `setObfuscatedAccountId(sha256(clerkUserId))`, UTF-8,
+lowercase hex, 64 chars, on **every** purchase and plan change. A different value
+means `409`; a missing one makes the purchase belong to whoever verifies it first.
+Don't use `DEFERRED` replacement mode for plan changes until it has been checked with
+a license tester.
+
+### `GET /api/billing/subscription` (additive fields)
+
+```jsonc
+{
+  "plan": "pro",              // "guest" | "free" | "pro": gate the UI on this
+  "isPro": true,
+  "source": "play",           // "web" | "play" | "both" | null (not Pro); see below
+  "play": {                   // null when there is nothing current
+    "productId": "chatlds_pro",
+    "basePlanId": "monthly",  // string | null
+    "state": "SUBSCRIPTION_STATE_ACTIVE",  // Google's value
+    "expiresAt": 1799999999000,            // epoch ms | null
+    "autoRenewing": true
+  }
+  // billingConfigured, billingStatus, subscription (web/Clerk only), limits,
+  // usage, usageAvailable, configuredPlans: unchanged
+}
+```
+
+- `play` can be set while `plan` is `free`: `…_ON_HOLD`, `…_PAUSED`, `…_PENDING`
+  (show the state and the Play subscription centre link, not a Subscribe button).
+- `source` is **absent** (not null) while the server has no Google Play service-account
+  key: offer no Play purchase then (`verify` would answer 503). `play` can still be
+  present.
+- `source` `web` in a Play install: no offers, and no link to web billing.
+- `expiresAt` can be slightly in the past while `plan` is `pro` (Play's 24 h silent
+  grace period).
+- Call it at launch and on foreground: it also recovers a renewal whose notification
+  was lost.
+
+### `POST /api/billing/play/verify`
+
+Bearer (or cookie) auth. Body `{ "purchaseToken": "…" }`. Idempotent. Call it right
+after a purchase; after sign-in, at app start and on foreground, call it for every
+`queryPurchasesAsync(SUBS)` result that is not acknowledged, and for all of them when
+the server's `plan` is not `pro`. **Google refunds a purchase that is not acknowledged
+within 3 days**, and a first purchase can't be attributed to a user until this call.
+
+| Status | Body | App |
+|---|---|---|
+| 200 | same as the GET | `plan` decides; a pending purchase answers 200 with `plan: "free"` |
+| 400 | `{ "error": "unknown_product" }` (or `"Bad Request"` for a bad body) | not a current `chatlds_pro` purchase: don't retry |
+| 401 | `{ "error": "Unauthorized" }` | sign in (guests can't buy) |
+| 409 | `{ "error": "owned_by_other_account" }` | "linked to another ChatLDS account", no Subscribe button |
+| 429 | `{ "error": "rate_limited", "reset": <epoch ms> }` + `Retry-After` (seconds) | more than 120 calls per user in an hour: treat as "retry later" (silent on background checks), don't loop |
+| 502 | `{ "error": "google" }` | **re-read the GET first**: Pro may already be on (only the acknowledge failed). Show no failure then; retry verify later |
+| 503 | `{ "error": "not_configured" }` | server not set up: retry later |
+| 500 | `{ "error": "internal" }` | retry later |
+
+### Account deletion
+
+`DELETE /api/account` now also cancels renewing Play subscriptions (no refund) before
+deleting anything; `502` still means nothing was deleted and a retry is safe. The
+delete confirmation must say "An active Google Play subscription will be cancelled."
+
+`POST /api/billing/play/rtdn` is for Google Pub/Sub only; the app never calls it.
 
 ## Copied types
 

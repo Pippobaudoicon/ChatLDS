@@ -1,5 +1,80 @@
 # Changelog
 
+## 0.12.121
+
+- **Release to production** (`development` → `main`): Google Play Billing server,
+  routes and entitlements (0.12.116-0.12.117), Google Play on the web billing page
+  and delete-account copy (0.12.118), no Pro purchase from the Clerk account window
+  (0.12.119), and the privacy policy for the Play review (0.12.120). Migration `0012`
+  is already applied to the shared database. Play stays off on production until
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` and `PLAY_RTDN_SECRET` are set there.
+
+## 0.12.120
+
+- **Privacy policy for the Play review** (Last updated December 2, 2026; consent
+  version `2026-12-02`). The Android app now asks the religious-data consent the
+  same way as the web (the "does not ask for this consent yet" paragraph is gone;
+  withdrawal also in the app's Settings). New "Follow-up suggestions" paragraph:
+  the free NVIDIA Nemotron model receives the latest question and the start of the
+  answer, may retain them, and is treated as sharing; it runs only with consent.
+  Minimum age is 14 (GDPR art. 8, Italy/Spain), with what happens to an under-14
+  account. Payments: the app is distributed through Google Play and Pro is a Play
+  Billing subscription cancelled in Google Play. Existing consents stay valid.
+
+## 0.12.119
+
+- **No buying Pro from the account window.** In Manage account > Billing, the
+  "Switch plans" / "Subscribe to a plan" button is hidden unless the user has a web
+  plan (active or past due), so a Google Play subscriber can't pay twice there.
+  Checkout stays on `/billing`.
+
+## 0.12.118
+
+- **Google Play on the website.** The billing page shows a "Managed in Google Play"
+  card with the Play subscription-management link and its status (renews, ends, grace
+  period, on hold, paused, pending). A Play-only Pro plan no longer shows Clerk's
+  manage button or billing period; with both web and Play active, both show. A free
+  user whose Play subscription is on hold, paused or pending is offered no web
+  checkout, so they can't pay twice. The same applies while the Play lookup fails.
+- Delete-account copy (EN/IT/ES): a renewing Play subscription is cancelled with no
+  refund, and renewal stays off even if the deletion then fails.
+- Privacy policy: Google Play purchases (what is stored, that Google takes payment,
+  what deletion removes). The date (December 1, 2026) and consent are unchanged.
+
+## 0.12.117
+
+- **Google Play Billing, routes and entitlements.** Pro is now Clerk Pro **or** an
+  entitled Google Play subscription. New `POST /api/billing/play/verify` (signed-in
+  user) and `POST /api/billing/play/rtdn?secret=…` (Pub/Sub push, new env var
+  `PLAY_RTDN_SECRET`). `GET /api/billing/subscription` adds `source` and `play` and
+  refetches Play periods that lapsed in the last 7 days. Chat, search and voice check
+  the Play table when the session claims say not Pro (new `entitlements` latency
+  phase). Account deletion cancels renewing Play subscriptions (no refund) and
+  deletes the rows. Contract for the Android app in `docs/MOBILE.md`.
+- Hardening from the 0.12.116 review: Google's error body is never kept in errors,
+  24 h silent grace period, a racing acknowledge is tolerated, resubscriptions are
+  stamped with the account hash, an older snapshot cannot overwrite a newer one, a
+  401 drops the cached access token, rejected tokens are `unknown_product`.
+- Hardening from the 0.12.117 review: `verify` allows 120 calls per user per hour
+  (`429 rate_limited`); page loads wait at most 3 s for a lapsed-period refetch; a
+  Google `404` is `google` (retried), not `unknown_product`; an acknowledge refused
+  with the account-hash stamp is retried without it. The billing body carries
+  `source` only when the Play service-account key is set, so the app offers no
+  purchase the server could not verify.
+- **Apply migration `0012` before deploying**: account deletion fails without the
+  table (chat reads a failed lookup as "not Pro").
+
+## 0.12.116
+
+- **Google Play Billing, server core** (no routes, UI or entitlement change yet).
+  `src/lib/billing/play.ts`: service-account JWT with `node:crypto` and `fetch` (no new
+  dependency), `subscriptionsv2.get` / `.cancel`, `subscriptions.acknowledge`, and
+  `syncPurchase` with the one-purchase-one-account rule. New table
+  `rag_play_subscriptions` (migration `0012_play_subscriptions.sql`; 0011 and versions
+  0.12.113–115 belong to PR #47). New env var `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+  `pnpm run test:play-billing`. The native apps are unaffected until the verify
+  endpoint ships.
+
 ## 0.12.115
 
 - **Browser data really cleared on sign-out and account deletion.** Clerk signs out with

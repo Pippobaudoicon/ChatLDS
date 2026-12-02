@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 1, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 2, 2026</p>
         </div>
       }
     >
@@ -103,18 +103,20 @@ export default function PrivacyPolicyPage() {
               account is asked again.
             </p>
             <p className={P}>
-              The Android app does not ask for this consent yet. Until an app
-              update adds this step, messages you send from the app are still
-              answered and kept in your chat history without it. Wherever you
-              chat, without this consent recorded ChatLDS does not build, update
-              or use your memory (memory summaries, things the assistant is asked
-              to remember, and memory from your feedback) and does not ask an AI
-              model for follow-up suggestions. You can give it on the website.
+              The Android app asks for the same consent in the same way: before
+              your first message it shows the same text with a separate
+              checkbox, not ticked in advance, and you can chat only after
+              ticking it and pressing Continue. The consent is recorded on your
+              account, so it applies on the website and in the app. Without
+              this consent recorded ChatLDS does not build, update or use your
+              memory (memory summaries, things the assistant is asked to
+              remember, and memory from your feedback) and does not ask an AI
+              model for follow-up suggestions.
             </p>
             <p className={P}>
               You can withdraw your consent at any time with the button below,
               in the browser where you use ChatLDS (signed in, it applies to
-              your account). Withdrawing does not affect processing that took
+              your account), or in the Android app under Settings. Withdrawing does not affect processing that took
               place before, and ChatLDS will ask again before you send another
               message. It does not delete what is already stored: to remove it,
               delete your conversations or your account, or write to us.
@@ -219,10 +221,33 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={H3}>Payments</h3>
             <p className={P}>
-              Paid plans are managed with Clerk Billing, and payments are
-              processed by <strong className={B}>Stripe</strong>. ChatLDS does
-              not receive or store your full card details; we only learn which
+              Paid plans bought on the website are managed with Clerk Billing,
+              and payments are processed by{" "}
+              <strong className={B}>Stripe</strong>. ChatLDS does not receive or
+              store your full card details; for these plans we only learn which
               plan you are on and the status of your subscription.
+            </p>
+            <p className={P}>
+              The Android app is distributed through{" "}
+              <strong className={B}>Google Play</strong>, and ChatLDS Pro can be
+              bought in the app as a Google Play subscription, billed by Google
+              Play Billing. It renews automatically until you cancel it, which
+              you do in Google Play (Play Store → Payments and subscriptions →
+              Subscriptions), not in ChatLDS; cancelling stops future renewals
+              and Pro stays active until the end of the period already paid.
+              Refunds follow Google Play&apos;s policies.
+            </p>
+            <p className={P}>
+              For a subscription bought through Google Play, Google handles the
+              payment. Our server receives a purchase token (a code identifying
+              the purchase) from the app or from Google&apos;s notifications and
+              asks Google for the details of that purchase. We store, linked to
+              your account: the purchase token, a one-way hash of your account
+              identifier, the product and plan, the subscription status, when
+              the paid period and your access end, whether it is set to renew,
+              whether the purchase has been confirmed to Google, the token of
+              any purchase that replaced it, and when we last updated the
+              record. We do not store your card details.
             </p>
 
             <h3 className={H3}>Technical logs</h3>
@@ -293,16 +318,43 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className={B}>Clerk</strong> provides sign-in, account
                 management, and billing; <strong className={B}>Stripe</strong>{" "}
-                processes payments.
+                processes payments for website plans.
+              </li>
+              <li>
+                <strong className={B}>Google Play</strong> takes payment for
+                subscriptions bought there. With every purchase you start in the
+                Android app, the app gives Google Play a one-way hash of your
+                account identifier, so that the purchase can be matched to your
+                account. Our server sends Google the purchase token to check a
+                subscription, to confirm the purchase (for some resubscriptions
+                together with that hash), and to cancel its renewal when you
+                delete your account.
               </li>
             </ul>
             <p className={P}>
               ChatLDS does not use your conversations to train AI models.
               Whether an AI provider keeps or uses the data it receives is
-              governed by that provider&apos;s terms. In particular, Vercel
-              states that the provider of the free model used for follow-up
-              suggestions may retain prompts (your question and the answer) for
-              model improvement.
+              governed by that provider&apos;s terms.
+            </p>
+            <h3 className={H3}>Follow-up suggestions: NVIDIA may keep your text</h3>
+            <p className={P}>
+              After each answer, ChatLDS asks the free version of NVIDIA
+              Nemotron 3.5 Lightning, hosted by{" "}
+              <strong className={B}>NVIDIA</strong> and reached through Vercel AI
+              Gateway, to suggest follow-up questions. It receives your latest
+              question and the beginning of the answer, which may reveal your
+              religious beliefs. Its only purpose for ChatLDS is to offer
+              you suggested next questions. Unlike the other providers, Vercel
+              states that the provider of this free model may retain prompts
+              (your question and the answer) and use them to improve its
+              models, under its own terms; we cannot delete text it has kept.
+              For this reason we treat it as sharing your data with a third
+              party, not only as processing on our behalf. It happens only with
+              the consent described in{" "}
+              <a href="#consent" className={A}>
+                Your Consent
+              </a>
+              : without it, no follow-up suggestions are requested.
             </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for
@@ -401,7 +453,8 @@ export default function PrivacyPolicyPage() {
             <ul className={UL}>
               <li>
                 Account data, conversations, memory, feedback, and settings are
-                kept until you delete them or delete your account.
+                kept until you delete them or delete your account. Google Play
+                purchase records are kept until you delete your account.
               </li>
               <li>
                 Deleting a conversation removes its messages and the feedback
@@ -433,9 +486,13 @@ export default function PrivacyPolicyPage() {
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
               permanently deletes your conversations and messages, feedback,
-              memory, settings, and your Clerk account from our servers, and
-              immediately cancels any active paid subscription. Payment records held by Clerk and
-              Stripe are kept according to their own terms.
+              memory, settings, Google Play purchase records, and your Clerk
+              account from our servers, and immediately cancels any active paid
+              subscription bought on the website. A Google Play subscription
+              that is set to renew is cancelled so that it does not renew, with
+              no refund. This happens before anything is deleted: if the rest of
+              the deletion fails, renewal stays off. Payment records held by
+              Clerk, Stripe, and Google are kept according to their own terms.
             </p>
           </Section>
 
@@ -473,9 +530,28 @@ export default function PrivacyPolicyPage() {
 
           <Section id="children" title="Children">
             <p className={P}>
-              ChatLDS is not intended for children under 13. If you believe a
-              child under 13 has given us personal data, contact us and we will
-              delete it.
+              You must be at least 14 years old to use ChatLDS, on the website
+              or in the Android app. Under the GDPR (Article 8) and the laws of
+              Italy and Spain, 14 is the age from which a person can consent on
+              their own to an online service and to the processing described
+              in{" "}
+              <a href="#consent" className={A}>
+                Your Consent
+              </a>
+              ; ChatLDS does not collect consent from parents, so users under
+              14 may not use it. If you live in a country that sets a higher
+              age for this consent, you need to have reached that age.
+            </p>
+            <p className={P}>
+              If we learn that an account belongs to someone under 14, for
+              example from a report by a parent or guardian, we close the
+              account and delete its data as described in{" "}
+              <a href="#data-retention" className={A}>
+                Retention and Deletion
+              </a>
+              , including cancelling any subscription. If you believe a child
+              under 14 is using ChatLDS or has given us personal data, contact
+              us and we will act promptly.
             </p>
           </Section>
 

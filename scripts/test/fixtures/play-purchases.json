@@ -1,0 +1,88 @@
+{
+  "active": {
+    "kind": "androidpublisher#subscriptionPurchaseV2",
+    "subscriptionState": "SUBSCRIPTION_STATE_ACTIVE",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "externalAccountIdentifiers": { "obfuscatedExternalAccountId": "$HASH_A" },
+    "lineItems": [
+      {
+        "productId": "chatlds_pro",
+        "expiryTime": "2099-01-15T10:00:00.000Z",
+        "offerDetails": { "basePlanId": "monthly", "offerId": "trial-7d" },
+        "autoRenewingPlan": { "autoRenewEnabled": true },
+        "offerPhase": { "freeTrial": {} }
+      }
+    ]
+  },
+  "grace": {
+    "subscriptionState": "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    "lineItems": [
+      { "productId": "chatlds_pro", "expiryTime": "2099-01-18T10:00:00Z", "autoRenewingPlan": { "autoRenewEnabled": true } }
+    ]
+  },
+  "canceledFuture": {
+    "subscriptionState": "SUBSCRIPTION_STATE_CANCELED",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "canceledStateContext": { "userInitiatedCancellation": { "cancelTime": "2026-11-30T10:00:00Z" } },
+    "lineItems": [{ "productId": "chatlds_pro", "expiryTime": "2099-01-15T10:00:00Z", "autoRenewingPlan": {} }]
+  },
+  "canceledPast": {
+    "subscriptionState": "SUBSCRIPTION_STATE_CANCELED",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "lineItems": [{ "productId": "chatlds_pro", "expiryTime": "2020-01-15T10:00:00Z", "autoRenewingPlan": {} }]
+  },
+  "hold": {
+    "subscriptionState": "SUBSCRIPTION_STATE_ON_HOLD",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    "lineItems": [
+      { "productId": "chatlds_pro", "expiryTime": "2020-01-15T10:00:00Z", "autoRenewingPlan": { "autoRenewEnabled": true } }
+    ]
+  },
+  "paused": {
+    "subscriptionState": "SUBSCRIPTION_STATE_PAUSED",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    "pausedStateContext": { "autoResumeTime": "2099-03-01T00:00:00Z" },
+    "lineItems": [
+      { "productId": "chatlds_pro", "expiryTime": "2099-01-15T10:00:00Z", "autoRenewingPlan": { "autoRenewEnabled": true } }
+    ]
+  },
+  "pending": {
+    "subscriptionState": "SUBSCRIPTION_STATE_PENDING",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "lineItems": [{ "productId": "chatlds_pro" }]
+  },
+  "revoked": {
+    "subscriptionState": "SUBSCRIPTION_STATE_EXPIRED",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    "lineItems": [{ "productId": "chatlds_pro", "expiryTime": "2026-11-29T10:00:00Z" }]
+  },
+  "linked": {
+    "subscriptionState": "SUBSCRIPTION_STATE_ACTIVE",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "linkedPurchaseToken": "old",
+    "lineItems": [
+      {
+        "productId": "chatlds_pro",
+        "expiryTime": "2099-12-15T10:00:00Z",
+        "offerDetails": { "basePlanId": "annual" },
+        "autoRenewingPlan": { "autoRenewEnabled": true }
+      }
+    ]
+  },
+  "outOfApp": {
+    "subscriptionState": "SUBSCRIPTION_STATE_ACTIVE",
+    "acknowledgementState": "ACKNOWLEDGEMENT_STATE_PENDING",
+    "outOfAppPurchaseContext": {
+      "expiredPurchaseToken": "old",
+      "expiredExternalAccountIdentifiers": { "obfuscatedExternalAccountId": "$HASH_A" }
+    },
+    "lineItems": [
+      { "productId": "chatlds_pro", "expiryTime": "2099-01-15T10:00:00Z", "autoRenewingPlan": { "autoRenewEnabled": true } }
+    ]
+  },
+  "otherProduct": {
+    "subscriptionState": "SUBSCRIPTION_STATE_ACTIVE",
+    "lineItems": [{ "productId": "something_else", "expiryTime": "2099-01-15T10:00:00Z" }]
+  }
+}
