@@ -53,7 +53,7 @@ export async function POST(_req: Request, { params }: Params) {
   }
 
   // No model call without the art. 9 consent: the free follow-up model's
-  // provider may keep prompts (the Android app does not ask for consent yet).
+  // provider may keep prompts.
   if (!(await getUserPreferences(userId)).sensitiveDataConsent) {
     return Response.json({ messageId: answer.id, followUps: [] });
   }

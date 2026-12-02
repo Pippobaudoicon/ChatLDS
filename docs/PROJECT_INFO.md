@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -418,7 +418,12 @@ Read this first before deep code exploration.
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
     (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    the legal basis (explicit consent) and the withdrawal button.
+    the legal basis (explicit consent) and the withdrawal button. It says the
+    Android app asks the same consent, discloses that the free NVIDIA follow-up
+    model may retain prompts (treated as sharing, matching Play Data safety
+    "shared"), sets the minimum age at 14 (GDPR art. 8, IT/ES; under-14 accounts
+    are closed and deleted), and covers Google Play distribution and Play
+    Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
     that answer model.
 - Unofficial notice: `app.unofficial` in the locales ("ChatLDS is an
