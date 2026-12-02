@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.121
+
+- **Release to production** (`development` → `main`): Google Play Billing server,
+  routes and entitlements (0.12.116-0.12.117), Google Play on the web billing page
+  and delete-account copy (0.12.118), no Pro purchase from the Clerk account window
+  (0.12.119), and the privacy policy for the Play review (0.12.120). Migration `0012`
+  is already applied to the shared database. Play stays off on production until
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` and `PLAY_RTDN_SECRET` are set there.
+
 ## 0.12.120
 
 - **Privacy policy for the Play review** (Last updated December 2, 2026; consent
