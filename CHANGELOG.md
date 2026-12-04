@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.122
+
+- **The server now enforces the religious-data consent** for signed-in users:
+  chat, conversation creation, feedback, search and voice answer
+  `403 {"error":"consent_required"}` before any model call or message write. The
+  web shows the consent card again on that answer. **Native apps:** builds without
+  the consent step (including the current iOS code) can no longer send messages;
+  Android with the consent step is unaffected in normal use. Guests are unchanged.
+
 ## 0.12.120
 
 - **Privacy policy for the Play review** (Last updated December 2, 2026; consent

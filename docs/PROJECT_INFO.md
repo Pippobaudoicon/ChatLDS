@@ -379,8 +379,12 @@ Read this first before deep code exploration.
   (`chat:consent-given` event), and `/search` redirects to `/chat`. Covers
   guests (keyed by guest id; a guest who signs up is asked again), email,
   Google and One Tap sign-ups, and existing users. Withdrawal: button on
-  `/privacy-policy#consent` (`WithdrawConsentButton`). Not enforced by
-  `/api/chat`, so native app builds without the consent step keep working.
+  `/privacy-policy#consent` (`WithdrawConsentButton`). Server-enforced for
+  signed-in users since 0.12.122 (`src/lib/db/consent-gate.ts`): `POST /api/chat`,
+  `POST /api/conversations`, `POST /api/feedback`, `GET /api/search` and both
+  `/api/realtime/*` routes answer `403 {"error":"consent_required"}` before any
+  model call or message write; the web then shows the card again. Guests are
+  still only asked client-side.
   Memory work is server-gated on it (`hasConsent` in
   `src/lib/memory/conversation-memory.ts`): the weekly cron only picks
   consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
