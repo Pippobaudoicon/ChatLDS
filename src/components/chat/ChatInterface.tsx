@@ -77,7 +77,7 @@ interface ChatInterfaceProps {
   // The user's persistent default style (applied when no override is set).
   initialDefaultResponseStyle?: ResponseStyleId;
   initialOnboardingStatus?: OnboardingStatus;
-  // Explicit GDPR art. 9 consent already stored for this user or guest.
+  // Explicit GDPR art. 9 consent already stored, or a guest (never asked).
   initialSensitiveDataConsent?: boolean;
   initialGenerationStatus?: ChatGenerationStatus;
   resumeStreamEnabled?: boolean;
@@ -170,7 +170,9 @@ export function ChatInterface({
   const submitTokenRef = useRef<symbol | null>(null);
   const pendingConversationTitleRef = useRef<string | null>(null);
 
-  const feedback = useMessageFeedback(initialFeedbackByMessageId, conversationIdRef);
+  const feedback = useMessageFeedback(initialFeedbackByMessageId, conversationIdRef, () =>
+    setConsented(false)
+  );
   const resetFeedback = feedback.reset;
 
   const generation = useGenerationState(initialGenerationStatus);
@@ -248,7 +250,8 @@ export function ChatInterface({
         );
       }
     },
-    onError: () => {
+    onError: (error) => {
+      if (error.message.includes("consent_required")) setConsented(false);
       // The SDK reports transport errors without rejecting sendMessage(). Keep
       // polling once so a server-owned generation can still prove it was claimed.
       markTransportError();
@@ -404,6 +407,8 @@ export function ChatInterface({
         }),
       });
       if (!res.ok) {
+        // 403 is only consent_required (withdrawn elsewhere): show the card again.
+        if (res.status === 403) setConsented(false);
         throw new Error(`Conversation creation failed with status ${res.status}`);
       }
 

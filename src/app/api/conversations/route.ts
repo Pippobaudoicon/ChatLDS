@@ -13,6 +13,7 @@ import {
   uuidSchema,
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
+import { consentRequiredResponse } from "@/lib/db/consent-gate";
 
 export const runtime = "nodejs";
 
@@ -152,6 +153,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   const { userId } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
+  // The body can carry the first question, which is stored here.
+  const consentRequired = await consentRequiredResponse(userId);
+  if (consentRequired) return consentRequired;
 
   const parsedBody = createConversationSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsedBody.success) {

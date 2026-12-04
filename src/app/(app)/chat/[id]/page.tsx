@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getViewer } from "@/lib/auth/guest";
+import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
@@ -109,7 +109,8 @@ export default async function ConversationPage({ params }: Props) {
       }
       initialDefaultResponseStyle={prefs.defaultResponseStyle}
       initialOnboardingStatus={prefs.onboardingStatus}
-      initialSensitiveDataConsent={!!prefs.sensitiveDataConsent}
+      // Guests are not asked: the consent is not tied to an identity.
+      initialSensitiveDataConsent={isGuestId(userId) || !!prefs.sensitiveDataConsent}
     />
   );
 }

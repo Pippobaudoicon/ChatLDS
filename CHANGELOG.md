@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.12.125
+
+- **Release to production** (`development` → `main`): the server enforces the
+  religious-data consent for signed-in users (0.12.122), the consent step is one line
+  and one button (0.12.123), and guests are no longer asked (0.12.124). No migration
+  or settings change.
+
+## 0.12.124
+
+- **Guests are not asked for the religious-data consent** on the web (it is not tied
+  to an identity); signed-in users are, as before. Guests keep getting no follow-up
+  suggestions. Privacy policy updated to match. No API change.
+
+## 0.12.123
+
+- **Lighter religious-data consent**: one line, one "Accept and continue" button
+  and a policy link replace the card with the checkbox (a bottom drawer on mobile).
+  Same API, field and server enforcement. Privacy policy updated (Last updated
+  December 4, 2026). **Native apps:** show the same one-line step.
+
+## 0.12.122
+
+- **The server now enforces the religious-data consent** for signed-in users:
+  chat, conversation creation, feedback, search and voice answer
+  `403 {"error":"consent_required"}` before any model call or message write. The
+  web shows the consent card again on that answer. **Native apps:** builds without
+  the consent step (including the current iOS code) can no longer send messages;
+  Android with the consent step is unaffected in normal use. Guests are unchanged.
+
 ## 0.12.121
 
 - **Release to production** (`development` → `main`): Google Play Billing server,

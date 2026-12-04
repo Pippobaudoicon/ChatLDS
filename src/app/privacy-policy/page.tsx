@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 2, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 4, 2026</p>
         </div>
       }
     >
@@ -93,20 +93,18 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               We ask for your explicit consent (GDPR Article 9(2)(a)) to process
               what your messages reveal about your beliefs. On the website,
-              before you send your first message, ChatLDS shows a separate
-              checkbox, not ticked in advance, asking for this consent; you can
-              chat only after ticking it and pressing Continue. This applies to
-              guests and to signed-in users, however the account was created.
-              We record when you gave consent and which version of this policy
-              it was given under, linked to your account or, for guests, to the
-              guest identifier in this browser. A guest who later creates an
-              account is asked again.
+              if you are signed in, before you send your first message ChatLDS
+              says that your questions can reveal your religious beliefs, links
+              to this policy and asks for this consent with an &quot;Accept and
+              continue&quot; button; you can chat only after pressing it. This
+              applies however the account was created. We record when you gave
+              consent and which version of this policy it was given under,
+              linked to your account. Guests who are not signed in are not
+              asked; a guest who later creates an account is asked then.
             </p>
             <p className={P}>
-              The Android app asks for the same consent in the same way: before
-              your first message it shows the same text with a separate
-              checkbox, not ticked in advance, and you can chat only after
-              ticking it and pressing Continue. The consent is recorded on your
+              The Android app asks for the same consent before your first
+              message. The consent is recorded on your
               account, so it applies on the website and in the app. Without
               this consent recorded ChatLDS does not build, update or use your
               memory (memory summaries, things the assistant is asked to

@@ -4,6 +4,7 @@ import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { getChatRateLimiter, rateLimitedResponse } from "@/lib/chat/rate-limit";
 import { REALTIME_MODEL, REALTIME_VOICE_ENABLED, voiceSessionConfig } from "@/lib/realtime/config";
 import { realtimeGateway, voiceTools } from "@/lib/realtime/voice";
+import { consentRequiredResponse } from "@/lib/db/consent-gate";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
   const { userId, has } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
   if (isGuestId(userId)) return new Response("Voice requires an account", { status: 403 });
+  const consentRequired = await consentRequiredResponse(userId);
+  if (consentRequired) return consentRequired;
 
   // Each session start counts once against the chat limit.
   const entitlements = await getSessionEntitlements(userId, (plan) => has({ plan }));
