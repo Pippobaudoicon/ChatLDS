@@ -68,9 +68,10 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   returns `sensitiveDataConsent: { version: string, consentedAt: string } | null`;
   `PUT /api/settings` accepts `{ "sensitiveDataConsent": true }` (record: server stamps
   now + policy version) or `false` (withdraw), alone or with the other fields. The web
-  chat asks before the first message; the server does **not** reject chats without
-  consent, so current app builds keep working, but app-only users are not asked until
-  the apps show the same step (unticked checkbox, link to the policy, block sending
+  chat asks before the first message. **Since 0.12.122 the server rejects signed-in
+  users without consent**: `POST /api/chat`, `POST /api/conversations` and
+  `POST /api/feedback` return `403 {"error":"consent_required"}`; app builds without
+  the consent step can no longer send. Apps must show the same step (unticked checkbox, link to the policy, block sending
   until `true` is saved, a withdraw action in Settings). The Android `UserSettings`
   model decodes with `ignoreUnknownKeys`, so the extra field is safe.
   Since 0.12.115 memory needs it too: without recorded consent the server does not
