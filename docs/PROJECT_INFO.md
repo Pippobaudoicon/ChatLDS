@@ -918,7 +918,9 @@ Reference template: `.env.example`.
   - A database error in the Play lookup reads as "not Pro"; `getBillingEntitlements`
     also sets `playUnknown` (not in the API body), and the billing page then offers a
     non-Pro user no web checkout. Account deletion does
-    not swallow it, so migration `0012` must be applied before deploying.
+    not swallow it, so migration `0012` must be applied before deploying (applied to
+    the shared database on 2026-12-01; Play Billing reached production in 0.12.121,
+    inactive there until the two Play env vars are set).
   - **Web billing page.** When the API returns `play`, `BillingPageClient` shows a
     "Managed in Google Play" card (status line from `playStatus`,
     `src/lib/billing/play-status.ts`; link to Play's subscription management).

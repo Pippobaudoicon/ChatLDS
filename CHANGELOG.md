@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.125
+
+- **Release to production** (`development` → `main`): the server enforces the
+  religious-data consent for signed-in users (0.12.122), the consent step is one line
+  and one button (0.12.123), and guests are no longer asked (0.12.124). No migration
+  or settings change.
+
 ## 0.12.124
 
 - **Guests are not asked for the religious-data consent** on the web (it is not tied
@@ -21,6 +28,15 @@
   web shows the consent card again on that answer. **Native apps:** builds without
   the consent step (including the current iOS code) can no longer send messages;
   Android with the consent step is unaffected in normal use. Guests are unchanged.
+
+## 0.12.121
+
+- **Release to production** (`development` → `main`): Google Play Billing server,
+  routes and entitlements (0.12.116-0.12.117), Google Play on the web billing page
+  and delete-account copy (0.12.118), no Pro purchase from the Clerk account window
+  (0.12.119), and the privacy policy for the Play review (0.12.120). Migration `0012`
+  is already applied to the shared database. Play stays off on production until
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` and `PLAY_RTDN_SECRET` are set there.
 
 ## 0.12.120
 
