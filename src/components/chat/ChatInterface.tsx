@@ -77,7 +77,7 @@ interface ChatInterfaceProps {
   // The user's persistent default style (applied when no override is set).
   initialDefaultResponseStyle?: ResponseStyleId;
   initialOnboardingStatus?: OnboardingStatus;
-  // Explicit GDPR art. 9 consent already stored for this user or guest.
+  // Explicit GDPR art. 9 consent already stored, or a guest (never asked).
   initialSensitiveDataConsent?: boolean;
   initialGenerationStatus?: ChatGenerationStatus;
   resumeStreamEnabled?: boolean;

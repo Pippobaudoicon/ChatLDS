@@ -3,7 +3,7 @@ import { getUserPreferences } from "@/lib/db/user-settings";
 
 /**
  * 403 for a signed-in user without the GDPR art. 9 consent, else null. Call it
- * before any model call or write of user text. Guests are only asked client-side.
+ * before any model call or write of user text. Guests are not asked.
  */
 export async function consentRequiredResponse(
   userId: string,

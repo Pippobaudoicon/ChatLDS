@@ -376,15 +376,16 @@ Read this first before deep code exploration.
   (`ChatInterface`) shows `SensitiveDataConsent` (one line + "Accept and continue", policy
   link; a bottom drawer on mobile) instead of the composer until consent is stored; submit, retry, regenerate
   and suggestions are no-ops without it, the onboarding tour waits for it
-  (`chat:consent-given` event), and `/search` redirects to `/chat`. Covers
-  guests (keyed by guest id; a guest who signs up is asked again), email,
+  (`chat:consent-given` event), and `/search` redirects to `/chat`. Guests
+  are not asked (since 0.12.124; the consent is not tied to an identity), so
+  they get no follow-up suggestions; a guest who signs up is asked. Covers email,
   Google and One Tap sign-ups, and existing users. Withdrawal: button on
   `/privacy-policy#consent` (`WithdrawConsentButton`). Server-enforced for
   signed-in users since 0.12.122 (`src/lib/db/consent-gate.ts`): `POST /api/chat`,
   `POST /api/conversations`, `POST /api/feedback`, `GET /api/search` and both
   `/api/realtime/*` routes answer `403 {"error":"consent_required"}` before any
   model call or message write; the web then shows the card again. Guests are
-  still only asked client-side.
+  not checked.
   Memory work is server-gated on it (`hasConsent` in
   `src/lib/memory/conversation-memory.ts`): the weekly cron only picks
   consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
