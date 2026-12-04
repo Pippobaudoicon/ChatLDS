@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.123
+
+- **Lighter religious-data consent**: one line, one "Accept and continue" button
+  and a policy link replace the card with the checkbox (a bottom drawer on mobile).
+  Same API, field and server enforcement. Privacy policy updated (Last updated
+  December 4, 2026). **Native apps:** show the same one-line step.
+
 ## 0.12.122
 
 - **The server now enforces the religious-data consent** for signed-in users:

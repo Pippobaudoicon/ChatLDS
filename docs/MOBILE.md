@@ -71,7 +71,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   chat asks before the first message. **Since 0.12.122 the server rejects signed-in
   users without consent**: `POST /api/chat`, `POST /api/conversations` and
   `POST /api/feedback` return `403 {"error":"consent_required"}`; app builds without
-  the consent step can no longer send. Apps must show the same step (unticked checkbox, link to the policy, block sending
+  the consent step can no longer send. Apps must show the same step (since 0.12.123: one line, one "Accept and continue"
+  button, no checkbox, link to the policy; a bottom sheet; block sending
   until `true` is saved, a withdraw action in Settings). The Android `UserSettings`
   model decodes with `ignoreUnknownKeys`, so the extra field is safe.
   Since 0.12.115 memory needs it too: without recorded consent the server does not
