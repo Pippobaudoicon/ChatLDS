@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.124
+
+- **Guests are not asked for the religious-data consent** on the web (it is not tied
+  to an identity); signed-in users are, as before. Guests keep getting no follow-up
+  suggestions. Privacy policy updated to match. No API change.
+
 ## 0.12.123
 
 - **Lighter religious-data consent**: one line, one "Accept and continue" button

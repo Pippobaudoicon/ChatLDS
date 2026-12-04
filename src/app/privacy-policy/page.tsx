@@ -93,15 +93,14 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               We ask for your explicit consent (GDPR Article 9(2)(a)) to process
               what your messages reveal about your beliefs. On the website,
-              before you send your first message, ChatLDS says that your
-              questions can reveal your religious beliefs, links to this policy
-              and asks for this consent with an &quot;Accept and continue&quot;
-              button; you can chat only after pressing it. This applies to
-              guests and to signed-in users, however the account was created.
-              We record when you gave consent and which version of this policy
-              it was given under, linked to your account or, for guests, to the
-              guest identifier in this browser. A guest who later creates an
-              account is asked again.
+              if you are signed in, before you send your first message ChatLDS
+              says that your questions can reveal your religious beliefs, links
+              to this policy and asks for this consent with an &quot;Accept and
+              continue&quot; button; you can chat only after pressing it. This
+              applies however the account was created. We record when you gave
+              consent and which version of this policy it was given under,
+              linked to your account. Guests who are not signed in are not
+              asked; a guest who later creates an account is asked then.
             </p>
             <p className={P}>
               The Android app asks for the same consent before your first

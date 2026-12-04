@@ -1,4 +1,4 @@
-import { getViewer } from "@/lib/auth/guest";
+import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { ChatInterface } from "@/components/chat/ChatInterface";
 import { getUserPreferences } from "@/lib/db/user-settings";
 
@@ -10,7 +10,8 @@ export default async function NewChatPage() {
     <ChatInterface
       initialDefaultResponseStyle={prefs?.defaultResponseStyle}
       initialOnboardingStatus={prefs?.onboardingStatus}
-      initialSensitiveDataConsent={!!prefs?.sensitiveDataConsent}
+      // Guests are not asked: the consent is not tied to an identity.
+      initialSensitiveDataConsent={!userId || isGuestId(userId) || !!prefs?.sensitiveDataConsent}
     />
   );
 }

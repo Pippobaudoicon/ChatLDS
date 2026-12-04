@@ -8,8 +8,8 @@ type UiText = ReturnType<typeof uiText>;
 
 /**
  * Explicit GDPR art. 9 consent, shown in place of the composer until given: one
- * line and one button, a bottom drawer on mobile. Works for guests too (keyed by
- * the guest id). Withdrawal: privacy-policy page.
+ * line and one button, a bottom drawer on mobile. Signed-in
+ * users only; guests are not asked. Withdrawal: privacy-policy page.
  */
 export function SensitiveDataConsent({
   text,
