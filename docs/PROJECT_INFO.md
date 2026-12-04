@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-02
+Last updated: 2026-12-04
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -373,8 +373,8 @@ Read this first before deep code exploration.
     (`src/lib/db/user-settings.ts`, the policy's "Last updated" date); `false`
     clears both (withdrawal).
 - Sensitive-data consent (GDPR art. 9, explicit consent): the web chat
-  (`ChatInterface`) shows `SensitiveDataConsent` (unticked checkbox + Continue)
-  instead of the composer until consent is stored; submit, retry, regenerate
+  (`ChatInterface`) shows `SensitiveDataConsent` (one line + "Accept and continue", policy
+  link; a bottom drawer on mobile) instead of the composer until consent is stored; submit, retry, regenerate
   and suggestions are no-ops without it, the onboarding tour waits for it
   (`chat:consent-given` event), and `/search` redirects to `/chat`. Covers
   guests (keyed by guest id; a guest who signs up is asked again), email,

@@ -10,14 +10,10 @@ export const ita = {
       "ChatLDS è un progetto indipendente e non ufficiale. Non è affiliato, sponsorizzato né approvato dalla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni.",
   },
   consent: {
-    title: "Prima della tua prima domanda",
-    body: "Le tue domande possono rivelare le tue convinzioni religiose, che la legge considera dati sensibili. Per risponderti, ChatLDS salva le tue chat e le invia ai servizi di intelligenza artificiale elencati nell’Informativa sulla privacy. Il fornitore del modello di IA gratuito che suggerisce le domande successive può conservare la tua domanda e la risposta per migliorare i propri modelli.",
-    checkboxBefore:
-      "Acconsento esplicitamente al trattamento dei miei messaggi da parte di ChatLDS, compreso ciò che rivelano sulle mie convinzioni religiose, come descritto nell’",
+    line: "Le tue domande possono rivelare il tuo credo religioso: acconsenti a trattarle per poterti rispondere.",
     policyLink: "Informativa sulla privacy",
-    checkboxAfter: ".",
-    withdrawNote: "Puoi revocare il consenso in qualsiasi momento dalla pagina dell’Informativa sulla privacy.",
-    continue: "Continua",
+    withdrawNote: "Puoi revocare quando vuoi",
+    accept: "Accetto e continua",
     failed: "Non è stato possibile salvare la tua scelta. Riprova.",
   },
   sidebar: {

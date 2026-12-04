@@ -10,14 +10,10 @@ export const eng = {
       "ChatLDS is an independent, unofficial project. It is not affiliated with, sponsored or endorsed by The Church of Jesus Christ of Latter-day Saints.",
   },
   consent: {
-    title: "Before your first question",
-    body: "Your questions can reveal your religious beliefs, which the law treats as sensitive data. To answer, ChatLDS stores your chats and sends them to the AI services listed in the Privacy Policy. The provider of the free AI model that suggests follow-up questions may keep your question and the answer to improve its models.",
-    checkboxBefore:
-      "I explicitly consent to ChatLDS processing my messages, including what they reveal about my religious beliefs, as described in the ",
+    line: "Your questions can reveal your religious beliefs: do you consent to us processing them to answer you?",
     policyLink: "Privacy Policy",
-    checkboxAfter: ".",
-    withdrawNote: "You can withdraw your consent at any time on the Privacy Policy page.",
-    continue: "Continue",
+    withdrawNote: "You can withdraw anytime",
+    accept: "Accept and continue",
     failed: "Your choice could not be saved. Please try again.",
   },
   sidebar: {
