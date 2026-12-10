@@ -186,9 +186,9 @@ interface Body {
 function parseBody(s: string, pos: number): Body | null {
   const cur: Cursor = { s, pos };
   take(cur, String.raw`\s*` + CHAPTER_WORD);
-  const ch = take(cur, String.raw`(\d{1,3})(?![\d]|\s*[a-z]{2,}\.?\s*\d)`);
+  // Not "3 Nefi 2" (a number that names the next book); "9 versetti 9" is fine.
+  const ch = take(cur, String.raw`(\d{1,3})(?!\d|\s*(?!${VERSE_WORD})[a-z]{2,}\.?\s*\d)`);
   if (!ch) return null;
-  // "Alma 32 versetti" without numbers, or a stray letter after the number: just the chapter.
   const chapter = Number(ch[1]);
   const spans: VerseSpan[] = [];
   let hasVerse = false;
@@ -276,8 +276,11 @@ export function parseReferences(text: string): ParsedReference[] {
 
 // ── follow-ups: "dal 9 all'11" after "Zaccaria 9" ──────────────────────────
 
+// "dal 9 all'11 luglio" is a date, not verses.
+const NOT_A_MONTH = String.raw`(?!\s*(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|january|february|march|april|may|june|july|august|september|october|november|december)\b)`;
+
 const FOLLOW_UP_PATTERNS: { rx: RegExp; kind: "range" | "single" | "chapter" }[] = [
-  { rx: /\b(?:dal|da|from)\s+(?:(?:verso|versetto|verse|v\.)\s*)?(\d{1,3})\s+(?:al|all'|alla|a|fino al|to|through)\s*(?:(?:verso|versetto|verse)\s*)?(\d{1,3})\b/, kind: "range" },
+  { rx: new RegExp(String.raw`\b(?:dal|da|from)\s+(?:(?:verso|versetto|verse|v\.)\s*)?(\d{1,3})\s+(?:al|all'|alla|a|fino al|to|through)\s*(?:(?:verso|versetto|verse)\s*)?(\d{1,3})\b` + NOT_A_MONTH), kind: "range" },
   { rx: /\b(?:versetti|versi|vv\.?|verses)\s*(\d{1,3})\s*(?:-|al|all'|a|to|e|and)\s*(\d{1,3})\b/, kind: "range" },
   { rx: /\b(?:versetto|verso|verse|v\.)\s*(\d{1,3})\b/, kind: "single" },
   { rx: /\b(?:capitolo|chapter)\s+(\d{1,3})\b/, kind: "chapter" },

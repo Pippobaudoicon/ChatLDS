@@ -1,3 +1,4 @@
+import { parseReferences } from "@/lib/scripture/references";
 import type { Language } from "@/lib/types";
 
 export interface ScriptureReference {
@@ -327,7 +328,50 @@ function countResidualWords(normalized: string, start: number, end: number): num
     .filter((w) => w.length > 3 && !/\d/.test(w) && !FILLER_WORDS.has(w)).length;
 }
 
+/**
+ * The first scripture reference in `query`. A reference with verses is read by
+ * the punctuation-aware parser (`@/lib/scripture/references`: "Zaccaria 9,9-11",
+ * "Zac 9.9-11", "Alma 32:21,27", "JS—S 1:15-17"); chapters, whole books and
+ * free-form requests keep the legacy matcher below.
+ */
 export function parseScriptureSelection(
+  query: string,
+  language: Language
+): ScriptureReferenceSelection | null {
+  const [ref] = parseReferences(query);
+  const book = ref && ref.spans.some((span) => span.start !== undefined)
+    ? SCRIPTURE_BOOKS.find((candidate) => candidate.bookSlug === ref.bookId)
+    : undefined;
+  if (!ref || !book) return parseLegacySelection(query, language);
+
+  const chapters = [...new Set(ref.spans.map((span) => span.chapter))];
+  // One chapter: the verse range covering every listed verse ("21,27" -> 21-27).
+  // Across chapters ("32:21-33:5"): whole chapters; the exact verses come from get_verses.
+  const verseStart = chapters.length === 1 ? Math.min(...ref.spans.map((span) => span.start ?? 1)) : undefined;
+  const verseEnd = chapters.length === 1 && ref.spans.every((span) => span.end !== undefined)
+    ? Math.max(...ref.spans.map((span) => span.end!))
+    : undefined;
+  return {
+    volumeSlug: book.volumeSlug,
+    bookSlug: book.bookSlug,
+    canonicalBook: book.canonicalBook,
+    chapters,
+    verseStart,
+    verseEnd,
+    urls: chapters.map((chapter, i) => {
+      const chapterUrl = buildUrl(book.volumeSlug, book.bookSlug, chapter, language);
+      return i === 0 && verseStart !== undefined ? withVerseHighlight(chapterUrl, verseStart, verseEnd) : chapterUrl;
+    }),
+    wholeBook: false,
+    residualWords: countResidualWords(
+      normalize(`${query.slice(0, ref.index)} ${query.slice(ref.index + ref.raw.length)}`),
+      0,
+      0
+    ),
+  };
+}
+
+function parseLegacySelection(
   query: string,
   language: Language
 ): ScriptureReferenceSelection | null {

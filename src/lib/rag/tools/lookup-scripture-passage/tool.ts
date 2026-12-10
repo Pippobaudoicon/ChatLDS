@@ -11,7 +11,10 @@ import type { ChatProgressData, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import { expandRelatedContext, filterRelatedToLanguage } from "../shared/related-context";
 import { graphRerank } from "../shared/graph-rerank";
-import { isGraphRerankEnabled } from "@/lib/rag/flags";
+import { isGraphRerankEnabled, scriptureIndexVersion } from "@/lib/rag/flags";
+import { parseReferences } from "@/lib/scripture/references";
+import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
+import { fetchVerseChunks } from "@/lib/scripture/verses";
 import type { RagToolContext } from "../shared/tool-context";
 
 const inputSchema = z.object({
@@ -50,6 +53,8 @@ const MAX_PASSAGE_CHUNKS = 30;
 export interface LookupScripturePassageDeps {
   context: RagToolContext;
   onProgress?: (progress: ChatProgressData) => void;
+  /** Exact verse text source; defaults to {@link getVerseStore}. */
+  verseStore?: VerseStore;
 }
 
 /**
@@ -63,6 +68,7 @@ export interface LookupScripturePassageDeps {
 export function createLookupScripturePassageTool({
   context,
   onProgress,
+  verseStore,
 }: LookupScripturePassageDeps) {
   return tool({
     description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. Results may include related cross-reference and study-help chunks. Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
@@ -85,7 +91,8 @@ export function createLookupScripturePassageTool({
       const key = toolResultCacheKey("lookup_scripture_passage", language, {
         reference,
         topK,
-        v: 7,
+        index: scriptureIndexVersion(),
+        v: 8,
       });
       const cached = await getToolResultFromCache<CachedPassage>(key);
 
@@ -136,9 +143,20 @@ export function createLookupScripturePassageTool({
       // the cache read so flipping RAG_GRAPH_RERANK takes effect immediately:
       // cross-references shared by several passage verses float to the top, while
       // the requested passage itself stays pinned in verse order.
-      const finalChunks = isGraphRerankEnabled()
+      const ranked = isGraphRerankEnabled()
         ? graphRerank(passage, relatedContext, { rerankSeeds: false })
         : [...passage, ...relatedContext];
+      // The exact, verse-numbered text of the reference (scripture_verses table)
+      // goes first and is never truncated; the vector chunks keep the per-verse
+      // notes / talks and the related context. Not cached: a primary-key read.
+      const refs = parseReferences(reference);
+      const verses = refs.length
+        ? await fetchVerseChunks(refs, language, verseStore ?? getVerseStore()).catch((error) => {
+            console.warn("[lookup_scripture_passage] verse store unavailable", error);
+            return null;
+          })
+        : null;
+      const finalChunks = [...(verses?.chunks ?? []), ...ranked];
 
       const indexedChunks = await context.claimChunks(finalChunks, 0);
       onProgress?.({
@@ -154,6 +172,9 @@ export function createLookupScripturePassageTool({
         language,
         cacheHit: !!cached,
         total: indexedChunks.length,
+        ...(verses?.truncated.length
+          ? { versesTruncated: `Exact verse text was cut at the verse limit for: ${verses.truncated.join("; ")}.` }
+          : {}),
         ...(passageFound && passageFound > MAX_PASSAGE_CHUNKS
           ? { truncated: `The requested passage has at least ${passageFound} chunks; only the first ${MAX_PASSAGE_CHUNKS} are returned. Ask for a narrower chapter or verse range to see the rest.` }
           : {}),

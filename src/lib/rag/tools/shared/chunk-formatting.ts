@@ -1,3 +1,4 @@
+import { isVerseChunk } from "@/lib/scripture/verse-chunk";
 import type { SourceChunk } from "@/lib/types";
 
 /** Returns chunks deduplicated by `id`, preserving first-seen order. */
@@ -20,7 +21,8 @@ export function uniqueStrings(values: string[]): string[] {
 /**
  * Shape returned to the model for a single chunk. Text is truncated to keep
  * tool payloads small — the full chunk is still kept server-side for citation
- * mapping and source-card rendering.
+ * mapping and source-card rendering. Exact-verse chunks (`get_verses`) are never
+ * truncated: they are the passage the user asked for.
  */
 export interface ToolChunkPayload {
   id: string;
@@ -78,7 +80,7 @@ export function toToolChunk(chunk: SourceChunk, citationIndex?: number): ToolChu
     section: chunk.section,
     url: chunk.url,
     text:
-      chunk.text.length > TEXT_PREVIEW_LIMIT
+      chunk.text.length > TEXT_PREVIEW_LIMIT && !isVerseChunk(chunk)
         ? `${chunk.text.slice(0, TEXT_PREVIEW_LIMIT)}...`
         : chunk.text,
     summary: chunk.summary,

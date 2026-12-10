@@ -1,0 +1,70 @@
+import { detectPromptLanguage } from "@/lib/rag/language-routing";
+import type { CorpusLanguage, SourceChunk, UiLanguage } from "@/lib/types";
+import {
+  lastReferenceIn,
+  parseReferences,
+  resolveFollowUpReference,
+  type ParsedReference,
+} from "./references";
+import type { VerseStore } from "./verse-store";
+import { fetchVerseChunks } from "./verses";
+
+/** References preloaded per message at most. */
+const MAX_PRELOADED_REFERENCES = 5;
+/** Recent messages searched for the reference a follow-up ("dal 9 all'11") continues. */
+const FOLLOW_UP_WINDOW = 6;
+
+/**
+ * Scripture language of the preloaded verses: the prompt's language when it is
+ * clear (English for other detected languages), else the alias the user typed
+ * ("Zac" → ita, "Zech" → eng), else the UI language.
+ */
+export function preloadLanguage(
+  question: string,
+  refs: ParsedReference[],
+  uiLanguage: UiLanguage
+): CorpusLanguage {
+  const prompt = detectPromptLanguage(question);
+  if (prompt.scriptureLanguage) return prompt.scriptureLanguage;
+  if (prompt.code !== "und") return "eng";
+  const alias = refs.find((ref) => ref.italianAlias !== null)?.italianAlias;
+  if (alias !== undefined && alias !== null) return alias ? "ita" : "eng";
+  return uiLanguage === "ita" ? "ita" : "eng";
+}
+
+/**
+ * The references in the user's message that name verses ("Zac 9:9-11",
+ * "Alma 32:21,27"), or, if none, a verse follow-up ("riportami i versi dal 9
+ * all'11") resolved against the last reference in the user's recent messages
+ * (`history`: user messages only, oldest first — an answer cites many
+ * cross-references, so assistant text would pick the wrong one).
+ * Chapter-only references are left to `lookup_scripture_passage`.
+ */
+export function detectVerseReferences(question: string, history: string[]): ParsedReference[] {
+  const own = parseReferences(question).filter((ref) => ref.spans.some((span) => span.start !== undefined));
+  if (own.length > 0) return own.slice(0, MAX_PRELOADED_REFERENCES);
+  const followUp = resolveFollowUpReference(question, lastReferenceIn(history.slice(-FOLLOW_UP_WINDOW)));
+  return followUp && followUp.spans[0].start !== undefined ? [followUp] : [];
+}
+
+/**
+ * Exact verse chunks to preload into the user message, so the passage the user
+ * named reaches the model whole and verse-numbered even if it calls no tool.
+ * Never throws: on a store error the turn simply runs without them.
+ */
+export async function preloadReferencedVerses(input: {
+  question: string;
+  history: string[];
+  uiLanguage: UiLanguage;
+  store: VerseStore;
+}): Promise<SourceChunk[]> {
+  const refs = detectVerseReferences(input.question, input.history);
+  if (refs.length === 0) return [];
+  const language = preloadLanguage(input.question, refs, input.uiLanguage);
+  try {
+    return (await fetchVerseChunks(refs, language, input.store)).chunks;
+  } catch (error) {
+    console.warn("[verses] preload skipped: verse store unavailable", error);
+    return [];
+  }
+}

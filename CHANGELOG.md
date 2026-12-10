@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.12.126
+
+- **Exact verses for explicit references** (fixes "Zaccaria 9:9-11" answering
+  without verse 11). New `scripture_books` / `scripture_verses` tables (migration
+  `0013_scripture_verses.sql`, loaded by `pnpm run db:load-verses` from lds-scraper
+  `export-verses`), a punctuation-aware multi-reference parser
+  (`src/lib/scripture/references.ts`: "Zac 9,9-11", "Alma 32:21,27",
+  "Alma 32:21-33:5", "Mosia 2:17; Giacomo 1:5", "JS—S 1:15-17", follow-ups such as
+  "dal 9 all'11"), a `get_verses` tool, and a preload: verses named in the message
+  reach the model whole and numbered before any tool call. `lookup_scripture_passage`
+  puts the exact verses first. Verse chunks are never cut at 1200 characters and
+  cite `?lang=ita&id=p9-p11#p9`. Offline eval: 50/50 references complete
+  (v1 path: 28/50).
+- **`RAG_SCRIPTURE_INDEX=v2`** (default `v1`) reads scripture vectors from the
+  verse-window namespace `scriptures_v2` (lds-scraper `chunk-verses`). Flip only
+  after that namespace is ingested.
+- **Native apps:** no change needed. Verse sources keep the scripture id shape
+  (`scriptures:<lang>:<slug>:<ch>:<a-b>:verses`) and the usual fields; the new
+  `get_verses` tool name only appears in progress events, which the apps do not
+  branch on.
+- Before the migration runs, the preload and `get_verses` fail soft (no verses,
+  the turn continues with the vector tools).
+
 ## 0.12.125
 
 - **Release to production** (`development` → `main`): the server enforces the

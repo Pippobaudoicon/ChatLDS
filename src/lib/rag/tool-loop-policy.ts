@@ -10,6 +10,7 @@ type StepPolicy = {
 const RETRIEVAL_TOOLS = new Set([
   "semantic_search",
   "lookup_scripture_passage",
+  "get_verses",
   "search_conference_talks",
 ]);
 

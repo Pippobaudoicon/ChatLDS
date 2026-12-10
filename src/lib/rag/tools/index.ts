@@ -1,4 +1,5 @@
 import type { ChatProgressData, Language, SourceChunk, SourceType } from "@/lib/types";
+import { createGetVersesTool } from "./get-verses/tool";
 import { createLookupScripturePassageTool } from "./lookup-scripture-passage/tool";
 import { createSearchConferenceTalksTool } from "./search-conference-talks/tool";
 import { createSemanticSearchTool } from "./semantic-search/tool";
@@ -45,6 +46,7 @@ export interface CreateRagToolsOptions {
  *   - `semantic_search` — general topical retrieval (default for any
  *     non-specialized question).
  *   - `lookup_scripture_passage` — scripture-by-reference retrieval.
+ *   - `get_verses` — exact verse-numbered text of explicit references.
  *   - `search_conference_talks` — conference-talk retrieval with optional
  *     speaker / year / title filters.
  */
@@ -82,6 +84,7 @@ export function createRagTools(options: CreateRagToolsOptions) {
       })
     ),
     lookup_scripture_passage: tracked(createLookupScripturePassageTool({ context, onProgress })),
+    get_verses: tracked(createGetVersesTool({ context, onProgress })),
     search_conference_talks: tracked(
       createSearchConferenceTalksTool({ language, context, onProgress })
     ),
