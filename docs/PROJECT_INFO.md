@@ -466,6 +466,15 @@ Read this first before deep code exploration.
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
+- `scripture_books` / `scripture_verses` (migration `0013_scripture_verses.sql`)
+  - Reference tables from lds-scraper `export-verses` (88 books; ~41.9k verses per
+    language, eng + ita). `scripture_books`: `book_id` PK (URL slug), volume, order,
+    eng/ita names and abbreviations, `chapters`, `aliases`. `scripture_verses`: PK
+    (`language`, `book_id`, `chapter`, `verse`), exact verse `text`, English
+    `canonical_key` (`<book>:<ch>:<v>`, from the reviewed ita→eng versification map),
+    `anchor` (`p<N>`), chapter `url`, `ref`. Loaded idempotently by
+    `scripts/db/load-scripture-verses.ts`; read by the `get_verses` path.
+
 - `rag_play_subscriptions` (migration `0012_play_subscriptions.sql`)
   - One row per Google Play purchase token (primary key): owner (`clerk_user_id`),
     `account_hash` (sha256 hex of that id), `product_id`, `base_plan_id`, Google
@@ -767,6 +776,7 @@ Notes:
 - `RAG_RERANK` (optional; defaults to `false`) — Voyage cross-encoder rerank
 - `RAG_MULTI_QUERY` (optional; defaults to `false`) — multi-query expansion
 - `RAG_MMR` (optional; defaults to `false`) — per-source/per-title diversity caps
+- `RAG_SCRIPTURE_INDEX` (optional; `v1` default, `v2`) — `v2` reads the logical `scriptures` namespace from the verse-window namespace `scriptures_v2` (`physicalNamespace()` in `vector-store.ts`; lds-scraper `chunk-verses`). Flip only after `scriptures_v2` is ingested in the active vector backend
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)
@@ -1083,6 +1093,9 @@ Reference template: `.env.example`.
 - `RAG_MULTI_QUERY` (default **off**) — multi-query expansion (`query-expansion.ts`).
   Adds one small LLM call per search.
 - `RAG_MMR` (default **off**) — per-source / per-title diversity caps on the top-k.
+- `RAG_SCRIPTURE_INDEX` (default **v1**) — `v2` swaps the scripture vector namespace
+  to `scriptures_v2` (3–5 whole-verse windows, numeric `verse_start`/`verse_end`).
+  Part of the retrieval cache signature.
 
 ## 12) Update policy for agents
 

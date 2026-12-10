@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { Pinecone } from "@pinecone-database/pinecone";
+import { scriptureIndexVersion } from "./flags";
 
 // The vector index behind the retriever. VECTOR_BACKEND=qdrant switches every read to a
 // Qdrant collection loaded from the same chunks and embeddings as the Pinecone index
@@ -81,12 +82,18 @@ function fromQdrant(p: QdrantPoint): VectorMatch {
 
 // ── The three reads the retriever makes ────────────────────────────────────
 
+/** Logical namespace -> stored namespace: `scriptures` reads `scriptures_v2` when RAG_SCRIPTURE_INDEX=v2. */
+export function physicalNamespace(namespace: string): string {
+  return namespace === "scriptures" && scriptureIndexVersion() === "v2" ? "scriptures_v2" : namespace;
+}
+
 export async function queryVectors(
   namespace: string,
   vector: number[],
   topK: number,
   filter: EqFilter
 ): Promise<VectorMatch[]> {
+  namespace = physicalNamespace(namespace);
   if (isQdrant()) {
     const res = await qdrant<{ points: QdrantPoint[] }>("/points/query", {
       query: vector,
@@ -102,6 +109,7 @@ export async function queryVectors(
 
 export async function fetchVectors(namespace: string, ids: string[]): Promise<VectorMatch[]> {
   if (ids.length === 0) return [];
+  namespace = physicalNamespace(namespace);
   if (isQdrant()) {
     const points = await qdrant<QdrantPoint[]>("/points", {
       ids: ids.map(pointId),
@@ -118,6 +126,7 @@ export async function fetchVectorsByPrefix(
   prefix: string,
   cap: number
 ): Promise<VectorMatch[]> {
+  namespace = physicalNamespace(namespace);
   if (isQdrant()) {
     // `id_prefixes` holds every ":"-joined prefix of the chunk id, so a prefix listing is
     // an exact keyword match on the prefix without its trailing ":".

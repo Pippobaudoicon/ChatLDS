@@ -1,0 +1,1676 @@
+[
+ {
+  "book_id": "1-ne",
+  "volume": "bofm",
+  "ord": 1,
+  "name_eng": "1 Nephi",
+  "name_ita": "1 Nefi",
+  "chapters": 22,
+  "abbr_eng": "1 Ne.",
+  "abbr_ita": "1 Ne.",
+  "aliases": [
+   "1 nefi",
+   "1 nephi",
+   "1 ne",
+   "1 nef",
+   "primo nefi",
+   "first nephi",
+   "i nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-ne",
+  "volume": "bofm",
+  "ord": 2,
+  "name_eng": "2 Nephi",
+  "name_ita": "2 Nefi",
+  "chapters": 33,
+  "abbr_eng": "2 Ne.",
+  "abbr_ita": "2 Ne.",
+  "aliases": [
+   "2 nefi",
+   "2 nephi",
+   "2 ne",
+   "2 nef",
+   "secondo nefi",
+   "second nephi",
+   "ii nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jacob",
+  "volume": "bofm",
+  "ord": 3,
+  "name_eng": "Jacob",
+  "name_ita": "Giacobbe",
+  "chapters": 7,
+  "abbr_eng": "Jacob",
+  "abbr_ita": "Giacobbe",
+  "aliases": [
+   "giacobbe",
+   "jacob",
+   "jac",
+   "giacob"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "enos",
+  "volume": "bofm",
+  "ord": 4,
+  "name_eng": "Enos",
+  "name_ita": "Enos",
+  "chapters": 1,
+  "abbr_eng": "Enos",
+  "abbr_ita": "Enos",
+  "aliases": [
+   "enos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jarom",
+  "volume": "bofm",
+  "ord": 5,
+  "name_eng": "Jarom",
+  "name_ita": "Jarom",
+  "chapters": 1,
+  "abbr_eng": "Jarom",
+  "abbr_ita": "Jarom",
+  "aliases": [
+   "jarom"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "omni",
+  "volume": "bofm",
+  "ord": 6,
+  "name_eng": "Omni",
+  "name_ita": "Omni",
+  "chapters": 1,
+  "abbr_eng": "Omni",
+  "abbr_ita": "Omni",
+  "aliases": [
+   "omni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "w-of-m",
+  "volume": "bofm",
+  "ord": 7,
+  "name_eng": "Words of Mormon",
+  "name_ita": "Parole di Mormon",
+  "chapters": 1,
+  "abbr_eng": "W of M",
+  "abbr_ita": "P. di Morm.",
+  "aliases": [
+   "parole di mormon",
+   "words of mormon",
+   "p di morm",
+   "w of m",
+   "p di m",
+   "parole mormon"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mosiah",
+  "volume": "bofm",
+  "ord": 8,
+  "name_eng": "Mosiah",
+  "name_ita": "Mosia",
+  "chapters": 29,
+  "abbr_eng": "Mosiah",
+  "abbr_ita": "Mosia",
+  "aliases": [
+   "mosia",
+   "mosiah",
+   "mos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "alma",
+  "volume": "bofm",
+  "ord": 9,
+  "name_eng": "Alma",
+  "name_ita": "Alma",
+  "chapters": 63,
+  "abbr_eng": "Alma",
+  "abbr_ita": "Alma",
+  "aliases": [
+   "alma"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hel",
+  "volume": "bofm",
+  "ord": 10,
+  "name_eng": "Helaman",
+  "name_ita": "Helaman",
+  "chapters": 16,
+  "abbr_eng": "Hel.",
+  "abbr_ita": "Hel.",
+  "aliases": [
+   "helaman",
+   "hel",
+   "hela"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-ne",
+  "volume": "bofm",
+  "ord": 11,
+  "name_eng": "3 Nephi",
+  "name_ita": "3 Nefi",
+  "chapters": 30,
+  "abbr_eng": "3 Ne.",
+  "abbr_ita": "3 Ne.",
+  "aliases": [
+   "3 nefi",
+   "3 nephi",
+   "3 ne",
+   "3 nef",
+   "terzo nefi",
+   "third nephi",
+   "iii nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "4-ne",
+  "volume": "bofm",
+  "ord": 12,
+  "name_eng": "4 Nephi",
+  "name_ita": "4 Nefi",
+  "chapters": 1,
+  "abbr_eng": "4 Ne.",
+  "abbr_ita": "4 Ne.",
+  "aliases": [
+   "4 nefi",
+   "4 nephi",
+   "4 ne",
+   "4 nef",
+   "quarto nefi",
+   "fourth nephi",
+   "iv nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "morm",
+  "volume": "bofm",
+  "ord": 13,
+  "name_eng": "Mormon",
+  "name_ita": "Mormon",
+  "chapters": 9,
+  "abbr_eng": "Morm.",
+  "abbr_ita": "Morm.",
+  "aliases": [
+   "mormon",
+   "morm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ether",
+  "volume": "bofm",
+  "ord": 14,
+  "name_eng": "Ether",
+  "name_ita": "Ether",
+  "chapters": 15,
+  "abbr_eng": "Ether",
+  "abbr_ita": "Ether",
+  "aliases": [
+   "ether",
+   "eth",
+   "eter",
+   "etere"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "moro",
+  "volume": "bofm",
+  "ord": 15,
+  "name_eng": "Moroni",
+  "name_ita": "Moroni",
+  "chapters": 10,
+  "abbr_eng": "Moro.",
+  "abbr_ita": "Moro.",
+  "aliases": [
+   "moroni",
+   "moro",
+   "mni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "dc",
+  "volume": "dc-testament",
+  "ord": 16,
+  "name_eng": "Doctrine and Covenants",
+  "name_ita": "Dottrina e Alleanze",
+  "chapters": 138,
+  "abbr_eng": "D&C",
+  "abbr_ita": "DeA",
+  "aliases": [
+   "dottrina e alleanze",
+   "doctrine and covenants",
+   "dea",
+   "d&c",
+   "d & c",
+   "dc",
+   "d c",
+   "d&a",
+   "d & a",
+   "da",
+   "dottrina & alleanze",
+   "dottrina alleanze",
+   "doctrine & covenants"
+  ],
+  "strict_aliases": [
+   "da"
+  ]
+ },
+ {
+  "book_id": "od",
+  "volume": "dc-testament",
+  "ord": 17,
+  "name_eng": "Official Declaration",
+  "name_ita": "Dichiarazione Ufficiale",
+  "chapters": 2,
+  "abbr_eng": "OD",
+  "abbr_ita": "DU",
+  "aliases": [
+   "dichiarazione ufficiale",
+   "official declaration",
+   "du",
+   "od",
+   "dichiarazioni ufficiali",
+   "official declarations"
+  ],
+  "strict_aliases": [
+   "du",
+   "od"
+  ]
+ },
+ {
+  "book_id": "moses",
+  "volume": "pgp",
+  "ord": 18,
+  "name_eng": "Moses",
+  "name_ita": "Mosè",
+  "chapters": 8,
+  "abbr_eng": "Moses",
+  "abbr_ita": "Mosè",
+  "aliases": [
+   "mose",
+   "moses"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "abr",
+  "volume": "pgp",
+  "ord": 19,
+  "name_eng": "Abraham",
+  "name_ita": "Abrahamo",
+  "chapters": 5,
+  "abbr_eng": "Abr.",
+  "abbr_ita": "Abr.",
+  "aliases": [
+   "abrahamo",
+   "abraham",
+   "abr",
+   "abraamo",
+   "abramo"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-m",
+  "volume": "pgp",
+  "ord": 20,
+  "name_eng": "Joseph Smith—Matthew",
+  "name_ita": "Joseph Smith—Matteo",
+  "chapters": 1,
+  "abbr_eng": "JS—M",
+  "abbr_ita": "JS—M",
+  "aliases": [
+   "joseph smith matteo",
+   "joseph smith matthew",
+   "js m",
+   "jsm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-h",
+  "volume": "pgp",
+  "ord": 21,
+  "name_eng": "Joseph Smith—History",
+  "name_ita": "Joseph Smith—Storia",
+  "chapters": 1,
+  "abbr_eng": "JS—H",
+  "abbr_ita": "JS—S",
+  "aliases": [
+   "joseph smith storia",
+   "joseph smith history",
+   "js s",
+   "js h",
+   "jsh",
+   "jss"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "a-of-f",
+  "volume": "pgp",
+  "ord": 22,
+  "name_eng": "Articles of Faith",
+  "name_ita": "Articoli di Fede",
+  "chapters": 1,
+  "abbr_eng": "A of F",
+  "abbr_ita": "AdF",
+  "aliases": [
+   "articoli di fede",
+   "articles of faith",
+   "adf",
+   "a of f",
+   "a di f"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "gen",
+  "volume": "ot",
+  "ord": 23,
+  "name_eng": "Genesis",
+  "name_ita": "Genesi",
+  "chapters": 50,
+  "abbr_eng": "Gen.",
+  "abbr_ita": "Gen.",
+  "aliases": [
+   "genesi",
+   "genesis",
+   "gen",
+   "ge"
+  ],
+  "strict_aliases": [
+   "ge"
+  ]
+ },
+ {
+  "book_id": "ex",
+  "volume": "ot",
+  "ord": 24,
+  "name_eng": "Exodus",
+  "name_ita": "Esodo",
+  "chapters": 40,
+  "abbr_eng": "Ex.",
+  "abbr_ita": "Es.",
+  "aliases": [
+   "esodo",
+   "exodus",
+   "es",
+   "ex",
+   "eso"
+  ],
+  "strict_aliases": [
+   "es",
+   "ex"
+  ]
+ },
+ {
+  "book_id": "lev",
+  "volume": "ot",
+  "ord": 25,
+  "name_eng": "Leviticus",
+  "name_ita": "Levitico",
+  "chapters": 27,
+  "abbr_eng": "Lev.",
+  "abbr_ita": "Lev.",
+  "aliases": [
+   "levitico",
+   "leviticus",
+   "lev",
+   "lv"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "num",
+  "volume": "ot",
+  "ord": 26,
+  "name_eng": "Numbers",
+  "name_ita": "Numeri",
+  "chapters": 36,
+  "abbr_eng": "Num.",
+  "abbr_ita": "Num.",
+  "aliases": [
+   "numeri",
+   "numbers",
+   "num",
+   "nm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "deut",
+  "volume": "ot",
+  "ord": 27,
+  "name_eng": "Deuteronomy",
+  "name_ita": "Deuteronomio",
+  "chapters": 34,
+  "abbr_eng": "Deut.",
+  "abbr_ita": "Deut.",
+  "aliases": [
+   "deuteronomio",
+   "deuteronomy",
+   "deut",
+   "dt",
+   "deu"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "josh",
+  "volume": "ot",
+  "ord": 28,
+  "name_eng": "Joshua",
+  "name_ita": "Giosuè",
+  "chapters": 24,
+  "abbr_eng": "Josh.",
+  "abbr_ita": "Gios.",
+  "aliases": [
+   "giosue",
+   "joshua",
+   "gios",
+   "josh",
+   "gs"
+  ],
+  "strict_aliases": [
+   "gs"
+  ]
+ },
+ {
+  "book_id": "judg",
+  "volume": "ot",
+  "ord": 29,
+  "name_eng": "Judges",
+  "name_ita": "Giudici",
+  "chapters": 21,
+  "abbr_eng": "Judg.",
+  "abbr_ita": "Giud.",
+  "aliases": [
+   "giudici",
+   "judges",
+   "giud",
+   "judg",
+   "gdc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ruth",
+  "volume": "ot",
+  "ord": 30,
+  "name_eng": "Ruth",
+  "name_ita": "Rut",
+  "chapters": 4,
+  "abbr_eng": "Ruth",
+  "abbr_ita": "Rut",
+  "aliases": [
+   "rut",
+   "ruth",
+   "rt"
+  ],
+  "strict_aliases": [
+   "rt"
+  ]
+ },
+ {
+  "book_id": "1-sam",
+  "volume": "ot",
+  "ord": 31,
+  "name_eng": "1 Samuel",
+  "name_ita": "1 Samuele",
+  "chapters": 31,
+  "abbr_eng": "1 Sam.",
+  "abbr_ita": "1 Sam.",
+  "aliases": [
+   "1 samuele",
+   "1 samuel",
+   "1 sam",
+   "1 sm",
+   "1 sa",
+   "primo samuele",
+   "first samuel"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-sam",
+  "volume": "ot",
+  "ord": 32,
+  "name_eng": "2 Samuel",
+  "name_ita": "2 Samuele",
+  "chapters": 24,
+  "abbr_eng": "2 Sam.",
+  "abbr_ita": "2 Sam.",
+  "aliases": [
+   "2 samuele",
+   "2 samuel",
+   "2 sam",
+   "2 sm",
+   "2 sa",
+   "secondo samuele",
+   "second samuel"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-kgs",
+  "volume": "ot",
+  "ord": 33,
+  "name_eng": "1 Kings",
+  "name_ita": "1 Re",
+  "chapters": 22,
+  "abbr_eng": "1 Kgs.",
+  "abbr_ita": "1 Re",
+  "aliases": [
+   "1 re",
+   "1 kings",
+   "1 kgs",
+   "1 ki",
+   "1 king",
+   "primo re",
+   "first kings",
+   "1 rg"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-kgs",
+  "volume": "ot",
+  "ord": 34,
+  "name_eng": "2 Kings",
+  "name_ita": "2 Re",
+  "chapters": 25,
+  "abbr_eng": "2 Kgs.",
+  "abbr_ita": "2 Re",
+  "aliases": [
+   "2 re",
+   "2 kings",
+   "2 kgs",
+   "2 ki",
+   "2 king",
+   "secondo re",
+   "second kings",
+   "2 rg"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-chr",
+  "volume": "ot",
+  "ord": 35,
+  "name_eng": "1 Chronicles",
+  "name_ita": "1 Cronache",
+  "chapters": 29,
+  "abbr_eng": "1 Chr.",
+  "abbr_ita": "1 Cron.",
+  "aliases": [
+   "1 cronache",
+   "1 chronicles",
+   "1 cron",
+   "1 chr",
+   "1 cr",
+   "primo cronache",
+   "prime cronache",
+   "first chronicles"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-chr",
+  "volume": "ot",
+  "ord": 36,
+  "name_eng": "2 Chronicles",
+  "name_ita": "2 Cronache",
+  "chapters": 36,
+  "abbr_eng": "2 Chr.",
+  "abbr_ita": "2 Cron.",
+  "aliases": [
+   "2 cronache",
+   "2 chronicles",
+   "2 cron",
+   "2 chr",
+   "2 cr",
+   "secondo cronache",
+   "seconde cronache",
+   "second chronicles"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezra",
+  "volume": "ot",
+  "ord": 37,
+  "name_eng": "Ezra",
+  "name_ita": "Esdra",
+  "chapters": 10,
+  "abbr_eng": "Ezra",
+  "abbr_ita": "Esd.",
+  "aliases": [
+   "esdra",
+   "ezra",
+   "esd"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "neh",
+  "volume": "ot",
+  "ord": 38,
+  "name_eng": "Nehemiah",
+  "name_ita": "Neemia",
+  "chapters": 13,
+  "abbr_eng": "Neh.",
+  "abbr_ita": "Neem.",
+  "aliases": [
+   "neemia",
+   "nehemiah",
+   "neem",
+   "neh",
+   "ne"
+  ],
+  "strict_aliases": [
+   "ne"
+  ]
+ },
+ {
+  "book_id": "esth",
+  "volume": "ot",
+  "ord": 39,
+  "name_eng": "Esther",
+  "name_ita": "Ester",
+  "chapters": 10,
+  "abbr_eng": "Esth.",
+  "abbr_ita": "Est.",
+  "aliases": [
+   "ester",
+   "esther",
+   "est",
+   "esth"
+  ],
+  "strict_aliases": [
+   "est"
+  ]
+ },
+ {
+  "book_id": "job",
+  "volume": "ot",
+  "ord": 40,
+  "name_eng": "Job",
+  "name_ita": "Giobbe",
+  "chapters": 42,
+  "abbr_eng": "Job",
+  "abbr_ita": "Giob.",
+  "aliases": [
+   "giobbe",
+   "job",
+   "giob",
+   "gb"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ps",
+  "volume": "ot",
+  "ord": 41,
+  "name_eng": "Psalms",
+  "name_ita": "Salmi",
+  "chapters": 150,
+  "abbr_eng": "Ps.",
+  "abbr_ita": "Sal.",
+  "aliases": [
+   "salmi",
+   "psalms",
+   "sal",
+   "ps",
+   "psa",
+   "sl",
+   "salmo",
+   "psalm"
+  ],
+  "strict_aliases": [
+   "sal"
+  ]
+ },
+ {
+  "book_id": "prov",
+  "volume": "ot",
+  "ord": 42,
+  "name_eng": "Proverbs",
+  "name_ita": "Proverbi",
+  "chapters": 31,
+  "abbr_eng": "Prov.",
+  "abbr_ita": "Prov.",
+  "aliases": [
+   "proverbi",
+   "proverbs",
+   "prov",
+   "pr",
+   "pro"
+  ],
+  "strict_aliases": [
+   "pr",
+   "pro"
+  ]
+ },
+ {
+  "book_id": "eccl",
+  "volume": "ot",
+  "ord": 43,
+  "name_eng": "Ecclesiastes",
+  "name_ita": "Ecclesiaste",
+  "chapters": 12,
+  "abbr_eng": "Eccl.",
+  "abbr_ita": "Eccl.",
+  "aliases": [
+   "ecclesiaste",
+   "ecclesiastes",
+   "eccl",
+   "ecc",
+   "ec",
+   "qo",
+   "qoelet",
+   "qohelet"
+  ],
+  "strict_aliases": [
+   "ec"
+  ]
+ },
+ {
+  "book_id": "song",
+  "volume": "ot",
+  "ord": 44,
+  "name_eng": "Song of Solomon",
+  "name_ita": "Cantico dei Cantici",
+  "chapters": 8,
+  "abbr_eng": "Song",
+  "abbr_ita": "Cant.",
+  "aliases": [
+   "cantico dei cantici",
+   "song of solomon",
+   "cant",
+   "song",
+   "ct",
+   "cantico",
+   "song of songs"
+  ],
+  "strict_aliases": [
+   "song"
+  ]
+ },
+ {
+  "book_id": "isa",
+  "volume": "ot",
+  "ord": 45,
+  "name_eng": "Isaiah",
+  "name_ita": "Isaia",
+  "chapters": 66,
+  "abbr_eng": "Isa.",
+  "abbr_ita": "Is.",
+  "aliases": [
+   "isaia",
+   "isaiah",
+   "is",
+   "isa"
+  ],
+  "strict_aliases": [
+   "is"
+  ]
+ },
+ {
+  "book_id": "jer",
+  "volume": "ot",
+  "ord": 46,
+  "name_eng": "Jeremiah",
+  "name_ita": "Geremia",
+  "chapters": 52,
+  "abbr_eng": "Jer.",
+  "abbr_ita": "Ger.",
+  "aliases": [
+   "geremia",
+   "jeremiah",
+   "ger",
+   "jer"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "lam",
+  "volume": "ot",
+  "ord": 47,
+  "name_eng": "Lamentations",
+  "name_ita": "Lamentazioni",
+  "chapters": 5,
+  "abbr_eng": "Lam.",
+  "abbr_ita": "Lam.",
+  "aliases": [
+   "lamentazioni",
+   "lamentations",
+   "lam"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezek",
+  "volume": "ot",
+  "ord": 48,
+  "name_eng": "Ezekiel",
+  "name_ita": "Ezechiele",
+  "chapters": 48,
+  "abbr_eng": "Ezek.",
+  "abbr_ita": "Ez.",
+  "aliases": [
+   "ezechiele",
+   "ezekiel",
+   "ez",
+   "ezek",
+   "ezec"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "dan",
+  "volume": "ot",
+  "ord": 49,
+  "name_eng": "Daniel",
+  "name_ita": "Daniele",
+  "chapters": 12,
+  "abbr_eng": "Dan.",
+  "abbr_ita": "Dan.",
+  "aliases": [
+   "daniele",
+   "daniel",
+   "dan",
+   "dn"
+  ],
+  "strict_aliases": [
+   "dan"
+  ]
+ },
+ {
+  "book_id": "hosea",
+  "volume": "ot",
+  "ord": 50,
+  "name_eng": "Hosea",
+  "name_ita": "Osea",
+  "chapters": 14,
+  "abbr_eng": "Hosea",
+  "abbr_ita": "Os.",
+  "aliases": [
+   "osea",
+   "hosea",
+   "os",
+   "hos"
+  ],
+  "strict_aliases": [
+   "os"
+  ]
+ },
+ {
+  "book_id": "joel",
+  "volume": "ot",
+  "ord": 51,
+  "name_eng": "Joel",
+  "name_ita": "Gioele",
+  "chapters": 3,
+  "abbr_eng": "Joel",
+  "abbr_ita": "Gioe.",
+  "aliases": [
+   "gioele",
+   "joel",
+   "gioe",
+   "gl"
+  ],
+  "strict_aliases": [
+   "gl"
+  ]
+ },
+ {
+  "book_id": "amos",
+  "volume": "ot",
+  "ord": 52,
+  "name_eng": "Amos",
+  "name_ita": "Amos",
+  "chapters": 9,
+  "abbr_eng": "Amos",
+  "abbr_ita": "Am.",
+  "aliases": [
+   "amos",
+   "am"
+  ],
+  "strict_aliases": [
+   "am"
+  ]
+ },
+ {
+  "book_id": "obad",
+  "volume": "ot",
+  "ord": 53,
+  "name_eng": "Obadiah",
+  "name_ita": "Abdia",
+  "chapters": 1,
+  "abbr_eng": "Obad.",
+  "abbr_ita": "Abd.",
+  "aliases": [
+   "abdia",
+   "obadiah",
+   "abd",
+   "obad"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jonah",
+  "volume": "ot",
+  "ord": 54,
+  "name_eng": "Jonah",
+  "name_ita": "Giona",
+  "chapters": 4,
+  "abbr_eng": "Jonah",
+  "abbr_ita": "Giona",
+  "aliases": [
+   "giona",
+   "jonah",
+   "jon",
+   "gio"
+  ],
+  "strict_aliases": [
+   "jon",
+   "gio"
+  ]
+ },
+ {
+  "book_id": "micah",
+  "volume": "ot",
+  "ord": 55,
+  "name_eng": "Micah",
+  "name_ita": "Michea",
+  "chapters": 7,
+  "abbr_eng": "Micah",
+  "abbr_ita": "Mic.",
+  "aliases": [
+   "michea",
+   "micah",
+   "mic",
+   "mi"
+  ],
+  "strict_aliases": [
+   "mi"
+  ]
+ },
+ {
+  "book_id": "nahum",
+  "volume": "ot",
+  "ord": 56,
+  "name_eng": "Nahum",
+  "name_ita": "Naum",
+  "chapters": 3,
+  "abbr_eng": "Nahum",
+  "abbr_ita": "Na.",
+  "aliases": [
+   "naum",
+   "nahum",
+   "na",
+   "nah"
+  ],
+  "strict_aliases": [
+   "na"
+  ]
+ },
+ {
+  "book_id": "hab",
+  "volume": "ot",
+  "ord": 57,
+  "name_eng": "Habakkuk",
+  "name_ita": "Abacuc",
+  "chapters": 3,
+  "abbr_eng": "Hab.",
+  "abbr_ita": "Ab.",
+  "aliases": [
+   "abacuc",
+   "habakkuk",
+   "ab",
+   "hab",
+   "abac"
+  ],
+  "strict_aliases": [
+   "ab"
+  ]
+ },
+ {
+  "book_id": "zeph",
+  "volume": "ot",
+  "ord": 58,
+  "name_eng": "Zephaniah",
+  "name_ita": "Sofonia",
+  "chapters": 3,
+  "abbr_eng": "Zeph.",
+  "abbr_ita": "Sof.",
+  "aliases": [
+   "sofonia",
+   "zephaniah",
+   "sof",
+   "zeph"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hag",
+  "volume": "ot",
+  "ord": 59,
+  "name_eng": "Haggai",
+  "name_ita": "Aggeo",
+  "chapters": 2,
+  "abbr_eng": "Hag.",
+  "abbr_ita": "Ag.",
+  "aliases": [
+   "aggeo",
+   "haggai",
+   "ag",
+   "hag"
+  ],
+  "strict_aliases": [
+   "ag"
+  ]
+ },
+ {
+  "book_id": "zech",
+  "volume": "ot",
+  "ord": 60,
+  "name_eng": "Zechariah",
+  "name_ita": "Zaccaria",
+  "chapters": 14,
+  "abbr_eng": "Zech.",
+  "abbr_ita": "Zac.",
+  "aliases": [
+   "zaccaria",
+   "zechariah",
+   "zac",
+   "zech",
+   "zc",
+   "zacc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mal",
+  "volume": "ot",
+  "ord": 61,
+  "name_eng": "Malachi",
+  "name_ita": "Malachia",
+  "chapters": 4,
+  "abbr_eng": "Mal.",
+  "abbr_ita": "Mal.",
+  "aliases": [
+   "malachia",
+   "malachi",
+   "mal",
+   "ml"
+  ],
+  "strict_aliases": [
+   "mal"
+  ]
+ },
+ {
+  "book_id": "matt",
+  "volume": "nt",
+  "ord": 62,
+  "name_eng": "Matthew",
+  "name_ita": "Matteo",
+  "chapters": 28,
+  "abbr_eng": "Matt.",
+  "abbr_ita": "Matt.",
+  "aliases": [
+   "matteo",
+   "matthew",
+   "matt",
+   "mat",
+   "mt"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mark",
+  "volume": "nt",
+  "ord": 63,
+  "name_eng": "Mark",
+  "name_ita": "Marco",
+  "chapters": 16,
+  "abbr_eng": "Mark",
+  "abbr_ita": "Mar.",
+  "aliases": [
+   "marco",
+   "mark",
+   "mar",
+   "mc",
+   "mr",
+   "mk"
+  ],
+  "strict_aliases": [
+   "mar"
+  ]
+ },
+ {
+  "book_id": "luke",
+  "volume": "nt",
+  "ord": 64,
+  "name_eng": "Luke",
+  "name_ita": "Luca",
+  "chapters": 24,
+  "abbr_eng": "Luke",
+  "abbr_ita": "Luca",
+  "aliases": [
+   "luca",
+   "luke",
+   "lc",
+   "lu",
+   "lk"
+  ],
+  "strict_aliases": [
+   "lu"
+  ]
+ },
+ {
+  "book_id": "john",
+  "volume": "nt",
+  "ord": 65,
+  "name_eng": "John",
+  "name_ita": "Giovanni",
+  "chapters": 21,
+  "abbr_eng": "John",
+  "abbr_ita": "Giov.",
+  "aliases": [
+   "giovanni",
+   "john",
+   "giov",
+   "gv",
+   "jn",
+   "joh"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "acts",
+  "volume": "nt",
+  "ord": 66,
+  "name_eng": "Acts",
+  "name_ita": "Atti",
+  "chapters": 28,
+  "abbr_eng": "Acts",
+  "abbr_ita": "Atti",
+  "aliases": [
+   "atti",
+   "acts",
+   "at"
+  ],
+  "strict_aliases": [
+   "at"
+  ]
+ },
+ {
+  "book_id": "rom",
+  "volume": "nt",
+  "ord": 67,
+  "name_eng": "Romans",
+  "name_ita": "Romani",
+  "chapters": 16,
+  "abbr_eng": "Rom.",
+  "abbr_ita": "Rom.",
+  "aliases": [
+   "romani",
+   "romans",
+   "rom",
+   "rm",
+   "ro"
+  ],
+  "strict_aliases": [
+   "ro"
+  ]
+ },
+ {
+  "book_id": "1-cor",
+  "volume": "nt",
+  "ord": 68,
+  "name_eng": "1 Corinthians",
+  "name_ita": "1 Corinzi",
+  "chapters": 16,
+  "abbr_eng": "1 Cor.",
+  "abbr_ita": "1 Cor.",
+  "aliases": [
+   "1 corinzi",
+   "1 corinthians",
+   "1 cor",
+   "1 co",
+   "primo corinzi",
+   "prima corinzi",
+   "first corinthians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-cor",
+  "volume": "nt",
+  "ord": 69,
+  "name_eng": "2 Corinthians",
+  "name_ita": "2 Corinzi",
+  "chapters": 13,
+  "abbr_eng": "2 Cor.",
+  "abbr_ita": "2 Cor.",
+  "aliases": [
+   "2 corinzi",
+   "2 corinthians",
+   "2 cor",
+   "2 co",
+   "secondo corinzi",
+   "seconda corinzi",
+   "second corinthians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "gal",
+  "volume": "nt",
+  "ord": 70,
+  "name_eng": "Galatians",
+  "name_ita": "Galati",
+  "chapters": 6,
+  "abbr_eng": "Gal.",
+  "abbr_ita": "Gal.",
+  "aliases": [
+   "galati",
+   "galatians",
+   "gal"
+  ],
+  "strict_aliases": [
+   "gal"
+  ]
+ },
+ {
+  "book_id": "eph",
+  "volume": "nt",
+  "ord": 71,
+  "name_eng": "Ephesians",
+  "name_ita": "Efesini",
+  "chapters": 6,
+  "abbr_eng": "Eph.",
+  "abbr_ita": "Ef.",
+  "aliases": [
+   "efesini",
+   "ephesians",
+   "ef",
+   "eph",
+   "efes"
+  ],
+  "strict_aliases": [
+   "ef"
+  ]
+ },
+ {
+  "book_id": "philip",
+  "volume": "nt",
+  "ord": 72,
+  "name_eng": "Philippians",
+  "name_ita": "Filippesi",
+  "chapters": 4,
+  "abbr_eng": "Philip.",
+  "abbr_ita": "Fil.",
+  "aliases": [
+   "filippesi",
+   "philippians",
+   "fil",
+   "philip",
+   "phil",
+   "filip"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "col",
+  "volume": "nt",
+  "ord": 73,
+  "name_eng": "Colossians",
+  "name_ita": "Colossesi",
+  "chapters": 4,
+  "abbr_eng": "Col.",
+  "abbr_ita": "Col.",
+  "aliases": [
+   "colossesi",
+   "colossians",
+   "col"
+  ],
+  "strict_aliases": [
+   "col"
+  ]
+ },
+ {
+  "book_id": "1-thes",
+  "volume": "nt",
+  "ord": 74,
+  "name_eng": "1 Thessalonians",
+  "name_ita": "1 Tessalonicesi",
+  "chapters": 5,
+  "abbr_eng": "1 Thes.",
+  "abbr_ita": "1 Tess.",
+  "aliases": [
+   "1 tessalonicesi",
+   "1 thessalonians",
+   "1 tess",
+   "1 thes",
+   "1 thess",
+   "1 ts",
+   "prima tessalonicesi",
+   "primo tessalonicesi",
+   "first thessalonians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-thes",
+  "volume": "nt",
+  "ord": 75,
+  "name_eng": "2 Thessalonians",
+  "name_ita": "2 Tessalonicesi",
+  "chapters": 3,
+  "abbr_eng": "2 Thes.",
+  "abbr_ita": "2 Tess.",
+  "aliases": [
+   "2 tessalonicesi",
+   "2 thessalonians",
+   "2 tess",
+   "2 thes",
+   "2 thess",
+   "2 ts",
+   "seconda tessalonicesi",
+   "secondo tessalonicesi",
+   "second thessalonians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-tim",
+  "volume": "nt",
+  "ord": 76,
+  "name_eng": "1 Timothy",
+  "name_ita": "1 Timoteo",
+  "chapters": 6,
+  "abbr_eng": "1 Tim.",
+  "abbr_ita": "1 Tim.",
+  "aliases": [
+   "1 timoteo",
+   "1 timothy",
+   "1 tim",
+   "1 tm",
+   "primo timoteo",
+   "prima timoteo",
+   "first timothy"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-tim",
+  "volume": "nt",
+  "ord": 77,
+  "name_eng": "2 Timothy",
+  "name_ita": "2 Timoteo",
+  "chapters": 4,
+  "abbr_eng": "2 Tim.",
+  "abbr_ita": "2 Tim.",
+  "aliases": [
+   "2 timoteo",
+   "2 timothy",
+   "2 tim",
+   "2 tm",
+   "secondo timoteo",
+   "seconda timoteo",
+   "second timothy"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "titus",
+  "volume": "nt",
+  "ord": 78,
+  "name_eng": "Titus",
+  "name_ita": "Tito",
+  "chapters": 3,
+  "abbr_eng": "Titus",
+  "abbr_ita": "Tito",
+  "aliases": [
+   "tito",
+   "titus",
+   "tit",
+   "tt"
+  ],
+  "strict_aliases": [
+   "tit"
+  ]
+ },
+ {
+  "book_id": "philem",
+  "volume": "nt",
+  "ord": 79,
+  "name_eng": "Philemon",
+  "name_ita": "Filemone",
+  "chapters": 1,
+  "abbr_eng": "Philem.",
+  "abbr_ita": "Filem.",
+  "aliases": [
+   "filemone",
+   "philemon",
+   "filem",
+   "philem",
+   "fm",
+   "flm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "heb",
+  "volume": "nt",
+  "ord": 80,
+  "name_eng": "Hebrews",
+  "name_ita": "Ebrei",
+  "chapters": 13,
+  "abbr_eng": "Heb.",
+  "abbr_ita": "Ebr.",
+  "aliases": [
+   "ebrei",
+   "hebrews",
+   "ebr",
+   "heb",
+   "eb"
+  ],
+  "strict_aliases": [
+   "eb"
+  ]
+ },
+ {
+  "book_id": "james",
+  "volume": "nt",
+  "ord": 81,
+  "name_eng": "James",
+  "name_ita": "Giacomo",
+  "chapters": 5,
+  "abbr_eng": "James",
+  "abbr_ita": "Giac.",
+  "aliases": [
+   "giacomo",
+   "james",
+   "giac",
+   "gc",
+   "jas",
+   "jam"
+  ],
+  "strict_aliases": [
+   "jam"
+  ]
+ },
+ {
+  "book_id": "1-pet",
+  "volume": "nt",
+  "ord": 82,
+  "name_eng": "1 Peter",
+  "name_ita": "1 Pietro",
+  "chapters": 5,
+  "abbr_eng": "1 Pet.",
+  "abbr_ita": "1 Piet.",
+  "aliases": [
+   "1 pietro",
+   "1 peter",
+   "1 piet",
+   "1 pet",
+   "1 pt",
+   "primo pietro",
+   "prima pietro",
+   "first peter"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-pet",
+  "volume": "nt",
+  "ord": 83,
+  "name_eng": "2 Peter",
+  "name_ita": "2 Pietro",
+  "chapters": 3,
+  "abbr_eng": "2 Pet.",
+  "abbr_ita": "2 Piet.",
+  "aliases": [
+   "2 pietro",
+   "2 peter",
+   "2 piet",
+   "2 pet",
+   "2 pt",
+   "secondo pietro",
+   "seconda pietro",
+   "second peter"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-jn",
+  "volume": "nt",
+  "ord": 84,
+  "name_eng": "1 John",
+  "name_ita": "1 Giovanni",
+  "chapters": 5,
+  "abbr_eng": "1 Jn.",
+  "abbr_ita": "1 Giov.",
+  "aliases": [
+   "1 giovanni",
+   "1 john",
+   "1 giov",
+   "1 jn",
+   "1 gv",
+   "primo giovanni",
+   "prima giovanni",
+   "first john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-jn",
+  "volume": "nt",
+  "ord": 85,
+  "name_eng": "2 John",
+  "name_ita": "2 Giovanni",
+  "chapters": 1,
+  "abbr_eng": "2 Jn.",
+  "abbr_ita": "2 Giov.",
+  "aliases": [
+   "2 giovanni",
+   "2 john",
+   "2 giov",
+   "2 jn",
+   "2 gv",
+   "secondo giovanni",
+   "seconda giovanni",
+   "second john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-jn",
+  "volume": "nt",
+  "ord": 86,
+  "name_eng": "3 John",
+  "name_ita": "3 Giovanni",
+  "chapters": 1,
+  "abbr_eng": "3 Jn.",
+  "abbr_ita": "3 Giov.",
+  "aliases": [
+   "3 giovanni",
+   "3 john",
+   "3 giov",
+   "3 jn",
+   "3 gv",
+   "terzo giovanni",
+   "terza giovanni",
+   "third john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jude",
+  "volume": "nt",
+  "ord": 87,
+  "name_eng": "Jude",
+  "name_ita": "Giuda",
+  "chapters": 1,
+  "abbr_eng": "Jude",
+  "abbr_ita": "Giuda",
+  "aliases": [
+   "giuda",
+   "jude",
+   "gd",
+   "giu"
+  ],
+  "strict_aliases": [
+   "gd",
+   "giu"
+  ]
+ },
+ {
+  "book_id": "rev",
+  "volume": "nt",
+  "ord": 88,
+  "name_eng": "Revelation",
+  "name_ita": "Apocalisse",
+  "chapters": 22,
+  "abbr_eng": "Rev.",
+  "abbr_ita": "Apoc.",
+  "aliases": [
+   "apocalisse",
+   "revelation",
+   "apoc",
+   "rev",
+   "ap"
+  ],
+  "strict_aliases": [
+   "ap"
+  ]
+ }
+]

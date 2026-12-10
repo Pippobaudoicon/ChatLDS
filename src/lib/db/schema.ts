@@ -1,4 +1,4 @@
-import { index, pgTable, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import { index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 import type {
   AssistantVersion,
   ChatGenerationStatus,
@@ -226,6 +226,41 @@ export const playSubscriptions = pgTable(
   ]
 );
 
+// Verse-level scripture text (lds-scraper `export-verses`, loaded by
+// scripts/db/load-scripture-verses.ts). Read by get_verses / lookup_scripture_passage
+// so a requested passage is quoted whole and numbered, never cut from a vector chunk.
+export const scriptureBooks = pgTable("scripture_books", {
+  bookId: text("book_id").primaryKey(), // url slug: "zech", "1-ne", "dc"
+  volume: text("volume").notNull(), // ot | nt | bofm | dc-testament | pgp
+  ord: integer("ord").notNull(),
+  nameEng: text("name_eng").notNull(),
+  nameIta: text("name_ita").notNull(),
+  chapters: integer("chapters").notNull(),
+  abbrEng: text("abbr_eng").notNull(),
+  abbrIta: text("abbr_ita").notNull(),
+  aliases: jsonb("aliases").$type<string[]>().notNull().default([]),
+});
+
+export const scriptureVerses = pgTable(
+  "scripture_verses",
+  {
+    language: text("language").notNull(), // eng | ita
+    bookId: text("book_id").notNull(),
+    chapter: integer("chapter").notNull(),
+    verse: integer("verse").notNull(),
+    text: text("text").notNull(),
+    // English (KJV/LDS) "slug:chapter:verse" this verse renders; "" when it has none.
+    canonicalKey: text("canonical_key").notNull(),
+    anchor: text("anchor").notNull(),
+    url: text("url").notNull(),
+    ref: text("ref").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.language, table.bookId, table.chapter, table.verse] }),
+    index("scripture_verses_canonical_idx").on(table.canonicalKey),
+  ]
+);
+
 export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;
 export type Message = typeof messages.$inferSelect;
@@ -242,3 +277,5 @@ export type UserMemoryPeriod = typeof userMemoryPeriods.$inferSelect;
 export type NewUserMemoryPeriod = typeof userMemoryPeriods.$inferInsert;
 export type PlaySubscription = typeof playSubscriptions.$inferSelect;
 export type NewPlaySubscription = typeof playSubscriptions.$inferInsert;
+export type ScriptureBook = typeof scriptureBooks.$inferSelect;
+export type ScriptureVerse = typeof scriptureVerses.$inferSelect;
