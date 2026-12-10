@@ -22,7 +22,8 @@ export function uniqueStrings(values: string[]): string[] {
  * Shape returned to the model for a single chunk. Text is truncated to keep
  * tool payloads small — the full chunk is still kept server-side for citation
  * mapping and source-card rendering. Exact-verse chunks (`get_verses`) are never
- * truncated: they are the passage the user asked for.
+ * truncated, and the requested passage of `lookup_scripture_passage` is sent
+ * whole (`fullText`) when the verse table is unavailable.
  */
 export interface ToolChunkPayload {
   id: string;
@@ -65,7 +66,11 @@ function flattenEntities(entities?: SourceChunk["entities"]): string[] | undefin
   return flat.length > 0 ? flat : undefined;
 }
 
-export function toToolChunk(chunk: SourceChunk, citationIndex?: number): ToolChunkPayload {
+export function toToolChunk(
+  chunk: SourceChunk,
+  citationIndex?: number,
+  options: { fullText?: boolean } = {}
+): ToolChunkPayload {
   return {
     id: chunk.id,
     citationIndex,
@@ -80,7 +85,7 @@ export function toToolChunk(chunk: SourceChunk, citationIndex?: number): ToolChu
     section: chunk.section,
     url: chunk.url,
     text:
-      chunk.text.length > TEXT_PREVIEW_LIMIT && !isVerseChunk(chunk)
+      chunk.text.length > TEXT_PREVIEW_LIMIT && !options.fullText && !isVerseChunk(chunk)
         ? `${chunk.text.slice(0, TEXT_PREVIEW_LIMIT)}...`
         : chunk.text,
     summary: chunk.summary,

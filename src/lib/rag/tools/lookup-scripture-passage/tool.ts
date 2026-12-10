@@ -16,7 +16,7 @@ import { parseReferences } from "@/lib/scripture/references";
 import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
 import { fetchVerseChunks } from "@/lib/scripture/verses";
 import { fetchCrossRefChunks, passageContextVerses, type CrossRefResult } from "@/lib/scripture/cross-refs";
-import type { RagToolContext } from "../shared/tool-context";
+import type { IndexedToolChunk, RagToolContext } from "../shared/tool-context";
 
 const inputSchema = z.object({
   reference: z
@@ -50,6 +50,29 @@ interface CachedPassage {
 
 // The schema's topK maximum: a structured passage is never cut below this (topK only sizes the semantic fill).
 const MAX_PASSAGE_CHUNKS = 30;
+
+/**
+ * Tool payload chunks: the requested passage whole (no 1200-character cut),
+ * related context trimmed as usual, plus the verse ranges the passage covers so
+ * the model never calls a verse inside them unavailable.
+ */
+export function toPassagePayload(indexed: IndexedToolChunk[], passageIds: Set<string>) {
+  const passageVerses = indexed
+    .filter(({ chunk }) => passageIds.has(chunk.id) && chunk.chapter !== undefined && chunk.verse)
+    .map(({ chunk }) => `${chunk.book ?? ""} ${chunk.chapter}:${chunk.verse}`.trim());
+  return {
+    ...(passageVerses.length
+      ? {
+          passageVerses,
+          passageNote:
+            "The requested passage chunks hold the complete text of these verse ranges (their `verse` field). A verse inside a returned range is present in its chunk: never say it is unavailable or missing.",
+        }
+      : {}),
+    chunks: indexed.map(({ chunk, citationIndex }) =>
+      toToolChunk(chunk, citationIndex, { fullText: passageIds.has(chunk.id) })
+    ),
+  };
+}
 
 export interface LookupScripturePassageDeps {
   context: RagToolContext;
@@ -202,8 +225,11 @@ export function createLookupScripturePassageTool({
         ...(passageFound && passageFound > MAX_PASSAGE_CHUNKS
           ? { truncated: `The requested passage has at least ${passageFound} chunks; only the first ${MAX_PASSAGE_CHUNKS} are returned. Ask for a narrower chapter or verse range to see the rest.` }
           : {}),
-        chunks: indexedChunks.map(({ chunk, citationIndex }) =>
-          toToolChunk(chunk, citationIndex)
+        // Only the strictly matched passage is sent whole; the semantic fallback is not the requested text.
+        // With the exact verses in front, the passage chunks only add notes/talks and keep the usual cut.
+        ...toPassagePayload(
+          indexedChunks,
+          new Set(passageFound && !verses?.chunks.length ? passage.map((chunk) => chunk.id) : [])
         ),
       };
     },

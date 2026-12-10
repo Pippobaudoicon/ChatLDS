@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.126
+## 0.12.127
 
 - **Exact verses for explicit references** (fixes "Zaccaria 9:9-11" answering
   without verse 11). New `scripture_books` / `scripture_verses` tables (migration
@@ -10,7 +10,7 @@
   "Alma 32:21-33:5", "Mosia 2:17; Giacomo 1:5", "JS—S 1:15-17", follow-ups such as
   "dal 9 all'11"), a `get_verses` tool, and a preload: verses named in the message
   reach the model whole and numbered before any tool call. `lookup_scripture_passage`
-  puts the exact verses first. Verse chunks are never cut at 1200 characters and
+  puts the exact verses first (its passage chunks then keep the 1200-character cut). Verse chunks are never cut at 1200 characters and
   cite `?lang=ita&id=p9-p11#p9`. Offline eval: 50/50 references complete
   (v1 path: 28/50).
 - **`RAG_SCRIPTURE_INDEX=v2`** (default `v1`) reads scripture vectors from the
@@ -22,6 +22,26 @@
   branch on.
 - Before the migration runs, the preload and `get_verses` fail soft (no verses,
   the turn continues with the vector tools).
+- **Cross-references as cited verses.** lds-scraper `export-verses` now writes each
+  verse's footnote targets (`cross_refs`, canonical keys; new `scripture_verses.cross_refs`
+  jsonb column in migration 0013). `lookup_scripture_passage` no longer attaches up to 24
+  whole related scripture chunks: it resolves the footnotes of the requested verses
+  first, then of the rest of the passage, in the passage language, and sends only the
+  cited verses (exact, numbered; cap 16 verses / 4000 characters) plus a
+  `crossReferences` list ("Zaccaria 9:9 → Matteo 21:4, …"). Non-scripture related
+  chunks (study helps) stay whole. Offline estimate on 8 reference questions
+  (`pnpm run eval:verse-tokens`): lookup payload ≈123k → 34k tokens (−72%).
+- **Semantic scripture hits expand to their exact window**: a scripture hit of at most 8
+  verses (all `scriptures_v2` windows) is replaced by its numbered verse text from the
+  table; wider v1 chunks are unchanged. Fails soft without the table.
+
+## 0.12.126
+
+- **Scripture passages reach the model whole**: `lookup_scripture_passage` no longer
+  cuts the requested passage at 1200 characters (75% of scripture chunks are longer;
+  "Zaccaria 9:9-11" lost verse 11). Related context and other tools keep the cut.
+  The result lists each passage chunk's verse range with an instruction not to call
+  a verse inside it unavailable. Tool cache key `v: 8`. No API or app change.
 
 ## 0.12.125
 

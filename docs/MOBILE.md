@@ -47,11 +47,13 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   They travel in message sources and `sourcesJson`; the apps' models ignore unknown keys
   (Kotlin `ignoreUnknownKeys`, Swift `Codable`), so no app change is needed. Payload
   impact: about +0.4 KB per scripture source on average (p90 1 KB).
-- **Exact-verse sources** (0.12.126): scripture sources may now have ids ending in
+- **Exact-verse sources** (0.12.127): scripture sources may now have ids ending in
   `:verses` (`scriptures:ita:zech:9:9-11:verses`) with the usual fields — `title`
   "Zaccaria 9:9-11", `verse` "9-11", numbered `text`, `url` with
   `&id=p9-p11#p9`. A new tool name `get_verses` can appear in progress events.
-  No app change needed (the apps neither parse ids nor branch on tool names).
+  Cross-referenced scriptures and short semantic scripture hits arrive the same way
+  (one `:verses` source per run of cited verses). No app change needed (the apps
+  neither parse ids nor branch on tool names).
 - Realtime voice (`/api/realtime/*`, 0.12.86) is web-only for now; the app does not use it.
 - **DELETE `/api/account`** (0.12.88) — in-app account deletion required by App
   Store / Play. Bearer auth, no body, `204` on success, `502 { error }` on failure
