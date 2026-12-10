@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.130
+
+- **`db:load-verses -- <dir>` works**: pnpm forwards the `--` separator to the script,
+  which read it as the export directory (`./--`) and stopped before writing. A leading
+  `--` is now skipped; `SCRIPTURE_VERSES_DIR=<dir>` still works too.
+
 ## 0.12.129
 
 - **`lookup_scripture_passage` description follows `RAG_VERSE_TABLE`**: with the flag
