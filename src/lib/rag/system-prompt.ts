@@ -1,4 +1,6 @@
 import type { SourceChunk, UiLanguage } from "@/lib/types";
+import { isVerseChunk } from "@/lib/scripture/verse-chunk";
+import { isVerseTableEnabled } from "./flags";
 
 // The system prompt is composed from a constant CORE (identity, retrieval,
 // grounding, citation, and memory rules — non-negotiable in every mode) plus a
@@ -89,6 +91,7 @@ const CORE_RULES = `Opening:
 Retrieval:
 Answers must rest on retrieved sources, so call at least one retrieval tool before answering any substantive question, even when you feel sure of the answer. Chit-chat and conversational follow-ups that need no new sources skip retrieval.
 - lookup_scripture_passage: the user references a specific passage (e.g. "2 Nefi 2", "Moroni 10:4-5", "Doctrine and Covenants 76").
+- get_verses: the exact, verse-numbered text of specific verses (e.g. "Zaccaria 9:9-11", "Alma 32:21,27; Ether 12:6", or "dal 9 all'11" after a chapter was named). Quote verses only from its text or from preloaded verses; call it together with lookup_scripture_passage when you also need the passage's context.
 - search_conference_talks: the user references a conference talk by title, speaker, or year (e.g. "the talk by Uchtdorf about grace", "Behold the Man").
 - semantic_search: general topical or doctrinal questions (e.g. "What does the Church teach about humility?"). It is also the tool for "what did President X teach about Y": the Teachings of Presidents of the Church manuals are reached only through it, so use search_conference_talks for a speaker only when the user asks specifically for conference talks.
 You get one round of tool calls per turn, and tools are unavailable afterward. If the question needs several tools (for example, comparing a passage with a talk), call them together in that round. If the results leave a gap, state the limitation in your answer.
@@ -97,7 +100,7 @@ Language:
 - Answer in the language of the user's latest message. The UI language is only an interface preference and affects neither retrieval nor the answer language.
 - For semantic_search and search_conference_talks, translate query and title arguments into the corpus language stated in the tool description, preserving names, titles, speakers, years, and scripture references. This translation is only for retrieval.
 - On every semantic_search call, set scriptureLanguage from the user's message: "ita" for Italian, "eng" for English, and "eng" for languages without indexed scriptures.
-- For lookup_scripture_passage, keep the reference in the user's language and set its language argument to the matching indexed scripture language.
+- For lookup_scripture_passage and get_verses, keep the reference in the user's language and set its language argument to the matching indexed scripture language.
 - You may translate or summarize chunks into the user's language, but present a quotation as an official translation only when a chunk in that exact language was retrieved.
 - Do not add notes about the language of the sources or about translating them (e.g. "Note: the sources are in English; the translation is mine."). Just answer in the user's language.
 
@@ -130,8 +133,18 @@ Personal memory rules:
 - Do not use saved memory as doctrinal evidence; factual LDS claims must still be grounded in retrieved sources.
 - Keep memory updates concise and neutral; continue the answer normally after storing memory.`;
 
+// get_verses exists only with RAG_VERSE_TABLE on: without it, drop its rule so
+// the prompt never names a tool the model does not have.
+function coreRules(): string {
+  if (isVerseTableEnabled()) return CORE_RULES;
+  return CORE_RULES.split("\n")
+    .filter((line) => !line.startsWith("- get_verses:"))
+    .join("\n")
+    .replace("For lookup_scripture_passage and get_verses, keep", "For lookup_scripture_passage, keep");
+}
+
 // Compose the full system prompt for a given response style. The CORE_IDENTITY
-// and CORE_RULES are constant; only the style's voice block changes.
+// and CORE_RULES are constant per deployment; only the style's voice block changes.
 export function buildSystemPrompt(
   styleId: ResponseStyleId = DEFAULT_RESPONSE_STYLE
 ): string {
@@ -141,7 +154,7 @@ export function buildSystemPrompt(
 Response style — ${style.label}:
 ${style.voice}
 
-${CORE_RULES}`;
+${coreRules()}`;
 }
 
 // Backward-compatible default export used by the chat route. Equivalent to
@@ -203,5 +216,8 @@ export function buildUserMessage(
   }
 
   const context = formatContext(chunks);
-  return `${languageInstruction}\n\nContext:\n${context}\n\n${questionBlock}`;
+  const versesNote = chunks.some(isVerseChunk)
+    ? "\nThe Context includes the exact, verse-numbered text of the scripture verses the user referenced. Quote them only from there; you may still call tools for more context."
+    : "";
+  return `${languageInstruction}${versesNote}\n\nContext:\n${context}\n\n${questionBlock}`;
 }

@@ -466,6 +466,27 @@ Read this first before deep code exploration.
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
+- `scripture_books` / `scripture_book_names` / `scripture_verses` (migration `0013_scripture_verses.sql`)
+  - Reference tables from lds-scraper `export-verses` (88 books; 42,033 eng / 42,032 ita
+    verses in the 0.2.3 export). `scripture_books`: `book_id` PK (URL slug), `volume`,
+    `ord`, `chapters` — nothing language-specific. `scripture_book_names`: one row per
+    book and language, PK (`book_id` FK → scripture_books, `language`), index on
+    `language`; `name` ("Zaccaria"), `abbreviations` (jsonb, "Zac."), `aliases` (jsonb,
+    normalized forms the parser matches, name and abbreviations included),
+    `strict_aliases` (jsonb, aliases that are also common words — "at", "is" — matched
+    only capitalized). A new language is new rows here, never a new column.
+    `src/lib/scripture/scripture_books.json` / `scripture_book_names.json` are the same
+    rows bundled with the app: the parser (`references.ts`), the legacy matcher
+    (`SCRIPTURE_BOOKS`, `bookMetadataName` in `scripture-reference.ts`) and verse titles
+    (`bookName()`) read them, and the loader refuses an export that differs from them,
+    so code and tables cannot drift. `scripture_verses`: PK
+    (`language`, `book_id`, `chapter`, `verse`), exact verse `text`, English
+    `canonical_key` (`<book>:<ch>:<v>`, from the reviewed ita→eng versification map),
+    `anchor` (`p<N>`), chapter `url`, `ref`, `cross_refs` (jsonb: canonical keys the
+    verse's footnotes cite, scripture only, footnote order; Italian rows carry the
+    refs of their canonical verse). Loaded by `scripts/db/load-scripture-verses.ts`
+    (runbook in §11); read only with `RAG_VERSE_TABLE` on.
+
 - `rag_play_subscriptions` (migration `0012_play_subscriptions.sql`)
   - One row per Google Play purchase token (primary key): owner (`clerk_user_id`),
     `account_hash` (sha256 hex of that id), `product_id`, `base_plan_id`, Google
@@ -625,7 +646,15 @@ Notes:
 - `RAG_INDEX_LANGUAGE` controls the single-language semantic retrieval target. It defaults to English (`eng`) for `lds-rag-v1` (English-main corpus; scriptures also carry Italian chunks). Set to `ita` only to target the legacy `lds-rag` index.
 - Retrieval preserves source-language metadata. Scriptures are bilingual; the main model selects `"ita"` or `"eng"` for every scripture-producing tool. A per-turn lock forces all tools to the same selection, semantic fan-out queries only that scripture language, and post-expansion filtering removes any opposite-language scripture chunk. Production callers disable cross-language scripture fallback: an empty result is returned instead of showing scriptures in the wrong language. Only the `scriptures` namespace has Italian vectors; every other namespace is English-only, so the semantic fan-out (`retrieve`) and `retrieveConferenceCandidates` query them in the index language only (one Pinecone query per namespace per query vector). Because each source is queried in a single language, a turn never holds an English/Italian pair of one passage, so there is no cross-language collapse step. Regression for the scripture-language guards: `pnpm run test:cross-language`.
 - **Single-language direct-passage contract.** `lookup_scripture_passage` returns one language. The cross-reference graph's `related_ids` are stored as English ids, so `expandRelatedContext` **localizes** scripture cross-refs to the passage language: it rewrites the id's language segment (`scriptures:eng:<slug>:… → scriptures:ita:…`, `localizeScriptureId` — pure slug remap, no LLM) and fetches by id; any ref whose exact verse-range chunk doesn't exist in the target language (the languages chunked the same verses differently) is recovered by `fetchLocalizedScriptureRefs` — list that book+chapter in the target language by id prefix, keep chunks whose verse range overlaps (canonical slug+chapter resolution, still no LLM). `filterRelatedToLanguage` then drops anything still cross-language (e.g. English-only study helps). So an Italian `Giovanni 3:16` returns the Italian passage **plus its Italian cross-reference chunks**, never mixed English. Result is re-capped to `RELATED_CONTEXT_CAP` (exact-id matches first). The requested passage stays pinned first; the eval golden set has permanent `Giovanni 3` / `Giovanni 3:16` / `John 3` / `John 3:16` fixtures asserting first-result book/passage and scripture language (`expectFirstRefAnyOf` + `expectScriptureLanguage`).
-- Structured scripture retrieval (verse + chapter, including bare chapter refs like "Alma 32") filters Pinecone on `language` + `chapter` + `book` (the book's display name in that language: `bookMetadataName()` in `scripture-reference.ts` — Italian = `canonicalBook`, English = `ENGLISH_BOOK_NAMES`, both checked against every chunk of the corpus; `book_slug` is in the metadata since 0.12.105 but not used yet, so the lookup does not depend on the metadata update) with topK 40 (a chapter has at most 29 chunks of one book). Without the book filter a chapter number alone matches ~280 chunks across all books: topK 300 doubled the response (160 → 320 KB per query) and a 20-chapter range took 2.5 s / 7.3 MB (measured with `scripts/eval/review/measure_chapter_topk.ts`). The requested book is still re-checked via its **slug** (chunk id 3rd segment `scriptures:<lang>:<bookSlug>:…` / URL path); the match is exact (no display-name/2-letter fallback). Alias matching is longest-first ("1 John" ≠ "John"; "Eter"/"Etere" are Ether), "Book of Mormon"/"Libro di Mormon" is a title and never a whole-book request (whole book only on explicit "intero/whole/entire/tutto il libro"). A reference that carries its own topic — **at least 3 content words besides the reference** (`ScriptureReferenceSelection.residualWords`; filler such as "cosa insegna", "what does", "chapter" and words of ≤3 letters are not counted) — no longer returns early: the structured chunks are pinned on top of the normal semantic search over the selected sources (topK/2 by default; `lookup_scripture_passage` passes `pinnedLimit: Infinity` and `retrieve()` never cuts pinned chunks, so the tool sees the whole passage and itself cuts it at 30, the schema's topK maximum; a range of chapters with more than 30 chunks carries a `truncated` sentence in the tool result, with or without a topic). With 0–2 such words ("Cosa insegna Alma 32?", "Alma 32 e la fede") the answer stays purely structural. Tool chunks reach the model with at most 1200 characters of text (`TEXT_PREVIEW_LIMIT`, `tools/shared/chunk-formatting.ts`; 2000 was tried in 0.12.96 and reverted: +10% cost, no measured gain). Exception (0.12.126): the strictly matched passage of `lookup_scripture_passage` is sent whole (`toToolChunk(..., { fullText })`, `toPassagePayload`), because 75% of v1 scripture chunks exceed 1200 characters and "Zaccaria 9:9-11" lost verse 10's end and verse 11; related context, the semantic fallback and the other tools keep the cut. The result also lists `passageVerses` (each passage chunk's verse range) with a `passageNote` telling the model never to call a verse inside those ranges unavailable. Cache key `v: 8`.
+- Structured scripture retrieval (verse + chapter, including bare chapter refs like "Alma 32") filters Pinecone on `language` + `chapter` + `book` (the book's display name in that language: `bookMetadataName()` in `scripture-reference.ts` — the book's name in that language from `scripture_book_names` (`bookName()`), checked against every chunk of the corpus; `book_slug` is in the metadata since 0.12.105 but not used yet, so the lookup does not depend on the metadata update) with topK 40 (a chapter has at most 29 v1 chunks of one book; `scriptures_v2` windows hold 3–5 verses, so a long chapter such as Psalm 119 has more than 40 of them: there the exact verses from the table carry the full text). Without the book filter a chapter number alone matches ~280 chunks across all books: topK 300 doubled the response (160 → 320 KB per query) and a 20-chapter range took 2.5 s / 7.3 MB (measured with `scripts/eval/review/measure_chapter_topk.ts`). The requested book is still re-checked via its **slug** (chunk id 3rd segment `scriptures:<lang>:<bookSlug>:…` / URL path); the match is exact (no display-name/2-letter fallback). Alias matching is longest-first ("1 John" ≠ "John"; "Eter"/"Etere" are Ether), "Book of Mormon"/"Libro di Mormon" is a title and never a whole-book request (whole book only on explicit "intero/whole/entire/tutto il libro"). A reference that carries its own topic — **at least 3 content words besides the reference** (`ScriptureReferenceSelection.residualWords`; filler such as "cosa insegna", "what does", "chapter" and words of ≤3 letters are not counted) — no longer returns early: the structured chunks are pinned on top of the normal semantic search over the selected sources (topK/2 by default; `lookup_scripture_passage` passes `pinnedLimit: Infinity` and `retrieve()` never cuts pinned chunks, so the tool sees the whole passage and itself cuts it at 30, the schema's topK maximum; a range of chapters with more than 30 chunks carries a `truncated` sentence in the tool result, with or without a topic). With 0–2 such words ("Cosa insegna Alma 32?", "Alma 32 e la fede") the answer stays purely structural. Tool chunks reach the model with at most 1200 characters of text (`TEXT_PREVIEW_LIMIT`, `tools/shared/chunk-formatting.ts`; 2000 was tried in 0.12.96 and reverted: +10% cost, no measured gain). Exception (0.12.126): the strictly matched passage of `lookup_scripture_passage` is sent whole (`toToolChunk(..., { fullText })`, `toPassagePayload`), because 75% of v1 scripture chunks exceed 1200 characters and "Zaccaria 9:9-11" lost verse 10's end and verse 11; related context, the semantic fallback and the other tools keep the cut. The result also lists `passageVerses` (each passage chunk's verse range) with a `passageNote` telling the model never to call a verse inside those ranges unavailable. Cache key `v: 8`. Since 0.12.127 exact-verse chunks (id suffix `:verses`, below) are never cut either, and when they are present the passage chunks go back to the usual cut (the verses already carry the text).
+- **Exact verses (0.12.127).** Vector chunks cannot carry a requested passage reliably (v1 scripture chunks have no verse numbers and 75% exceed the 1200-character cut: "Zaccaria 9:9-11" lost verse 11). The verse text now comes from the `scripture_verses` table (§6) through `src/lib/scripture/`:
+  - **Switch:** everything in this list runs only with `RAG_VERSE_TABLE=true` (default off = the 0.12.126 behavior: no preload, no `get_verses`, vector chunks only). Turn it on only after the runbook in §11; turning it off is the kill-switch.
+  - `references.ts` — multi-reference parser over the book names of every language in `scripture_book_names` (bundled `scripture_book_names.json`: 88 books × eng/ita, Italian Church/CEI + English names and abbreviations; strict aliases such as "Is", "Col", "Mal", "At" count only capitalized and with chapter:verse, so "at 5:30" is not Acts). `aliasLanguage` is the language whose name the user typed. Normalization is length-preserving and keeps `: , . ; -`, so "Zac 9,9-11", "Zaccaria 9.9-11", "Alma 32:21,27", "Alma 32:21-33:5", "Mosia 2:17; Giacomo 1:5", "JS—S 1:15-17", "DeA 4:2" all resolve exactly. `resolveFollowUpReference` turns "dal 9 all'11" / "versetti 9-11" / "versetti 9 e 11" (a list) / "verse 12" / "capitolo 10" into a reference on the last book+chapter; "da/from N a/to M" needs a verse word or a message made only of the range, so "da 1 a 3 volte al giorno", "from 2 to 5 years", "verse 3 of the hymn" and dates are not verses. `parseScriptureSelection` delegates to it for any reference with verses; chapters, whole books and free-form requests keep the legacy matcher.
+  - `verse-store.ts` (Neon store, or `SCRIPTURE_VERSES_DIR` JSONL for tests/eval) and `verses.ts` — `fetchVerseChunks` builds one scripture `SourceChunk` per chapter span: text `"9 …\n10 …\n11 …"`, id `scriptures:<lang>:<slug>:<ch>:<a-b>:verses` (same shape as vector ids), title "Zaccaria 9:9-11", url with the verse highlight `?lang=ita&id=p9-p11#p9`; at most 8 chapter spans per call, all read in one query (`VerseStore.getSpans`), and 120 verses (`truncated` note beyond): "Salmi 1:1-150:6; Isaia 1:1-66:24; …" no longer fans out into hundreds of Neon queries.
+  - **Preload** (`auto-detect.ts`, chat route step 6): verse references in the user message (≤5; chapter-only references are left to the tools), or a verse follow-up resolved against the user's previous messages, are fetched before streaming and injected as `initialChunks` (the Context block, with a one-line note that these are the exact verses). Tools stay enabled — `hasFixedChunks` is still only the regenerate path — and the preloaded scripture language locks the turn's scripture language (prompt language via tinyld, else the alias typed — "Zac" ita, "Zech" eng — else the UI language). A DB error, or a store slower than 1.5 s (`PRELOAD_TIMEOUT_MS`; the Neon HTTP driver has no timeout), skips the preload.
+  - `get_verses` tool and `lookup_scripture_passage` — see the tool list below.
+  - `cross-refs.ts` — `fetchCrossRefChunks`: the verses cited by the footnotes (`cross_refs`) of the requested verses first, then of the rest of the passage (`passageContextVerses`), round-robin per verse, never the passage itself, resolved in the passage language by `canonical_key`, capped at 16 verses / 4000 characters; one verse chunk per run of consecutive verses, plus `links` ("Zaccaria 9:9 → Matteo 21:4, …"). Replaces the whole related scripture chunks in `lookup_scripture_passage`.
+  - `expandScriptureHits` (`verses.ts`) — `semantic_search` swaps every scripture hit of at most 8 verses (all `scriptures_v2` windows) for its exact numbered window from the table (same rank, score and enrichment: summary, topics, entities, `verseNotes`, `citedInTalks`, references); all hits in one query; wider v1 chunks and other sources are unchanged; a store error keeps the hits.
 - Enrichment metadata is consumed (present on enriched namespaces — scriptures + conference): the retriever maps `summary`, `topics`, `entities` (people/places/doctrines), and `references` onto each chunk. Since 0.12.105 (lds-scraper `update-metadata` for Pinecone, `qdrant_bridge_load.py --set-metadata` for the Qdrant bridge; metadata-only updates) every vector also carries `authority_level` (scripture / proclamation / conference / teachings_manual / handbook / reference / history / study_manual) and, where known, `speaker_name` (clean, no calling), numeric `year`, `date`, `book_slug`; scripture chunks carry `verse_notes` ("4: ref; ref" = the footnotes / TG / BD of each verse) and `cited_in_talks` ("11 | Title | Speaker | YYYY-MM", the 3 most recent talks citing each verse, from the `cited_in_talk` graph edges; the lookup tool description says the list is partial, so for "which talks cite X" the model also calls `search_conference_talks`). The retriever maps them to `SourceChunk.authority` / `verseNotes` / `citedInTalks` and the tool payload sends `authority`, `notes` and `talks` (per verse; `references` is dropped when `notes` is present). These are (a) sent to the model as per-source context via `toToolChunk` (context only — not citable sources), (b) shown as tags/reference chips on source cards, and (c) used for a small, capped topic/entity rerank boost when query terms overlap a chunk's topics/entities.
 - Special scripture handling for whole chapter/book requests:
   - parses scripture references,
@@ -647,7 +676,8 @@ Notes:
     the chat search scope, with Upstash Redis caching. The model may override
     `sources`, but only WITHIN what the UI sent: the allow-list is exactly the
     derived scope (`Standard` → `ALL_SOURCES`, `Super` → the full namespace set).
-    The model cannot reach namespaces outside the active scope.
+    The model cannot reach namespaces outside the active scope. Scripture hits of at
+    most 8 verses come back as their exact numbered window (`expandScriptureHits`, 0.12.127).
   - `lookup_scripture_passage` — scripture-by-reference retrieval with strict
     book/chapter (slug-based) filtering. Then expands the passage with its
     cross-reference graph (`related_ids`): cited passages + Bible Dictionary /
@@ -655,7 +685,25 @@ Notes:
     scholar-grade answers. Upstash Redis caches the **neutral, pre-rerank**
     `{ passage, related }` split; the flag-dependent graph rerank is applied after
     the cache read so toggling `RAG_GRAPH_RERANK` is honored on cache hits (same
-    pattern as `semantic_search`).
+    pattern as `semantic_search`). Since 0.12.127 the exact verse chunks of the
+    reference (`fetchVerseChunks`, read after the cache) go first, ahead of the
+    vector chunks that keep the per-verse notes/talks; cache key `v: 8` + index version.
+    Since 0.12.127, when the verse table returns cited verses (at least one), the related **scripture** chunks are
+    dropped and replaced by the exact verses the footnotes cite (`fetchCrossRefChunks`,
+    result field `crossReferences`, `crossReferencesOmitted` when capped); study-help and
+    other non-scripture related chunks stay whole. With `RAG_VERSE_TABLE` off, or no
+    cited verse found, the 0.12.126 behavior is unchanged. The tool description follows the flag
+    (0.12.129): only with it on does it promise exact verses and `crossReferences`.
+  - `get_verses` (0.12.127) — exact verse-numbered text of explicit references
+    (several per call), from `scripture_verses`; one citable chunk per chapter span,
+    never truncated, highlight url. Counts as a retrieval tool for the step policy;
+    not counted against the `semantic_search` budget. Not cached (primary-key read).
+    Registered (and named in the system prompt) only with `RAG_VERSE_TABLE` on. When
+    the table returns no verse at all (store error, table empty or half loaded), it
+    runs `lookup_scripture_passage` on the same reference and returns that result with
+    a `note`: the turn has one tool round, so an error telling the model to call the
+    lookup would be unanswerable. Verses already in the Context (preload) are not
+    repeated: `note: "Already in the Context as [n]"`.
   - `search_conference_talks` — conference-talk retrieval with optional
     speaker / year / title filters; speaker and year are first vector-store filters
     (`speaker_name` = calling-stripped name, `year`), relaxed to speaker only, then year only, then to
@@ -767,6 +815,8 @@ Notes:
 - `RAG_RERANK` (optional; defaults to `false`) — Voyage cross-encoder rerank
 - `RAG_MULTI_QUERY` (optional; defaults to `false`) — multi-query expansion
 - `RAG_MMR` (optional; defaults to `false`) — per-source/per-title diversity caps
+- `RAG_VERSE_TABLE` (optional; defaults to `false`) — exact verse text from the `scripture_verses` tables (preload, `get_verses`, exact verses and cited cross-references in the lookup, exact semantic windows). Turn on only after the verse-table runbook (§11)
+- `RAG_SCRIPTURE_INDEX` (optional; `v1` default, `v2`) — `v2` reads the logical `scriptures` namespace from the verse-window namespace `scriptures_v2` (`physicalNamespace()` in `vector-store.ts`; lds-scraper `chunk-verses`). Flip only after `scriptures_v2` is ingested in the active vector backend
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)
@@ -868,6 +918,9 @@ Reference template: `.env.example`.
   - `src/lib/rag/tools/shared/` (tool-context, chunk-formatting, text-normalize)
   - `src/lib/rag/tools/semantic-search/`
   - `src/lib/rag/tools/lookup-scripture-passage/`
+  - `src/lib/rag/tools/get-verses/`
+  - `src/lib/scripture/` (reference parser + `books.ts` over the bundled `scripture_books.json` / `scripture_book_names.json`, verse store, verse chunks, preload)
+  - `scripts/db/load-scripture-verses.ts` + `scripture-verses-export.ts` (verse-table loader and export checks)
   - `src/lib/rag/tools/search-conference-talks/`
 - Observability:
   - `src/lib/observability/latency.ts` (per-turn `LatencyTrace` builder + tool-timing wrapper)
@@ -1061,6 +1114,49 @@ Reference template: `.env.example`.
   `codex`/`muse` subscription CLIs; `pnpm eval:review:validate` checks gold
   against the local lds-scraper chunks (a reference listed in the cited chunk's own `references` metadata is not counted as a ref→[N] mismatch); `pnpm eval:review:probe` probes the
   structured scripture lookup, including reference + topic through the real tool (retrieval only, ~$0); `scripts/eval/review/probe_step2.ts` probes the step-2 metadata (speaker/year filter, per-verse notes, citing talks, Topical Guide, authority).
+- Exact-verse eval (offline, deterministic): `pnpm run eval:verses -- <lds-scraper dir>`
+  checks 50 references in user formats — parse, `get_verses` completeness, and the
+  v1 baseline (v1 chunks of the chapter cut at 1200 characters). 0.12.127: parse
+  50/50, `get_verses` 50/50, v1 baseline 28/50 (upper bound: assumes every chunk of
+  the chapter was retrieved). Tests: `test:scripture-references` (parser, 100+ cases),
+  `test:scripture-verses` (store, tool, preload, no truncation; fixture in
+  `scripts/test/fixtures/verses`; also cross-refs and semantic expansion).
+- Lookup payload tokens (offline estimate): `pnpm run eval:verse-tokens -- <lds-scraper dir>`
+  rebuilds the `lookup_scripture_passage` payload for 8 reference questions before
+  (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
+  0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
+- Verse tables: `pnpm run db:load-verses -- <lds-scraper>/data/verses` loads
+  `scripture_books`, `scripture_book_names` and `scripture_verses` (needs migration 0013
+  and `DATABASE_URL`). It first refuses an export with duplicate primary keys or with
+  book files different from the bundled `src/lib/scripture/*.json`, then upserts and
+  deletes the rows the export no longer has (per language that has a
+  `scripture_verses_<lang>.jsonl` file), and prints the counts read back from the DB.
+- **Verse-table runbook** (no step runs at build time):
+  1. `pnpm run db:migrate` (migration 0013) against the target database.
+  2. `pnpm run db:load-verses -- <lds-scraper>/data/verses`.
+  3. Check the printed counts: `scripture_books` 88, `scripture_book_names` 88 per
+     language, `scripture_verses` 42,033 eng / 42,032 ita (lds-scraper 0.2.3 export);
+     every "rows (export N)" pair must match.
+  4. Deploy the code, then set `RAG_VERSE_TABLE=true` and redeploy. Off again = instant
+     rollback of the behavior.
+  5. Rollback of the schema (only if needed): `DROP TABLE scripture_verses,
+     scripture_book_names, scripture_books;` and delete the 0013 row from
+     `drizzle.__drizzle_migrations` (hash of `0013_scripture_verses.sql`).
+  6. `scriptures_v2` (for `RAG_SCRIPTURE_INDEX=v2`): window ids depend on the text, so a
+     re-chunk can leave stale overlapping windows. Delete every vector in the
+     `scriptures_v2` namespace before each re-ingest (lds-scraper docs/SCHEMA.md).
+- **Adding a scripture language** (rows only, no schema or code change for the
+  tables and the parser): (1) lds-scraper: scrape the scriptures with `?lang=xxx`;
+  (2) map its versification onto the canonical English keys
+  (`data/verses/versification_xxx_eng.json`, reviewed by hand where chapters diverge);
+  (3) add the book names, abbreviations and aliases for `xxx` to
+  `scraper/verses/book_aliases.py`; (4) `export-verses --lang xxx` →
+  `scripture_verses_xxx.jsonl` and the new `scripture_book_names.json` rows;
+  (5) copy `scripture_books.json` / `scripture_book_names.json` into
+  `src/lib/scripture/` and ship them; (6) `db:load-verses`; (7) chunk and index the
+  vectors (`chunk-verses`, ingest). Then add `xxx` to `INDEXED_LANGUAGES` and the tools'
+  `language` enum so the chat can select it — that part is code, because a language
+  without vectors cannot be searched.
 - Routing fast-path test: `pnpm run test:routing` (`scripts/test/language-routing.test.ts`)
   — pure, network-free assertions that the local same-language short-circuit
   (`detectIndexLanguageMatch`) fires only for confidently, dominantly index-language
@@ -1083,6 +1179,13 @@ Reference template: `.env.example`.
 - `RAG_MULTI_QUERY` (default **off**) — multi-query expansion (`query-expansion.ts`).
   Adds one small LLM call per search.
 - `RAG_MMR` (default **off**) — per-source / per-title diversity caps on the top-k.
+- `RAG_SCRIPTURE_INDEX` (default **v1**) — `v2` swaps the scripture vector namespace
+  to `scriptures_v2` (3–5 whole-verse windows, numeric `verse_start`/`verse_end`).
+  Part of the retrieval cache signature.
+- `RAG_VERSE_TABLE` (default **off**) — the whole verse-table path (preload,
+  `get_verses`, exact verses + cited cross-references in the lookup, exact semantic
+  windows). Off = 0.12.126 behavior. Not in the cache signature (verse reads happen
+  after the cache). Runbook in §11.
 
 ## 12) Update policy for agents
 

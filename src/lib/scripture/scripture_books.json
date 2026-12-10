@@ -1,0 +1,530 @@
+[
+ {
+  "book_id": "1-ne",
+  "volume": "bofm",
+  "ord": 1,
+  "chapters": 22
+ },
+ {
+  "book_id": "2-ne",
+  "volume": "bofm",
+  "ord": 2,
+  "chapters": 33
+ },
+ {
+  "book_id": "jacob",
+  "volume": "bofm",
+  "ord": 3,
+  "chapters": 7
+ },
+ {
+  "book_id": "enos",
+  "volume": "bofm",
+  "ord": 4,
+  "chapters": 1
+ },
+ {
+  "book_id": "jarom",
+  "volume": "bofm",
+  "ord": 5,
+  "chapters": 1
+ },
+ {
+  "book_id": "omni",
+  "volume": "bofm",
+  "ord": 6,
+  "chapters": 1
+ },
+ {
+  "book_id": "w-of-m",
+  "volume": "bofm",
+  "ord": 7,
+  "chapters": 1
+ },
+ {
+  "book_id": "mosiah",
+  "volume": "bofm",
+  "ord": 8,
+  "chapters": 29
+ },
+ {
+  "book_id": "alma",
+  "volume": "bofm",
+  "ord": 9,
+  "chapters": 63
+ },
+ {
+  "book_id": "hel",
+  "volume": "bofm",
+  "ord": 10,
+  "chapters": 16
+ },
+ {
+  "book_id": "3-ne",
+  "volume": "bofm",
+  "ord": 11,
+  "chapters": 30
+ },
+ {
+  "book_id": "4-ne",
+  "volume": "bofm",
+  "ord": 12,
+  "chapters": 1
+ },
+ {
+  "book_id": "morm",
+  "volume": "bofm",
+  "ord": 13,
+  "chapters": 9
+ },
+ {
+  "book_id": "ether",
+  "volume": "bofm",
+  "ord": 14,
+  "chapters": 15
+ },
+ {
+  "book_id": "moro",
+  "volume": "bofm",
+  "ord": 15,
+  "chapters": 10
+ },
+ {
+  "book_id": "dc",
+  "volume": "dc-testament",
+  "ord": 16,
+  "chapters": 138
+ },
+ {
+  "book_id": "od",
+  "volume": "dc-testament",
+  "ord": 17,
+  "chapters": 2
+ },
+ {
+  "book_id": "moses",
+  "volume": "pgp",
+  "ord": 18,
+  "chapters": 8
+ },
+ {
+  "book_id": "abr",
+  "volume": "pgp",
+  "ord": 19,
+  "chapters": 5
+ },
+ {
+  "book_id": "js-m",
+  "volume": "pgp",
+  "ord": 20,
+  "chapters": 1
+ },
+ {
+  "book_id": "js-h",
+  "volume": "pgp",
+  "ord": 21,
+  "chapters": 1
+ },
+ {
+  "book_id": "a-of-f",
+  "volume": "pgp",
+  "ord": 22,
+  "chapters": 1
+ },
+ {
+  "book_id": "gen",
+  "volume": "ot",
+  "ord": 23,
+  "chapters": 50
+ },
+ {
+  "book_id": "ex",
+  "volume": "ot",
+  "ord": 24,
+  "chapters": 40
+ },
+ {
+  "book_id": "lev",
+  "volume": "ot",
+  "ord": 25,
+  "chapters": 27
+ },
+ {
+  "book_id": "num",
+  "volume": "ot",
+  "ord": 26,
+  "chapters": 36
+ },
+ {
+  "book_id": "deut",
+  "volume": "ot",
+  "ord": 27,
+  "chapters": 34
+ },
+ {
+  "book_id": "josh",
+  "volume": "ot",
+  "ord": 28,
+  "chapters": 24
+ },
+ {
+  "book_id": "judg",
+  "volume": "ot",
+  "ord": 29,
+  "chapters": 21
+ },
+ {
+  "book_id": "ruth",
+  "volume": "ot",
+  "ord": 30,
+  "chapters": 4
+ },
+ {
+  "book_id": "1-sam",
+  "volume": "ot",
+  "ord": 31,
+  "chapters": 31
+ },
+ {
+  "book_id": "2-sam",
+  "volume": "ot",
+  "ord": 32,
+  "chapters": 24
+ },
+ {
+  "book_id": "1-kgs",
+  "volume": "ot",
+  "ord": 33,
+  "chapters": 22
+ },
+ {
+  "book_id": "2-kgs",
+  "volume": "ot",
+  "ord": 34,
+  "chapters": 25
+ },
+ {
+  "book_id": "1-chr",
+  "volume": "ot",
+  "ord": 35,
+  "chapters": 29
+ },
+ {
+  "book_id": "2-chr",
+  "volume": "ot",
+  "ord": 36,
+  "chapters": 36
+ },
+ {
+  "book_id": "ezra",
+  "volume": "ot",
+  "ord": 37,
+  "chapters": 10
+ },
+ {
+  "book_id": "neh",
+  "volume": "ot",
+  "ord": 38,
+  "chapters": 13
+ },
+ {
+  "book_id": "esth",
+  "volume": "ot",
+  "ord": 39,
+  "chapters": 10
+ },
+ {
+  "book_id": "job",
+  "volume": "ot",
+  "ord": 40,
+  "chapters": 42
+ },
+ {
+  "book_id": "ps",
+  "volume": "ot",
+  "ord": 41,
+  "chapters": 150
+ },
+ {
+  "book_id": "prov",
+  "volume": "ot",
+  "ord": 42,
+  "chapters": 31
+ },
+ {
+  "book_id": "eccl",
+  "volume": "ot",
+  "ord": 43,
+  "chapters": 12
+ },
+ {
+  "book_id": "song",
+  "volume": "ot",
+  "ord": 44,
+  "chapters": 8
+ },
+ {
+  "book_id": "isa",
+  "volume": "ot",
+  "ord": 45,
+  "chapters": 66
+ },
+ {
+  "book_id": "jer",
+  "volume": "ot",
+  "ord": 46,
+  "chapters": 52
+ },
+ {
+  "book_id": "lam",
+  "volume": "ot",
+  "ord": 47,
+  "chapters": 5
+ },
+ {
+  "book_id": "ezek",
+  "volume": "ot",
+  "ord": 48,
+  "chapters": 48
+ },
+ {
+  "book_id": "dan",
+  "volume": "ot",
+  "ord": 49,
+  "chapters": 12
+ },
+ {
+  "book_id": "hosea",
+  "volume": "ot",
+  "ord": 50,
+  "chapters": 14
+ },
+ {
+  "book_id": "joel",
+  "volume": "ot",
+  "ord": 51,
+  "chapters": 3
+ },
+ {
+  "book_id": "amos",
+  "volume": "ot",
+  "ord": 52,
+  "chapters": 9
+ },
+ {
+  "book_id": "obad",
+  "volume": "ot",
+  "ord": 53,
+  "chapters": 1
+ },
+ {
+  "book_id": "jonah",
+  "volume": "ot",
+  "ord": 54,
+  "chapters": 4
+ },
+ {
+  "book_id": "micah",
+  "volume": "ot",
+  "ord": 55,
+  "chapters": 7
+ },
+ {
+  "book_id": "nahum",
+  "volume": "ot",
+  "ord": 56,
+  "chapters": 3
+ },
+ {
+  "book_id": "hab",
+  "volume": "ot",
+  "ord": 57,
+  "chapters": 3
+ },
+ {
+  "book_id": "zeph",
+  "volume": "ot",
+  "ord": 58,
+  "chapters": 3
+ },
+ {
+  "book_id": "hag",
+  "volume": "ot",
+  "ord": 59,
+  "chapters": 2
+ },
+ {
+  "book_id": "zech",
+  "volume": "ot",
+  "ord": 60,
+  "chapters": 14
+ },
+ {
+  "book_id": "mal",
+  "volume": "ot",
+  "ord": 61,
+  "chapters": 4
+ },
+ {
+  "book_id": "matt",
+  "volume": "nt",
+  "ord": 62,
+  "chapters": 28
+ },
+ {
+  "book_id": "mark",
+  "volume": "nt",
+  "ord": 63,
+  "chapters": 16
+ },
+ {
+  "book_id": "luke",
+  "volume": "nt",
+  "ord": 64,
+  "chapters": 24
+ },
+ {
+  "book_id": "john",
+  "volume": "nt",
+  "ord": 65,
+  "chapters": 21
+ },
+ {
+  "book_id": "acts",
+  "volume": "nt",
+  "ord": 66,
+  "chapters": 28
+ },
+ {
+  "book_id": "rom",
+  "volume": "nt",
+  "ord": 67,
+  "chapters": 16
+ },
+ {
+  "book_id": "1-cor",
+  "volume": "nt",
+  "ord": 68,
+  "chapters": 16
+ },
+ {
+  "book_id": "2-cor",
+  "volume": "nt",
+  "ord": 69,
+  "chapters": 13
+ },
+ {
+  "book_id": "gal",
+  "volume": "nt",
+  "ord": 70,
+  "chapters": 6
+ },
+ {
+  "book_id": "eph",
+  "volume": "nt",
+  "ord": 71,
+  "chapters": 6
+ },
+ {
+  "book_id": "philip",
+  "volume": "nt",
+  "ord": 72,
+  "chapters": 4
+ },
+ {
+  "book_id": "col",
+  "volume": "nt",
+  "ord": 73,
+  "chapters": 4
+ },
+ {
+  "book_id": "1-thes",
+  "volume": "nt",
+  "ord": 74,
+  "chapters": 5
+ },
+ {
+  "book_id": "2-thes",
+  "volume": "nt",
+  "ord": 75,
+  "chapters": 3
+ },
+ {
+  "book_id": "1-tim",
+  "volume": "nt",
+  "ord": 76,
+  "chapters": 6
+ },
+ {
+  "book_id": "2-tim",
+  "volume": "nt",
+  "ord": 77,
+  "chapters": 4
+ },
+ {
+  "book_id": "titus",
+  "volume": "nt",
+  "ord": 78,
+  "chapters": 3
+ },
+ {
+  "book_id": "philem",
+  "volume": "nt",
+  "ord": 79,
+  "chapters": 1
+ },
+ {
+  "book_id": "heb",
+  "volume": "nt",
+  "ord": 80,
+  "chapters": 13
+ },
+ {
+  "book_id": "james",
+  "volume": "nt",
+  "ord": 81,
+  "chapters": 5
+ },
+ {
+  "book_id": "1-pet",
+  "volume": "nt",
+  "ord": 82,
+  "chapters": 5
+ },
+ {
+  "book_id": "2-pet",
+  "volume": "nt",
+  "ord": 83,
+  "chapters": 3
+ },
+ {
+  "book_id": "1-jn",
+  "volume": "nt",
+  "ord": 84,
+  "chapters": 5
+ },
+ {
+  "book_id": "2-jn",
+  "volume": "nt",
+  "ord": 85,
+  "chapters": 1
+ },
+ {
+  "book_id": "3-jn",
+  "volume": "nt",
+  "ord": 86,
+  "chapters": 1
+ },
+ {
+  "book_id": "jude",
+  "volume": "nt",
+  "ord": 87,
+  "chapters": 1
+ },
+ {
+  "book_id": "rev",
+  "volume": "nt",
+  "ord": 88,
+  "chapters": 22
+ }
+]
