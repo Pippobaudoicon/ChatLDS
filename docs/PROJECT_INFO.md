@@ -1131,6 +1131,8 @@ Reference template: `.env.example`.
   book files different from the bundled `src/lib/scripture/*.json`, then upserts and
   deletes the rows the export no longer has (per language that has a
   `scripture_verses_<lang>.jsonl` file), and prints the counts read back from the DB.
+  The directory can also come from `SCRIPTURE_VERSES_DIR` (default
+  `../lds-scraper/data/verses`); the `--` that pnpm forwards is skipped.
 - **Verse-table runbook** (no step runs at build time):
   1. `pnpm run db:migrate` (migration 0013) against the target database.
   2. `pnpm run db:load-verses -- <lds-scraper>/data/verses`.
