@@ -5,6 +5,8 @@ import type { ChatProgressData, Language, SourceType } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import { runSemanticRetrieval } from "../shared/semantic-retrieval";
 import type { RagToolContext } from "../shared/tool-context";
+import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
+import { expandScriptureHits } from "@/lib/scripture/verses";
 
 const SOURCE_VALUES: SourceType[] = SUPER_SOURCES;
 
@@ -45,6 +47,8 @@ export interface SemanticSearchDeps {
   defaultTopK: number;
   context: RagToolContext;
   onProgress?: (progress: ChatProgressData) => void;
+  /** Exact verse text for scripture hits; defaults to {@link getVerseStore}. */
+  verseStore?: VerseStore;
 }
 
 /**
@@ -69,6 +73,7 @@ export function createSemanticSearchTool({
   defaultTopK,
   context,
   onProgress,
+  verseStore,
 }: SemanticSearchDeps) {
   // Ceiling for the model's `sources` override = exactly what the user enabled in
   // the UI. "Super" is explicit: it sends the full SUPER_SOURCES set, so that case
@@ -103,7 +108,9 @@ export function createSemanticSearchTool({
         scriptureLanguage: effectiveScriptureLanguage,
       });
 
-      const indexedChunks = await context.claimChunks(chunks, 2);
+      // Scripture hits become the exact verse window from the table (whole, numbered).
+      const expanded = await expandScriptureHits(chunks, verseStore ?? getVerseStore());
+      const indexedChunks = await context.claimChunks(expanded, 2);
       onProgress?.({
         phase: "tools",
         toolName: "semantic_search",

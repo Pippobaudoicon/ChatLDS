@@ -254,6 +254,8 @@ export const scriptureVerses = pgTable(
     anchor: text("anchor").notNull(),
     url: text("url").notNull(),
     ref: text("ref").notNull(),
+    // Canonical keys the verse's footnotes cite (scripture only, footnote order).
+    crossRefs: jsonb("cross_refs").$type<string[]>().notNull().default([]),
   },
   (table) => [
     primaryKey({ columns: [table.language, table.bookId, table.chapter, table.verse] }),

@@ -12,7 +12,9 @@ import { createGetVersesTool } from "@/lib/rag/tools/get-verses/tool";
 import { detectVerseReferences, preloadLanguage, preloadReferencedVerses } from "@/lib/scripture/auto-detect";
 import { parseReferences } from "@/lib/scripture/references";
 import { createFileVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
-import { fetchVerseChunks, isVerseChunk } from "@/lib/scripture/verses";
+import { expandScriptureHits, fetchVerseChunks, isVerseChunk } from "@/lib/scripture/verses";
+import { fetchCrossRefChunks } from "@/lib/scripture/cross-refs";
+import type { SourceChunk } from "@/lib/types";
 
 let failures = 0;
 let total = 0;
@@ -101,10 +103,49 @@ async function main() {
     check("language is locked for the turn", english.language === "ita", String(english.language));
     const none = await run("la fede", "ita");
     check("no reference -> error pointing to lookup", typeof none.error === "string" && (none.chunks === undefined));
-    const broken: VerseStore = { getVerses: () => Promise.reject(new Error("relation does not exist")) };
+    const broken: VerseStore = { getVerses: () => Promise.reject(new Error("relation does not exist")), getByCanonicalKeys: () => Promise.reject(new Error("relation does not exist")) };
     const failing = createGetVersesTool({ context: createRagToolContext(), store: broken });
     const down = (await failing.execute!({ references: "Zac 9:9", language: "ita" }, TOOL_OPTIONS)) as unknown as Record<string, unknown>;
     check("store error -> graceful error", typeof down.error === "string");
+  }
+
+  // ── cross-references: only the cited verses, capped ─────────────────────
+  {
+    const requested = (await fetchVerseChunks(parseReferences("Zaccaria 9:9"), "ita", store)).rows;
+    const context = await store.getVerses("ita", "zech", 9, 10, 11);
+    const refs = await fetchCrossRefChunks({ primary: requested, secondary: context, language: "ita", store });
+    const ids = refs.chunks.map((c) => c.id);
+    check("cross-refs: the requested verse's notes first", ids[0] === "scriptures:ita:isa:62:11-11:verses", ids.join(" "));
+    check("cross-refs: Zac 9:9 cites Matteo 21:4", ids.includes("scriptures:ita:matt:21:4-4:verses"), ids.join(" "));
+    check("cross-refs: context verse notes after", ids.indexOf("scriptures:ita:isa:51:14-14:verses") > ids.indexOf("scriptures:ita:matt:21:4-4:verses"), ids.join(" "));
+    check("cross-refs: only cited verses, numbered", refs.chunks.every((c) => isVerseChunk(c) && /^\d+ /.test(c.text)) && refs.verseCount === refs.chunks.reduce((n, c) => n + c.text.split("\n").length, 0));
+    check("cross-refs: link labels", refs.links[0]?.startsWith("Zaccaria 9:9 → Isaia 62:11"), refs.links[0]);
+    const capped = await fetchCrossRefChunks({ primary: requested, secondary: context, language: "ita", store, maxVerses: 2 });
+    check("cross-refs: verse cap", capped.verseCount === 2 && capped.omitted > 0, `${capped.verseCount}/${capped.omitted}`);
+    const tight = await fetchCrossRefChunks({ primary: requested, language: "ita", store, maxChars: 1 });
+    check("cross-refs: char cap", tight.chunks.length === 0 && tight.omitted > 0);
+    const english = await fetchCrossRefChunks({ primary: (await fetchVerseChunks(parseReferences("Zech 9:9"), "eng", store)).rows, language: "eng", store });
+    check("cross-refs: resolved in the passage language", english.chunks.every((c) => c.language === "eng") && english.links[0]?.startsWith("Zechariah 9:9"), english.links[0]);
+    const self = await fetchCrossRefChunks({ primary: await store.getVerses("ita", "zech", 9), language: "ita", store });
+    check("cross-refs: never cite the passage itself", self.chunks.every((c) => !c.id.includes(":zech:9:")));
+  }
+
+  // ── semantic hits expand to the exact window ────────────────────────────
+  {
+    const hit = (id: string, chapter: number, verse: string): SourceChunk => ({
+      id, text: "truncated vector text…", source: "scriptures", score: 0.7, language: "ita", chapter, verse, book: "Zaccaria",
+    });
+    const talk: SourceChunk = { id: "conference:ita:x:1", text: "talk", source: "conference", score: 0.6, language: "ita" };
+    const [window, wide, other] = await expandScriptureHits(
+      [hit("scriptures:ita:zech:9:9-11:v2", 9, "9-11"), hit("scriptures:ita:zech:9:1-17:v1", 9, "1-17"), talk],
+      store
+    );
+    check("semantic: window -> exact verses", window.id === "scriptures:ita:zech:9:9-11:verses" && JSON.stringify(verseNumbers(window.text)) === "[9,10,11]");
+    check("semantic: keeps the hit score", window.score === 0.7);
+    check("semantic: wide windows and other sources untouched", wide.id.endsWith(":v1") && other === talk);
+    const broken: VerseStore = { getVerses: () => Promise.reject(new Error("down")), getByCanonicalKeys: () => Promise.reject(new Error("down")) };
+    const kept = await expandScriptureHits([hit("scriptures:ita:zech:9:9-11:v2", 9, "9-11")], broken);
+    check("semantic: store error keeps the hits", kept[0].id.endsWith(":v2"));
   }
 
   // ── preload (route) ──────────────────────────────────────────────────────
@@ -121,7 +162,7 @@ async function main() {
     check("chapter-only reference is not preloaded", detectVerseReferences("Riassumi Alma 32", []).length === 0);
     check("topic question is not preloaded", detectVerseReferences("Cosa insegna la Chiesa sulla fede?", ["Alma 32"]).length === 0);
     check("at most 5 references", detectVerseReferences("Gv 1:1; Gv 1:2; Gv 1:3; Gv 1:4; Gv 1:5; Gv 1:6", []).length === 5);
-    const broken: VerseStore = { getVerses: () => Promise.reject(new Error("down")) };
+    const broken: VerseStore = { getVerses: () => Promise.reject(new Error("down")), getByCanonicalKeys: () => Promise.reject(new Error("down")) };
     check("preload never throws", (await preloadReferencedVerses({ question: "Zac 9:9", history: [], uiLanguage: "ita", store: broken })).length === 0);
     check("language: Italian alias, no prose", preloadLanguage("Zac 9:9-11", parseReferences("Zac 9:9-11"), "eng") === "ita");
     check("language: English alias, no prose", preloadLanguage("Zech 9:9-11", parseReferences("Zech 9:9-11"), "ita") === "eng");

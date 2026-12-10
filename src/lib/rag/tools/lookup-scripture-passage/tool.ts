@@ -15,6 +15,7 @@ import { isGraphRerankEnabled, scriptureIndexVersion } from "@/lib/rag/flags";
 import { parseReferences } from "@/lib/scripture/references";
 import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
 import { fetchVerseChunks } from "@/lib/scripture/verses";
+import { fetchCrossRefChunks, passageContextVerses, type CrossRefResult } from "@/lib/scripture/cross-refs";
 import type { RagToolContext } from "../shared/tool-context";
 
 const inputSchema = z.object({
@@ -71,7 +72,7 @@ export function createLookupScripturePassageTool({
   verseStore,
 }: LookupScripturePassageDeps) {
   return tool({
-    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. Results may include related cross-reference and study-help chunks. Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
+    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. Results start with the exact, verse-numbered text of the reference, then the passage chunks, the exact text of the verses its footnotes cite (\`crossReferences\` says which verse cites which), and study-help chunks. Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
     inputSchema,
     execute: async ({ reference, language, topK }) => {
       const startedAt = Date.now();
@@ -148,15 +149,34 @@ export function createLookupScripturePassageTool({
         : [...passage, ...relatedContext];
       // The exact, verse-numbered text of the reference (scripture_verses table)
       // goes first and is never truncated; the vector chunks keep the per-verse
-      // notes / talks and the related context. Not cached: a primary-key read.
+      // notes / talks and the non-scripture related context. Not cached: primary-key reads.
+      const store = verseStore ?? getVerseStore();
       const refs = parseReferences(reference);
       const verses = refs.length
-        ? await fetchVerseChunks(refs, language, verseStore ?? getVerseStore()).catch((error) => {
+        ? await fetchVerseChunks(refs, language, store).catch((error) => {
             console.warn("[lookup_scripture_passage] verse store unavailable", error);
             return null;
           })
         : null;
-      const finalChunks = [...(verses?.chunks ?? []), ...ranked];
+      // Related scripture = only the verses the footnotes cite (requested verses
+      // first, then the rest of the passage), exact text from the same table.
+      // Whole related chunks stay only for non-scripture sources (study helps…).
+      const crossRefs: CrossRefResult | null = verses?.rows.length
+        ? await fetchCrossRefChunks({
+            primary: verses.rows,
+            secondary: await passageContextVerses(passage, verses.rows, store, language),
+            language,
+            store,
+          }).catch((error) => {
+            console.warn("[lookup_scripture_passage] cross-references unavailable", error);
+            return null;
+          })
+        : null;
+      const passageIds = new Set(passage.map((c) => c.id));
+      const supporting = crossRefs
+        ? [...ranked.filter((c) => passageIds.has(c.id) || c.source !== "scriptures"), ...crossRefs.chunks]
+        : ranked;
+      const finalChunks = [...(verses?.chunks ?? []), ...supporting];
 
       const indexedChunks = await context.claimChunks(finalChunks, 0);
       onProgress?.({
@@ -172,6 +192,10 @@ export function createLookupScripturePassageTool({
         language,
         cacheHit: !!cached,
         total: indexedChunks.length,
+        ...(crossRefs?.links.length ? { crossReferences: crossRefs.links } : {}),
+        ...(crossRefs?.omitted
+          ? { crossReferencesOmitted: `${crossRefs.omitted} more cross-referenced verses were left out (cap). Use get_verses for any you need.` }
+          : {}),
         ...(verses?.truncated.length
           ? { versesTruncated: `Exact verse text was cut at the verse limit for: ${verses.truncated.join("; ")}.` }
           : {}),

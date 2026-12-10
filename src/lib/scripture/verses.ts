@@ -1,8 +1,8 @@
 import { tidySourceText } from "@/lib/rag/retriever";
 import type { CorpusLanguage, SourceChunk } from "@/lib/types";
 import { type ParsedReference, spanLabel, verseUrl } from "./references";
-import { VERSE_CHUNK_SUFFIX } from "./verse-chunk";
-import type { VerseStore } from "./verse-store";
+import { isVerseChunk, VERSE_CHUNK_SUFFIX } from "./verse-chunk";
+import type { VerseRow, VerseStore } from "./verse-store";
 
 export { isVerseChunk } from "./verse-chunk";
 
@@ -17,6 +17,37 @@ export interface VerseChunkResult {
   truncated: string[];
   /** Spans with no verses in the store (out of range, or the store is empty). */
   missing: string[];
+  /** The verses in `chunks`, in order (their `crossRefs` feed {@link fetchCrossRefChunks}). */
+  rows: VerseRow[];
+}
+
+/**
+ * One citable chunk with the exact, numbered text of consecutive verses of one
+ * chapter. `wholeChapter` links to the chapter instead of highlighting verses.
+ */
+export function buildVerseChunk(
+  language: CorpusLanguage,
+  bookId: string,
+  chapter: number,
+  verses: VerseRow[],
+  { wholeChapter = false, score = 1 }: { wholeChapter?: boolean; score?: number } = {}
+): SourceChunk {
+  const first = verses[0].verse;
+  const last = verses[verses.length - 1].verse;
+  const title = spanLabel(bookId, { chapter, start: first, end: last }, language);
+  return {
+    id: `scriptures:${language}:${bookId}:${chapter}:${first}-${last}${VERSE_CHUNK_SUFFIX}`,
+    text: verses.map((v) => `${v.verse} ${tidySourceText(v.text)}`).join("\n"),
+    source: "scriptures",
+    score,
+    language,
+    book: title.slice(0, title.lastIndexOf(" ")),
+    chapter,
+    verse: `${first}-${last}`,
+    title,
+    url: wholeChapter ? verseUrl(bookId, chapter, language) : verseUrl(bookId, chapter, language, first, last),
+    authority: "scripture",
+  };
 }
 
 /**
@@ -33,7 +64,7 @@ export async function fetchVerseChunks(
   const rows = await Promise.all(
     spans.map(({ bookId, span }) => store.getVerses(language, bookId, span.chapter, span.start, span.end))
   );
-  const result: VerseChunkResult = { chunks: [], verseCount: 0, truncated: [], missing: [] };
+  const result: VerseChunkResult = { chunks: [], verseCount: 0, truncated: [], missing: [], rows: [] };
   const seen = new Set<string>();
   spans.forEach(({ bookId, span }, i) => {
     const label = spanLabel(bookId, span, language);
@@ -48,27 +79,47 @@ export async function fetchVerseChunks(
     }
     const verses = rows[i].slice(0, room);
     if (verses.length < rows[i].length) result.truncated.push(label);
-    const first = verses[0].verse;
-    const last = verses[verses.length - 1].verse;
-    const id = `scriptures:${language}:${bookId}:${span.chapter}:${first}-${last}${VERSE_CHUNK_SUFFIX}`;
-    if (seen.has(id)) return;
-    seen.add(id);
+    const chunk = buildVerseChunk(language, bookId, span.chapter, verses, { wholeChapter: span.start === undefined });
+    if (seen.has(chunk.id)) return;
+    seen.add(chunk.id);
     result.verseCount += verses.length;
-    const title = spanLabel(bookId, { chapter: span.chapter, start: first, end: last }, language);
-    result.chunks.push({
-      id,
-      text: verses.map((v) => `${v.verse} ${tidySourceText(v.text)}`).join("\n"),
-      source: "scriptures",
-      score: 1,
-      language,
-      book: title.slice(0, title.lastIndexOf(" ")),
-      chapter: span.chapter,
-      verse: `${first}-${last}`,
-      title,
-      // A whole chapter links to the chapter; verses get the highlight.
-      url: span.start === undefined ? verseUrl(bookId, span.chapter, language) : verseUrl(bookId, span.chapter, language, first, last),
-      authority: "scripture",
-    });
+    result.rows.push(...verses);
+    result.chunks.push(chunk);
   });
   return result;
+}
+
+/** Scripture search hits spanning at most this many verses are swapped for their exact text. */
+export const EXPAND_MAX_VERSES = 8;
+
+/**
+ * Replaces each scripture hit (a vector window, verses `a-b`) with the exact,
+ * verse-numbered text of that window from the verse table, keeping its rank
+ * and score. Wider windows, hits without a verse range, and verses missing
+ * from the store keep the vector chunk. Never throws: on a store error the
+ * hits come back unchanged.
+ */
+export async function expandScriptureHits(
+  chunks: SourceChunk[],
+  store: VerseStore,
+  maxVerses = EXPAND_MAX_VERSES
+): Promise<SourceChunk[]> {
+  try {
+    return await Promise.all(
+      chunks.map(async (chunk) => {
+        if (chunk.source !== "scriptures" || isVerseChunk(chunk) || chunk.chapter === undefined) return chunk;
+        const m = /^(\d+)(?:-(\d+))?$/.exec(chunk.verse ?? "");
+        if (!m) return chunk;
+        const start = Number(m[1]);
+        const end = Number(m[2] ?? m[1]);
+        if (end - start + 1 > maxVerses) return chunk;
+        const bookId = chunk.id.split(":")[2];
+        const rows = await store.getVerses(chunk.language, bookId, chunk.chapter, start, end);
+        return rows.length ? buildVerseChunk(chunk.language, bookId, chunk.chapter, rows, { score: chunk.score }) : chunk;
+      })
+    );
+  } catch (error) {
+    console.warn("[scripture] verse store unavailable, keeping vector hits", error);
+    return chunks;
+  }
 }

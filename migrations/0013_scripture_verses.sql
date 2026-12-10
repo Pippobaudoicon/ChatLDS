@@ -20,6 +20,7 @@ CREATE TABLE "scripture_verses" (
 	"anchor" text NOT NULL,
 	"url" text NOT NULL,
 	"ref" text NOT NULL,
+	"cross_refs" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	CONSTRAINT "scripture_verses_language_book_id_chapter_verse_pk" PRIMARY KEY("language","book_id","chapter","verse")
 );
 --> statement-breakpoint

@@ -18,6 +18,7 @@
     "docs:guard": "bash scripts/docs-guard.sh",
     "eval": "dotenv -o -e .env -e .env.local -- tsx scripts/eval/run.ts",
     "eval:verses": "tsx scripts/eval/scripture-verses-eval.ts",
+    "eval:verse-tokens": "tsx scripts/eval/scripture-tokens.ts",
     "db:load-verses": "dotenv -o -e .env -e .env.local -- tsx scripts/db/load-scripture-verses.ts",
     "eval:review": "bash scripts/eval/review/eval.sh",
     "eval:review:validate": "python3 scripts/eval/review/validate_set.py",

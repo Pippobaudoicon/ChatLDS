@@ -717,6 +717,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "cross_refs": {
+          "name": "cross_refs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       },
       "indexes": {

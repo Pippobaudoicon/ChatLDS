@@ -38,6 +38,7 @@ interface VerseJson {
   anchor: string;
   url: string;
   ref: string;
+  cross_refs?: string[];
 }
 
 function readJsonl<T>(file: string): T[] {
@@ -101,6 +102,7 @@ async function main() {
             anchor: r.anchor,
             url: r.url,
             ref: r.ref,
+            crossRefs: r.cross_refs ?? [],
           }))
         )
         .onConflictDoUpdate({
@@ -111,6 +113,7 @@ async function main() {
             anchor: sql`excluded.anchor`,
             url: sql`excluded.url`,
             ref: sql`excluded.ref`,
+            crossRefs: sql`excluded.cross_refs`,
           },
         });
     }

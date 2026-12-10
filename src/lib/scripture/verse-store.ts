@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { CorpusLanguage } from "@/lib/types";
 
 /** One verse, as exported by lds-scraper `export-verses`. */
@@ -11,31 +11,41 @@ export interface VerseRow {
   verse: number;
   text: string;
   canonicalKey: string;
+  /** Canonical keys the verse's footnotes cite (scripture only, footnote order). */
+  crossRefs: string[];
 }
 
 /** Exact verse text by (language, book, chapter, verse range). */
 export interface VerseStore {
   /** Verses of one chapter in verse order; `start`/`end` bound the range (inclusive). */
   getVerses(language: CorpusLanguage, bookId: string, chapter: number, start?: number, end?: number): Promise<VerseRow[]>;
+  /** Verses of `language` rendering any of the canonical (English-numbered) keys, in no particular order. */
+  getByCanonicalKeys(language: CorpusLanguage, keys: string[]): Promise<VerseRow[]>;
 }
 
 /** Neon `scripture_verses` table (migration 0013). */
 export function createDbVerseStore(): VerseStore {
+  const table = async () => {
+    const [{ getDb }, { scriptureVerses: t }] = await Promise.all([
+      import("@/lib/db"),
+      import("@/lib/db/schema"),
+    ]);
+    const columns = {
+      language: t.language,
+      bookId: t.bookId,
+      chapter: t.chapter,
+      verse: t.verse,
+      text: t.text,
+      canonicalKey: t.canonicalKey,
+      crossRefs: t.crossRefs,
+    };
+    return { db: getDb(), t, columns };
+  };
   return {
     async getVerses(language, bookId, chapter, start, end) {
-      const [{ getDb }, { scriptureVerses: t }] = await Promise.all([
-        import("@/lib/db"),
-        import("@/lib/db/schema"),
-      ]);
-      const rows = await getDb()
-        .select({
-          language: t.language,
-          bookId: t.bookId,
-          chapter: t.chapter,
-          verse: t.verse,
-          text: t.text,
-          canonicalKey: t.canonicalKey,
-        })
+      const { db, t, columns } = await table();
+      const rows = await db
+        .select(columns)
         .from(t)
         .where(
           and(
@@ -49,6 +59,15 @@ export function createDbVerseStore(): VerseStore {
         .orderBy(asc(t.verse));
       return rows as VerseRow[];
     },
+    async getByCanonicalKeys(language, keys) {
+      if (keys.length === 0) return [];
+      const { db, t, columns } = await table();
+      const rows = await db
+        .select(columns)
+        .from(t)
+        .where(and(eq(t.language, language), inArray(t.canonicalKey, keys)));
+      return rows as VerseRow[];
+    },
   };
 }
 
@@ -59,6 +78,7 @@ interface JsonlVerse {
   verse: number;
   text: string;
   canonical_key: string;
+  cross_refs?: string[];
 }
 
 /**
@@ -67,6 +87,7 @@ interface JsonlVerse {
  */
 export function createFileVerseStore(dir: string): VerseStore {
   const byChapter = new Map<string, VerseRow[]>();
+  const byCanonical = new Map<string, VerseRow[]>();
   const loaded = new Set<CorpusLanguage>();
   const load = (language: CorpusLanguage) => {
     if (loaded.has(language)) return;
@@ -76,16 +97,22 @@ export function createFileVerseStore(dir: string): VerseStore {
       if (!line.trim()) continue;
       const row = JSON.parse(line) as JsonlVerse;
       const key = `${row.language}:${row.book_id}:${row.chapter}`;
-      const list = byChapter.get(key) ?? [];
-      list.push({
+      const verse: VerseRow = {
         language: row.language,
         bookId: row.book_id,
         chapter: row.chapter,
         verse: row.verse,
         text: row.text,
         canonicalKey: row.canonical_key,
-      });
+        crossRefs: row.cross_refs ?? [],
+      };
+      const list = byChapter.get(key) ?? [];
+      list.push(verse);
       byChapter.set(key, list);
+      if (verse.canonicalKey) {
+        const ckey = `${language}:${verse.canonicalKey}`;
+        byCanonical.set(ckey, [...(byCanonical.get(ckey) ?? []), verse]);
+      }
     }
     for (const list of byChapter.values()) list.sort((a, b) => a.verse - b.verse);
   };
@@ -95,6 +122,10 @@ export function createFileVerseStore(dir: string): VerseStore {
       return (byChapter.get(`${language}:${bookId}:${chapter}`) ?? []).filter(
         (row) => (start === undefined || row.verse >= start) && (end === undefined || row.verse <= end)
       );
+    },
+    async getByCanonicalKeys(language, keys) {
+      load(language);
+      return keys.flatMap((key) => byCanonical.get(`${language}:${key}`) ?? []);
     },
   };
 }
