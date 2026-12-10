@@ -84,6 +84,20 @@ export function scriptureIndexVersion(): "v1" | "v2" {
 }
 
 /**
+ * Exact verse text from the scripture_verses tables (migration 0013): the verse
+ * preload, the get_verses tool, the exact verses and footnote cross-references in
+ * lookup_scripture_passage, and exact verse windows for semantic scripture hits.
+ *
+ * Default: OFF, which is the behavior before the tables (vector chunks only).
+ * Set `RAG_VERSE_TABLE=true` only after `db:migrate` + `db:load-verses` and the
+ * row-count check (runbook in docs/PROJECT_INFO.md); set it back to false as the
+ * kill-switch. Not part of the cache signature: no cached payload depends on it.
+ */
+export function isVerseTableEnabled(): boolean {
+  return envBool(process.env.RAG_VERSE_TABLE, false);
+}
+
+/**
  * Compact signature of retrieval flags used in cache keys. Retrieval caches
  * must vary with these flags, otherwise toggling routing / rerank / multi-query
  * / diversity would keep serving stale results until the cache TTL expires.

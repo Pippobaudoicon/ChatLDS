@@ -11,7 +11,7 @@ import type { ChatProgressData, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import { expandRelatedContext, filterRelatedToLanguage } from "../shared/related-context";
 import { graphRerank } from "../shared/graph-rerank";
-import { isGraphRerankEnabled, scriptureIndexVersion } from "@/lib/rag/flags";
+import { isGraphRerankEnabled, isVerseTableEnabled, scriptureIndexVersion } from "@/lib/rag/flags";
 import { parseReferences } from "@/lib/scripture/references";
 import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
 import { fetchVerseChunks } from "@/lib/scripture/verses";
@@ -173,8 +173,9 @@ export function createLookupScripturePassageTool({
       // The exact, verse-numbered text of the reference (scripture_verses table)
       // goes first and is never truncated; the vector chunks keep the per-verse
       // notes / talks and the non-scripture related context. Not cached: primary-key reads.
+      // RAG_VERSE_TABLE off: vector chunks and graph context only, as before the tables.
       const store = verseStore ?? getVerseStore();
-      const refs = parseReferences(reference);
+      const refs = isVerseTableEnabled() ? parseReferences(reference) : [];
       const verses = refs.length
         ? await fetchVerseChunks(refs, language, store).catch((error) => {
             console.warn("[lookup_scripture_passage] verse store unavailable", error);
@@ -196,7 +197,9 @@ export function createLookupScripturePassageTool({
           })
         : null;
       const passageIds = new Set(passage.map((c) => c.id));
-      const supporting = crossRefs
+      // Only when there are cited verses to show instead (an export without
+      // cross_refs, or verses without footnotes, keep the related scripture chunks).
+      const supporting = crossRefs?.chunks.length
         ? [...ranked.filter((c) => passageIds.has(c.id) || c.source !== "scriptures"), ...crossRefs.chunks]
         : ranked;
       const finalChunks = [...(verses?.chunks ?? []), ...supporting];

@@ -1,0 +1,2568 @@
+[
+ {
+  "book_id": "1-ne",
+  "language": "eng",
+  "name": "1 Nephi",
+  "abbreviations": [
+   "1 Ne."
+  ],
+  "aliases": [
+   "1 nephi",
+   "1 ne",
+   "1 nef",
+   "first nephi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-ne",
+  "language": "ita",
+  "name": "1 Nefi",
+  "abbreviations": [
+   "1 Ne."
+  ],
+  "aliases": [
+   "1 nefi",
+   "1 ne",
+   "1 nef",
+   "primo nefi",
+   "i nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-ne",
+  "language": "eng",
+  "name": "2 Nephi",
+  "abbreviations": [
+   "2 Ne."
+  ],
+  "aliases": [
+   "2 nephi",
+   "2 ne",
+   "2 nef",
+   "second nephi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-ne",
+  "language": "ita",
+  "name": "2 Nefi",
+  "abbreviations": [
+   "2 Ne."
+  ],
+  "aliases": [
+   "2 nefi",
+   "2 ne",
+   "2 nef",
+   "secondo nefi",
+   "ii nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jacob",
+  "language": "eng",
+  "name": "Jacob",
+  "abbreviations": [
+   "Jacob"
+  ],
+  "aliases": [
+   "jacob",
+   "jac"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jacob",
+  "language": "ita",
+  "name": "Giacobbe",
+  "abbreviations": [
+   "Giacobbe"
+  ],
+  "aliases": [
+   "giacobbe",
+   "jac",
+   "giacob"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "enos",
+  "language": "eng",
+  "name": "Enos",
+  "abbreviations": [
+   "Enos"
+  ],
+  "aliases": [
+   "enos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "enos",
+  "language": "ita",
+  "name": "Enos",
+  "abbreviations": [
+   "Enos"
+  ],
+  "aliases": [
+   "enos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jarom",
+  "language": "eng",
+  "name": "Jarom",
+  "abbreviations": [
+   "Jarom"
+  ],
+  "aliases": [
+   "jarom"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jarom",
+  "language": "ita",
+  "name": "Jarom",
+  "abbreviations": [
+   "Jarom"
+  ],
+  "aliases": [
+   "jarom"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "omni",
+  "language": "eng",
+  "name": "Omni",
+  "abbreviations": [
+   "Omni"
+  ],
+  "aliases": [
+   "omni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "omni",
+  "language": "ita",
+  "name": "Omni",
+  "abbreviations": [
+   "Omni"
+  ],
+  "aliases": [
+   "omni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "w-of-m",
+  "language": "eng",
+  "name": "Words of Mormon",
+  "abbreviations": [
+   "W of M"
+  ],
+  "aliases": [
+   "words of mormon",
+   "w of m"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "w-of-m",
+  "language": "ita",
+  "name": "Parole di Mormon",
+  "abbreviations": [
+   "P. di Morm."
+  ],
+  "aliases": [
+   "parole di mormon",
+   "p di morm",
+   "p di m",
+   "parole mormon"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mosiah",
+  "language": "eng",
+  "name": "Mosiah",
+  "abbreviations": [
+   "Mosiah"
+  ],
+  "aliases": [
+   "mosiah",
+   "mos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mosiah",
+  "language": "ita",
+  "name": "Mosia",
+  "abbreviations": [
+   "Mosia"
+  ],
+  "aliases": [
+   "mosia",
+   "mos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "alma",
+  "language": "eng",
+  "name": "Alma",
+  "abbreviations": [
+   "Alma"
+  ],
+  "aliases": [
+   "alma"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "alma",
+  "language": "ita",
+  "name": "Alma",
+  "abbreviations": [
+   "Alma"
+  ],
+  "aliases": [
+   "alma"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hel",
+  "language": "eng",
+  "name": "Helaman",
+  "abbreviations": [
+   "Hel."
+  ],
+  "aliases": [
+   "helaman",
+   "hel",
+   "hela"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hel",
+  "language": "ita",
+  "name": "Helaman",
+  "abbreviations": [
+   "Hel."
+  ],
+  "aliases": [
+   "helaman",
+   "hel",
+   "hela"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-ne",
+  "language": "eng",
+  "name": "3 Nephi",
+  "abbreviations": [
+   "3 Ne."
+  ],
+  "aliases": [
+   "3 nephi",
+   "3 ne",
+   "3 nef",
+   "third nephi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-ne",
+  "language": "ita",
+  "name": "3 Nefi",
+  "abbreviations": [
+   "3 Ne."
+  ],
+  "aliases": [
+   "3 nefi",
+   "3 ne",
+   "3 nef",
+   "terzo nefi",
+   "iii nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "4-ne",
+  "language": "eng",
+  "name": "4 Nephi",
+  "abbreviations": [
+   "4 Ne."
+  ],
+  "aliases": [
+   "4 nephi",
+   "4 ne",
+   "4 nef",
+   "fourth nephi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "4-ne",
+  "language": "ita",
+  "name": "4 Nefi",
+  "abbreviations": [
+   "4 Ne."
+  ],
+  "aliases": [
+   "4 nefi",
+   "4 ne",
+   "4 nef",
+   "quarto nefi",
+   "iv nefi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "morm",
+  "language": "eng",
+  "name": "Mormon",
+  "abbreviations": [
+   "Morm."
+  ],
+  "aliases": [
+   "mormon",
+   "morm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "morm",
+  "language": "ita",
+  "name": "Mormon",
+  "abbreviations": [
+   "Morm."
+  ],
+  "aliases": [
+   "mormon",
+   "morm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ether",
+  "language": "eng",
+  "name": "Ether",
+  "abbreviations": [
+   "Ether"
+  ],
+  "aliases": [
+   "ether",
+   "eth"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ether",
+  "language": "ita",
+  "name": "Ether",
+  "abbreviations": [
+   "Ether"
+  ],
+  "aliases": [
+   "ether",
+   "eth",
+   "eter",
+   "etere"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "moro",
+  "language": "eng",
+  "name": "Moroni",
+  "abbreviations": [
+   "Moro."
+  ],
+  "aliases": [
+   "moroni",
+   "moro",
+   "mni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "moro",
+  "language": "ita",
+  "name": "Moroni",
+  "abbreviations": [
+   "Moro."
+  ],
+  "aliases": [
+   "moroni",
+   "moro",
+   "mni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "dc",
+  "language": "eng",
+  "name": "Doctrine and Covenants",
+  "abbreviations": [
+   "D&C"
+  ],
+  "aliases": [
+   "doctrine and covenants",
+   "d&c",
+   "d & c",
+   "dc",
+   "d c",
+   "doctrine & covenants"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "dc",
+  "language": "ita",
+  "name": "Dottrina e Alleanze",
+  "abbreviations": [
+   "DeA"
+  ],
+  "aliases": [
+   "dottrina e alleanze",
+   "dea",
+   "dc",
+   "d c",
+   "d&a",
+   "d & a",
+   "da",
+   "dottrina & alleanze",
+   "dottrina alleanze"
+  ],
+  "strict_aliases": [
+   "da"
+  ]
+ },
+ {
+  "book_id": "od",
+  "language": "eng",
+  "name": "Official Declaration",
+  "abbreviations": [
+   "OD"
+  ],
+  "aliases": [
+   "official declaration",
+   "od",
+   "official declarations"
+  ],
+  "strict_aliases": [
+   "od"
+  ]
+ },
+ {
+  "book_id": "od",
+  "language": "ita",
+  "name": "Dichiarazione Ufficiale",
+  "abbreviations": [
+   "DU"
+  ],
+  "aliases": [
+   "dichiarazione ufficiale",
+   "du",
+   "dichiarazioni ufficiali"
+  ],
+  "strict_aliases": [
+   "du"
+  ]
+ },
+ {
+  "book_id": "moses",
+  "language": "eng",
+  "name": "Moses",
+  "abbreviations": [
+   "Moses"
+  ],
+  "aliases": [
+   "moses"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "moses",
+  "language": "ita",
+  "name": "Mosè",
+  "abbreviations": [
+   "Mosè"
+  ],
+  "aliases": [
+   "mose"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "abr",
+  "language": "eng",
+  "name": "Abraham",
+  "abbreviations": [
+   "Abr."
+  ],
+  "aliases": [
+   "abraham",
+   "abr"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "abr",
+  "language": "ita",
+  "name": "Abrahamo",
+  "abbreviations": [
+   "Abr."
+  ],
+  "aliases": [
+   "abrahamo",
+   "abr",
+   "abraamo",
+   "abramo"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-m",
+  "language": "eng",
+  "name": "Joseph Smith—Matthew",
+  "abbreviations": [
+   "JS—M"
+  ],
+  "aliases": [
+   "joseph smith matthew",
+   "js m",
+   "jsm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-m",
+  "language": "ita",
+  "name": "Joseph Smith—Matteo",
+  "abbreviations": [
+   "JS—M"
+  ],
+  "aliases": [
+   "joseph smith matteo",
+   "js m",
+   "jsm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-h",
+  "language": "eng",
+  "name": "Joseph Smith—History",
+  "abbreviations": [
+   "JS—H"
+  ],
+  "aliases": [
+   "joseph smith history",
+   "js h",
+   "jsh"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "js-h",
+  "language": "ita",
+  "name": "Joseph Smith—Storia",
+  "abbreviations": [
+   "JS—S"
+  ],
+  "aliases": [
+   "joseph smith storia",
+   "js s",
+   "jss"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "a-of-f",
+  "language": "eng",
+  "name": "Articles of Faith",
+  "abbreviations": [
+   "A of F"
+  ],
+  "aliases": [
+   "articles of faith",
+   "a of f"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "a-of-f",
+  "language": "ita",
+  "name": "Articoli di Fede",
+  "abbreviations": [
+   "AdF"
+  ],
+  "aliases": [
+   "articoli di fede",
+   "adf",
+   "a di f"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "gen",
+  "language": "eng",
+  "name": "Genesis",
+  "abbreviations": [
+   "Gen."
+  ],
+  "aliases": [
+   "genesis",
+   "gen",
+   "ge"
+  ],
+  "strict_aliases": [
+   "ge"
+  ]
+ },
+ {
+  "book_id": "gen",
+  "language": "ita",
+  "name": "Genesi",
+  "abbreviations": [
+   "Gen."
+  ],
+  "aliases": [
+   "genesi",
+   "gen"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ex",
+  "language": "eng",
+  "name": "Exodus",
+  "abbreviations": [
+   "Ex."
+  ],
+  "aliases": [
+   "exodus",
+   "ex"
+  ],
+  "strict_aliases": [
+   "ex"
+  ]
+ },
+ {
+  "book_id": "ex",
+  "language": "ita",
+  "name": "Esodo",
+  "abbreviations": [
+   "Es."
+  ],
+  "aliases": [
+   "esodo",
+   "es",
+   "eso"
+  ],
+  "strict_aliases": [
+   "es"
+  ]
+ },
+ {
+  "book_id": "lev",
+  "language": "eng",
+  "name": "Leviticus",
+  "abbreviations": [
+   "Lev."
+  ],
+  "aliases": [
+   "leviticus",
+   "lev"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "lev",
+  "language": "ita",
+  "name": "Levitico",
+  "abbreviations": [
+   "Lev."
+  ],
+  "aliases": [
+   "levitico",
+   "lev",
+   "lv"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "num",
+  "language": "eng",
+  "name": "Numbers",
+  "abbreviations": [
+   "Num."
+  ],
+  "aliases": [
+   "numbers",
+   "num"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "num",
+  "language": "ita",
+  "name": "Numeri",
+  "abbreviations": [
+   "Num."
+  ],
+  "aliases": [
+   "numeri",
+   "num",
+   "nm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "deut",
+  "language": "eng",
+  "name": "Deuteronomy",
+  "abbreviations": [
+   "Deut."
+  ],
+  "aliases": [
+   "deuteronomy",
+   "deut",
+   "dt",
+   "deu"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "deut",
+  "language": "ita",
+  "name": "Deuteronomio",
+  "abbreviations": [
+   "Deut."
+  ],
+  "aliases": [
+   "deuteronomio",
+   "deut",
+   "dt",
+   "deu"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "josh",
+  "language": "eng",
+  "name": "Joshua",
+  "abbreviations": [
+   "Josh."
+  ],
+  "aliases": [
+   "joshua",
+   "josh"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "josh",
+  "language": "ita",
+  "name": "Giosuè",
+  "abbreviations": [
+   "Gios."
+  ],
+  "aliases": [
+   "giosue",
+   "gios",
+   "gs"
+  ],
+  "strict_aliases": [
+   "gs"
+  ]
+ },
+ {
+  "book_id": "judg",
+  "language": "eng",
+  "name": "Judges",
+  "abbreviations": [
+   "Judg."
+  ],
+  "aliases": [
+   "judges",
+   "judg"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "judg",
+  "language": "ita",
+  "name": "Giudici",
+  "abbreviations": [
+   "Giud."
+  ],
+  "aliases": [
+   "giudici",
+   "giud",
+   "gdc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ruth",
+  "language": "eng",
+  "name": "Ruth",
+  "abbreviations": [
+   "Ruth"
+  ],
+  "aliases": [
+   "ruth",
+   "rt"
+  ],
+  "strict_aliases": [
+   "rt"
+  ]
+ },
+ {
+  "book_id": "ruth",
+  "language": "ita",
+  "name": "Rut",
+  "abbreviations": [
+   "Rut"
+  ],
+  "aliases": [
+   "rut",
+   "rt"
+  ],
+  "strict_aliases": [
+   "rt"
+  ]
+ },
+ {
+  "book_id": "1-sam",
+  "language": "eng",
+  "name": "1 Samuel",
+  "abbreviations": [
+   "1 Sam."
+  ],
+  "aliases": [
+   "1 samuel",
+   "1 sam",
+   "1 sm",
+   "1 sa",
+   "first samuel"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-sam",
+  "language": "ita",
+  "name": "1 Samuele",
+  "abbreviations": [
+   "1 Sam."
+  ],
+  "aliases": [
+   "1 samuele",
+   "1 sam",
+   "1 sm",
+   "1 sa",
+   "primo samuele"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-sam",
+  "language": "eng",
+  "name": "2 Samuel",
+  "abbreviations": [
+   "2 Sam."
+  ],
+  "aliases": [
+   "2 samuel",
+   "2 sam",
+   "2 sm",
+   "2 sa",
+   "second samuel"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-sam",
+  "language": "ita",
+  "name": "2 Samuele",
+  "abbreviations": [
+   "2 Sam."
+  ],
+  "aliases": [
+   "2 samuele",
+   "2 sam",
+   "2 sm",
+   "2 sa",
+   "secondo samuele"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-kgs",
+  "language": "eng",
+  "name": "1 Kings",
+  "abbreviations": [
+   "1 Kgs."
+  ],
+  "aliases": [
+   "1 kings",
+   "1 kgs",
+   "1 ki",
+   "1 king",
+   "1 re",
+   "first kings"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-kgs",
+  "language": "ita",
+  "name": "1 Re",
+  "abbreviations": [
+   "1 Re"
+  ],
+  "aliases": [
+   "1 re",
+   "primo re",
+   "1 rg"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-kgs",
+  "language": "eng",
+  "name": "2 Kings",
+  "abbreviations": [
+   "2 Kgs."
+  ],
+  "aliases": [
+   "2 kings",
+   "2 kgs",
+   "2 ki",
+   "2 king",
+   "2 re",
+   "second kings"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-kgs",
+  "language": "ita",
+  "name": "2 Re",
+  "abbreviations": [
+   "2 Re"
+  ],
+  "aliases": [
+   "2 re",
+   "secondo re",
+   "2 rg"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-chr",
+  "language": "eng",
+  "name": "1 Chronicles",
+  "abbreviations": [
+   "1 Chr."
+  ],
+  "aliases": [
+   "1 chronicles",
+   "1 chr",
+   "1 cr",
+   "first chronicles"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-chr",
+  "language": "ita",
+  "name": "1 Cronache",
+  "abbreviations": [
+   "1 Cron."
+  ],
+  "aliases": [
+   "1 cronache",
+   "1 cron",
+   "1 cr",
+   "primo cronache",
+   "prime cronache"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-chr",
+  "language": "eng",
+  "name": "2 Chronicles",
+  "abbreviations": [
+   "2 Chr."
+  ],
+  "aliases": [
+   "2 chronicles",
+   "2 chr",
+   "2 cr",
+   "second chronicles"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-chr",
+  "language": "ita",
+  "name": "2 Cronache",
+  "abbreviations": [
+   "2 Cron."
+  ],
+  "aliases": [
+   "2 cronache",
+   "2 cron",
+   "2 cr",
+   "secondo cronache",
+   "seconde cronache"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezra",
+  "language": "eng",
+  "name": "Ezra",
+  "abbreviations": [
+   "Ezra"
+  ],
+  "aliases": [
+   "ezra"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezra",
+  "language": "ita",
+  "name": "Esdra",
+  "abbreviations": [
+   "Esd."
+  ],
+  "aliases": [
+   "esdra",
+   "esd"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "neh",
+  "language": "eng",
+  "name": "Nehemiah",
+  "abbreviations": [
+   "Neh."
+  ],
+  "aliases": [
+   "nehemiah",
+   "neh"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "neh",
+  "language": "ita",
+  "name": "Neemia",
+  "abbreviations": [
+   "Neem."
+  ],
+  "aliases": [
+   "neemia",
+   "neem",
+   "ne"
+  ],
+  "strict_aliases": [
+   "ne"
+  ]
+ },
+ {
+  "book_id": "esth",
+  "language": "eng",
+  "name": "Esther",
+  "abbreviations": [
+   "Esth."
+  ],
+  "aliases": [
+   "esther",
+   "esth"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "esth",
+  "language": "ita",
+  "name": "Ester",
+  "abbreviations": [
+   "Est."
+  ],
+  "aliases": [
+   "ester",
+   "est"
+  ],
+  "strict_aliases": [
+   "est"
+  ]
+ },
+ {
+  "book_id": "job",
+  "language": "eng",
+  "name": "Job",
+  "abbreviations": [
+   "Job"
+  ],
+  "aliases": [
+   "job"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "job",
+  "language": "ita",
+  "name": "Giobbe",
+  "abbreviations": [
+   "Giob."
+  ],
+  "aliases": [
+   "giobbe",
+   "giob",
+   "gb"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ps",
+  "language": "eng",
+  "name": "Psalms",
+  "abbreviations": [
+   "Ps."
+  ],
+  "aliases": [
+   "psalms",
+   "ps",
+   "psa",
+   "psalm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ps",
+  "language": "ita",
+  "name": "Salmi",
+  "abbreviations": [
+   "Sal."
+  ],
+  "aliases": [
+   "salmi",
+   "sal",
+   "sl",
+   "salmo"
+  ],
+  "strict_aliases": [
+   "sal"
+  ]
+ },
+ {
+  "book_id": "prov",
+  "language": "eng",
+  "name": "Proverbs",
+  "abbreviations": [
+   "Prov."
+  ],
+  "aliases": [
+   "proverbs",
+   "prov",
+   "pr",
+   "pro"
+  ],
+  "strict_aliases": [
+   "pr",
+   "pro"
+  ]
+ },
+ {
+  "book_id": "prov",
+  "language": "ita",
+  "name": "Proverbi",
+  "abbreviations": [
+   "Prov."
+  ],
+  "aliases": [
+   "proverbi",
+   "prov",
+   "pr",
+   "pro"
+  ],
+  "strict_aliases": [
+   "pr",
+   "pro"
+  ]
+ },
+ {
+  "book_id": "eccl",
+  "language": "eng",
+  "name": "Ecclesiastes",
+  "abbreviations": [
+   "Eccl."
+  ],
+  "aliases": [
+   "ecclesiastes",
+   "eccl",
+   "ecc",
+   "ec"
+  ],
+  "strict_aliases": [
+   "ec"
+  ]
+ },
+ {
+  "book_id": "eccl",
+  "language": "ita",
+  "name": "Ecclesiaste",
+  "abbreviations": [
+   "Eccl."
+  ],
+  "aliases": [
+   "ecclesiaste",
+   "eccl",
+   "ecc",
+   "ec",
+   "qo",
+   "qoelet",
+   "qohelet"
+  ],
+  "strict_aliases": [
+   "ec"
+  ]
+ },
+ {
+  "book_id": "song",
+  "language": "eng",
+  "name": "Song of Solomon",
+  "abbreviations": [
+   "Song"
+  ],
+  "aliases": [
+   "song of solomon",
+   "song",
+   "song of songs"
+  ],
+  "strict_aliases": [
+   "song"
+  ]
+ },
+ {
+  "book_id": "song",
+  "language": "ita",
+  "name": "Cantico dei Cantici",
+  "abbreviations": [
+   "Cant."
+  ],
+  "aliases": [
+   "cantico dei cantici",
+   "cant",
+   "ct",
+   "cantico"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "isa",
+  "language": "eng",
+  "name": "Isaiah",
+  "abbreviations": [
+   "Isa."
+  ],
+  "aliases": [
+   "isaiah",
+   "isa",
+   "is"
+  ],
+  "strict_aliases": [
+   "is"
+  ]
+ },
+ {
+  "book_id": "isa",
+  "language": "ita",
+  "name": "Isaia",
+  "abbreviations": [
+   "Is."
+  ],
+  "aliases": [
+   "isaia",
+   "is"
+  ],
+  "strict_aliases": [
+   "is"
+  ]
+ },
+ {
+  "book_id": "jer",
+  "language": "eng",
+  "name": "Jeremiah",
+  "abbreviations": [
+   "Jer."
+  ],
+  "aliases": [
+   "jeremiah",
+   "jer"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jer",
+  "language": "ita",
+  "name": "Geremia",
+  "abbreviations": [
+   "Ger."
+  ],
+  "aliases": [
+   "geremia",
+   "ger"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "lam",
+  "language": "eng",
+  "name": "Lamentations",
+  "abbreviations": [
+   "Lam."
+  ],
+  "aliases": [
+   "lamentations",
+   "lam"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "lam",
+  "language": "ita",
+  "name": "Lamentazioni",
+  "abbreviations": [
+   "Lam."
+  ],
+  "aliases": [
+   "lamentazioni",
+   "lam"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezek",
+  "language": "eng",
+  "name": "Ezekiel",
+  "abbreviations": [
+   "Ezek."
+  ],
+  "aliases": [
+   "ezekiel",
+   "ezek"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "ezek",
+  "language": "ita",
+  "name": "Ezechiele",
+  "abbreviations": [
+   "Ez."
+  ],
+  "aliases": [
+   "ezechiele",
+   "ez",
+   "ezec"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "dan",
+  "language": "eng",
+  "name": "Daniel",
+  "abbreviations": [
+   "Dan."
+  ],
+  "aliases": [
+   "daniel",
+   "dan"
+  ],
+  "strict_aliases": [
+   "dan"
+  ]
+ },
+ {
+  "book_id": "dan",
+  "language": "ita",
+  "name": "Daniele",
+  "abbreviations": [
+   "Dan."
+  ],
+  "aliases": [
+   "daniele",
+   "dan",
+   "dn"
+  ],
+  "strict_aliases": [
+   "dan"
+  ]
+ },
+ {
+  "book_id": "hosea",
+  "language": "eng",
+  "name": "Hosea",
+  "abbreviations": [
+   "Hosea"
+  ],
+  "aliases": [
+   "hosea",
+   "hos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hosea",
+  "language": "ita",
+  "name": "Osea",
+  "abbreviations": [
+   "Os."
+  ],
+  "aliases": [
+   "osea",
+   "os"
+  ],
+  "strict_aliases": [
+   "os"
+  ]
+ },
+ {
+  "book_id": "joel",
+  "language": "eng",
+  "name": "Joel",
+  "abbreviations": [
+   "Joel"
+  ],
+  "aliases": [
+   "joel"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "joel",
+  "language": "ita",
+  "name": "Gioele",
+  "abbreviations": [
+   "Gioe."
+  ],
+  "aliases": [
+   "gioele",
+   "gioe",
+   "gl"
+  ],
+  "strict_aliases": [
+   "gl"
+  ]
+ },
+ {
+  "book_id": "amos",
+  "language": "eng",
+  "name": "Amos",
+  "abbreviations": [
+   "Amos"
+  ],
+  "aliases": [
+   "amos"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "amos",
+  "language": "ita",
+  "name": "Amos",
+  "abbreviations": [
+   "Am."
+  ],
+  "aliases": [
+   "amos",
+   "am"
+  ],
+  "strict_aliases": [
+   "am"
+  ]
+ },
+ {
+  "book_id": "obad",
+  "language": "eng",
+  "name": "Obadiah",
+  "abbreviations": [
+   "Obad."
+  ],
+  "aliases": [
+   "obadiah",
+   "obad"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "obad",
+  "language": "ita",
+  "name": "Abdia",
+  "abbreviations": [
+   "Abd."
+  ],
+  "aliases": [
+   "abdia",
+   "abd"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jonah",
+  "language": "eng",
+  "name": "Jonah",
+  "abbreviations": [
+   "Jonah"
+  ],
+  "aliases": [
+   "jonah",
+   "jon"
+  ],
+  "strict_aliases": [
+   "jon"
+  ]
+ },
+ {
+  "book_id": "jonah",
+  "language": "ita",
+  "name": "Giona",
+  "abbreviations": [
+   "Giona"
+  ],
+  "aliases": [
+   "giona",
+   "gio"
+  ],
+  "strict_aliases": [
+   "gio"
+  ]
+ },
+ {
+  "book_id": "micah",
+  "language": "eng",
+  "name": "Micah",
+  "abbreviations": [
+   "Micah"
+  ],
+  "aliases": [
+   "micah",
+   "mic"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "micah",
+  "language": "ita",
+  "name": "Michea",
+  "abbreviations": [
+   "Mic."
+  ],
+  "aliases": [
+   "michea",
+   "mic",
+   "mi"
+  ],
+  "strict_aliases": [
+   "mi"
+  ]
+ },
+ {
+  "book_id": "nahum",
+  "language": "eng",
+  "name": "Nahum",
+  "abbreviations": [
+   "Nahum"
+  ],
+  "aliases": [
+   "nahum",
+   "nah"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "nahum",
+  "language": "ita",
+  "name": "Naum",
+  "abbreviations": [
+   "Na."
+  ],
+  "aliases": [
+   "naum",
+   "na"
+  ],
+  "strict_aliases": [
+   "na"
+  ]
+ },
+ {
+  "book_id": "hab",
+  "language": "eng",
+  "name": "Habakkuk",
+  "abbreviations": [
+   "Hab."
+  ],
+  "aliases": [
+   "habakkuk",
+   "hab"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hab",
+  "language": "ita",
+  "name": "Abacuc",
+  "abbreviations": [
+   "Ab."
+  ],
+  "aliases": [
+   "abacuc",
+   "ab",
+   "abac"
+  ],
+  "strict_aliases": [
+   "ab"
+  ]
+ },
+ {
+  "book_id": "zeph",
+  "language": "eng",
+  "name": "Zephaniah",
+  "abbreviations": [
+   "Zeph."
+  ],
+  "aliases": [
+   "zephaniah",
+   "zeph"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "zeph",
+  "language": "ita",
+  "name": "Sofonia",
+  "abbreviations": [
+   "Sof."
+  ],
+  "aliases": [
+   "sofonia",
+   "sof"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hag",
+  "language": "eng",
+  "name": "Haggai",
+  "abbreviations": [
+   "Hag."
+  ],
+  "aliases": [
+   "haggai",
+   "hag"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "hag",
+  "language": "ita",
+  "name": "Aggeo",
+  "abbreviations": [
+   "Ag."
+  ],
+  "aliases": [
+   "aggeo",
+   "ag"
+  ],
+  "strict_aliases": [
+   "ag"
+  ]
+ },
+ {
+  "book_id": "zech",
+  "language": "eng",
+  "name": "Zechariah",
+  "abbreviations": [
+   "Zech."
+  ],
+  "aliases": [
+   "zechariah",
+   "zech"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "zech",
+  "language": "ita",
+  "name": "Zaccaria",
+  "abbreviations": [
+   "Zac."
+  ],
+  "aliases": [
+   "zaccaria",
+   "zac",
+   "zc",
+   "zacc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mal",
+  "language": "eng",
+  "name": "Malachi",
+  "abbreviations": [
+   "Mal."
+  ],
+  "aliases": [
+   "malachi",
+   "mal"
+  ],
+  "strict_aliases": [
+   "mal"
+  ]
+ },
+ {
+  "book_id": "mal",
+  "language": "ita",
+  "name": "Malachia",
+  "abbreviations": [
+   "Mal."
+  ],
+  "aliases": [
+   "malachia",
+   "mal",
+   "ml"
+  ],
+  "strict_aliases": [
+   "mal"
+  ]
+ },
+ {
+  "book_id": "matt",
+  "language": "eng",
+  "name": "Matthew",
+  "abbreviations": [
+   "Matt."
+  ],
+  "aliases": [
+   "matthew",
+   "matt",
+   "mat",
+   "mt"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "matt",
+  "language": "ita",
+  "name": "Matteo",
+  "abbreviations": [
+   "Matt."
+  ],
+  "aliases": [
+   "matteo",
+   "matt",
+   "mat",
+   "mt"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "mark",
+  "language": "eng",
+  "name": "Mark",
+  "abbreviations": [
+   "Mark"
+  ],
+  "aliases": [
+   "mark",
+   "mar",
+   "mr",
+   "mk"
+  ],
+  "strict_aliases": [
+   "mar"
+  ]
+ },
+ {
+  "book_id": "mark",
+  "language": "ita",
+  "name": "Marco",
+  "abbreviations": [
+   "Mar."
+  ],
+  "aliases": [
+   "marco",
+   "mar",
+   "mc"
+  ],
+  "strict_aliases": [
+   "mar"
+  ]
+ },
+ {
+  "book_id": "luke",
+  "language": "eng",
+  "name": "Luke",
+  "abbreviations": [
+   "Luke"
+  ],
+  "aliases": [
+   "luke",
+   "lu",
+   "lk"
+  ],
+  "strict_aliases": [
+   "lu"
+  ]
+ },
+ {
+  "book_id": "luke",
+  "language": "ita",
+  "name": "Luca",
+  "abbreviations": [
+   "Luca"
+  ],
+  "aliases": [
+   "luca",
+   "lc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "john",
+  "language": "eng",
+  "name": "John",
+  "abbreviations": [
+   "John"
+  ],
+  "aliases": [
+   "john",
+   "jn",
+   "joh"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "john",
+  "language": "ita",
+  "name": "Giovanni",
+  "abbreviations": [
+   "Giov."
+  ],
+  "aliases": [
+   "giovanni",
+   "giov",
+   "gv"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "acts",
+  "language": "eng",
+  "name": "Acts",
+  "abbreviations": [
+   "Acts"
+  ],
+  "aliases": [
+   "acts"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "acts",
+  "language": "ita",
+  "name": "Atti",
+  "abbreviations": [
+   "Atti"
+  ],
+  "aliases": [
+   "atti",
+   "at"
+  ],
+  "strict_aliases": [
+   "at"
+  ]
+ },
+ {
+  "book_id": "rom",
+  "language": "eng",
+  "name": "Romans",
+  "abbreviations": [
+   "Rom."
+  ],
+  "aliases": [
+   "romans",
+   "rom",
+   "ro"
+  ],
+  "strict_aliases": [
+   "ro"
+  ]
+ },
+ {
+  "book_id": "rom",
+  "language": "ita",
+  "name": "Romani",
+  "abbreviations": [
+   "Rom."
+  ],
+  "aliases": [
+   "romani",
+   "rom",
+   "rm",
+   "ro"
+  ],
+  "strict_aliases": [
+   "ro"
+  ]
+ },
+ {
+  "book_id": "1-cor",
+  "language": "eng",
+  "name": "1 Corinthians",
+  "abbreviations": [
+   "1 Cor."
+  ],
+  "aliases": [
+   "1 corinthians",
+   "1 cor",
+   "1 co",
+   "first corinthians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-cor",
+  "language": "ita",
+  "name": "1 Corinzi",
+  "abbreviations": [
+   "1 Cor."
+  ],
+  "aliases": [
+   "1 corinzi",
+   "1 cor",
+   "1 co",
+   "primo corinzi",
+   "prima corinzi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-cor",
+  "language": "eng",
+  "name": "2 Corinthians",
+  "abbreviations": [
+   "2 Cor."
+  ],
+  "aliases": [
+   "2 corinthians",
+   "2 cor",
+   "2 co",
+   "second corinthians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-cor",
+  "language": "ita",
+  "name": "2 Corinzi",
+  "abbreviations": [
+   "2 Cor."
+  ],
+  "aliases": [
+   "2 corinzi",
+   "2 cor",
+   "2 co",
+   "secondo corinzi",
+   "seconda corinzi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "gal",
+  "language": "eng",
+  "name": "Galatians",
+  "abbreviations": [
+   "Gal."
+  ],
+  "aliases": [
+   "galatians",
+   "gal"
+  ],
+  "strict_aliases": [
+   "gal"
+  ]
+ },
+ {
+  "book_id": "gal",
+  "language": "ita",
+  "name": "Galati",
+  "abbreviations": [
+   "Gal."
+  ],
+  "aliases": [
+   "galati",
+   "gal"
+  ],
+  "strict_aliases": [
+   "gal"
+  ]
+ },
+ {
+  "book_id": "eph",
+  "language": "eng",
+  "name": "Ephesians",
+  "abbreviations": [
+   "Eph."
+  ],
+  "aliases": [
+   "ephesians",
+   "eph"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "eph",
+  "language": "ita",
+  "name": "Efesini",
+  "abbreviations": [
+   "Ef."
+  ],
+  "aliases": [
+   "efesini",
+   "ef",
+   "efes"
+  ],
+  "strict_aliases": [
+   "ef"
+  ]
+ },
+ {
+  "book_id": "philip",
+  "language": "eng",
+  "name": "Philippians",
+  "abbreviations": [
+   "Philip."
+  ],
+  "aliases": [
+   "philippians",
+   "philip",
+   "phil"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "philip",
+  "language": "ita",
+  "name": "Filippesi",
+  "abbreviations": [
+   "Fil."
+  ],
+  "aliases": [
+   "filippesi",
+   "fil",
+   "filip"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "col",
+  "language": "eng",
+  "name": "Colossians",
+  "abbreviations": [
+   "Col."
+  ],
+  "aliases": [
+   "colossians",
+   "col"
+  ],
+  "strict_aliases": [
+   "col"
+  ]
+ },
+ {
+  "book_id": "col",
+  "language": "ita",
+  "name": "Colossesi",
+  "abbreviations": [
+   "Col."
+  ],
+  "aliases": [
+   "colossesi",
+   "col"
+  ],
+  "strict_aliases": [
+   "col"
+  ]
+ },
+ {
+  "book_id": "1-thes",
+  "language": "eng",
+  "name": "1 Thessalonians",
+  "abbreviations": [
+   "1 Thes."
+  ],
+  "aliases": [
+   "1 thessalonians",
+   "1 thes",
+   "1 thess",
+   "first thessalonians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-thes",
+  "language": "ita",
+  "name": "1 Tessalonicesi",
+  "abbreviations": [
+   "1 Tess."
+  ],
+  "aliases": [
+   "1 tessalonicesi",
+   "1 tess",
+   "1 ts",
+   "prima tessalonicesi",
+   "primo tessalonicesi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-thes",
+  "language": "eng",
+  "name": "2 Thessalonians",
+  "abbreviations": [
+   "2 Thes."
+  ],
+  "aliases": [
+   "2 thessalonians",
+   "2 thes",
+   "2 thess",
+   "second thessalonians"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-thes",
+  "language": "ita",
+  "name": "2 Tessalonicesi",
+  "abbreviations": [
+   "2 Tess."
+  ],
+  "aliases": [
+   "2 tessalonicesi",
+   "2 tess",
+   "2 ts",
+   "seconda tessalonicesi",
+   "secondo tessalonicesi"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-tim",
+  "language": "eng",
+  "name": "1 Timothy",
+  "abbreviations": [
+   "1 Tim."
+  ],
+  "aliases": [
+   "1 timothy",
+   "1 tim",
+   "first timothy"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-tim",
+  "language": "ita",
+  "name": "1 Timoteo",
+  "abbreviations": [
+   "1 Tim."
+  ],
+  "aliases": [
+   "1 timoteo",
+   "1 tim",
+   "1 tm",
+   "primo timoteo",
+   "prima timoteo"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-tim",
+  "language": "eng",
+  "name": "2 Timothy",
+  "abbreviations": [
+   "2 Tim."
+  ],
+  "aliases": [
+   "2 timothy",
+   "2 tim",
+   "second timothy"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-tim",
+  "language": "ita",
+  "name": "2 Timoteo",
+  "abbreviations": [
+   "2 Tim."
+  ],
+  "aliases": [
+   "2 timoteo",
+   "2 tim",
+   "2 tm",
+   "secondo timoteo",
+   "seconda timoteo"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "titus",
+  "language": "eng",
+  "name": "Titus",
+  "abbreviations": [
+   "Titus"
+  ],
+  "aliases": [
+   "titus",
+   "tit"
+  ],
+  "strict_aliases": [
+   "tit"
+  ]
+ },
+ {
+  "book_id": "titus",
+  "language": "ita",
+  "name": "Tito",
+  "abbreviations": [
+   "Tito"
+  ],
+  "aliases": [
+   "tito",
+   "tit",
+   "tt"
+  ],
+  "strict_aliases": [
+   "tit"
+  ]
+ },
+ {
+  "book_id": "philem",
+  "language": "eng",
+  "name": "Philemon",
+  "abbreviations": [
+   "Philem."
+  ],
+  "aliases": [
+   "philemon",
+   "philem",
+   "flm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "philem",
+  "language": "ita",
+  "name": "Filemone",
+  "abbreviations": [
+   "Filem."
+  ],
+  "aliases": [
+   "filemone",
+   "filem",
+   "fm",
+   "flm"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "heb",
+  "language": "eng",
+  "name": "Hebrews",
+  "abbreviations": [
+   "Heb."
+  ],
+  "aliases": [
+   "hebrews",
+   "heb"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "heb",
+  "language": "ita",
+  "name": "Ebrei",
+  "abbreviations": [
+   "Ebr."
+  ],
+  "aliases": [
+   "ebrei",
+   "ebr",
+   "eb"
+  ],
+  "strict_aliases": [
+   "eb"
+  ]
+ },
+ {
+  "book_id": "james",
+  "language": "eng",
+  "name": "James",
+  "abbreviations": [
+   "James"
+  ],
+  "aliases": [
+   "james",
+   "jas",
+   "jam"
+  ],
+  "strict_aliases": [
+   "jam"
+  ]
+ },
+ {
+  "book_id": "james",
+  "language": "ita",
+  "name": "Giacomo",
+  "abbreviations": [
+   "Giac."
+  ],
+  "aliases": [
+   "giacomo",
+   "giac",
+   "gc"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-pet",
+  "language": "eng",
+  "name": "1 Peter",
+  "abbreviations": [
+   "1 Pet."
+  ],
+  "aliases": [
+   "1 peter",
+   "1 pet",
+   "first peter"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-pet",
+  "language": "ita",
+  "name": "1 Pietro",
+  "abbreviations": [
+   "1 Piet."
+  ],
+  "aliases": [
+   "1 pietro",
+   "1 piet",
+   "1 pt",
+   "primo pietro",
+   "prima pietro"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-pet",
+  "language": "eng",
+  "name": "2 Peter",
+  "abbreviations": [
+   "2 Pet."
+  ],
+  "aliases": [
+   "2 peter",
+   "2 pet",
+   "second peter"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-pet",
+  "language": "ita",
+  "name": "2 Pietro",
+  "abbreviations": [
+   "2 Piet."
+  ],
+  "aliases": [
+   "2 pietro",
+   "2 piet",
+   "2 pt",
+   "secondo pietro",
+   "seconda pietro"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-jn",
+  "language": "eng",
+  "name": "1 John",
+  "abbreviations": [
+   "1 Jn."
+  ],
+  "aliases": [
+   "1 john",
+   "1 jn",
+   "first john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "1-jn",
+  "language": "ita",
+  "name": "1 Giovanni",
+  "abbreviations": [
+   "1 Giov."
+  ],
+  "aliases": [
+   "1 giovanni",
+   "1 giov",
+   "1 gv",
+   "primo giovanni",
+   "prima giovanni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-jn",
+  "language": "eng",
+  "name": "2 John",
+  "abbreviations": [
+   "2 Jn."
+  ],
+  "aliases": [
+   "2 john",
+   "2 jn",
+   "second john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "2-jn",
+  "language": "ita",
+  "name": "2 Giovanni",
+  "abbreviations": [
+   "2 Giov."
+  ],
+  "aliases": [
+   "2 giovanni",
+   "2 giov",
+   "2 gv",
+   "secondo giovanni",
+   "seconda giovanni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-jn",
+  "language": "eng",
+  "name": "3 John",
+  "abbreviations": [
+   "3 Jn."
+  ],
+  "aliases": [
+   "3 john",
+   "3 jn",
+   "third john"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "3-jn",
+  "language": "ita",
+  "name": "3 Giovanni",
+  "abbreviations": [
+   "3 Giov."
+  ],
+  "aliases": [
+   "3 giovanni",
+   "3 giov",
+   "3 gv",
+   "terzo giovanni",
+   "terza giovanni"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jude",
+  "language": "eng",
+  "name": "Jude",
+  "abbreviations": [
+   "Jude"
+  ],
+  "aliases": [
+   "jude"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "jude",
+  "language": "ita",
+  "name": "Giuda",
+  "abbreviations": [
+   "Giuda"
+  ],
+  "aliases": [
+   "giuda",
+   "gd",
+   "giu"
+  ],
+  "strict_aliases": [
+   "gd",
+   "giu"
+  ]
+ },
+ {
+  "book_id": "rev",
+  "language": "eng",
+  "name": "Revelation",
+  "abbreviations": [
+   "Rev."
+  ],
+  "aliases": [
+   "revelation",
+   "rev"
+  ],
+  "strict_aliases": []
+ },
+ {
+  "book_id": "rev",
+  "language": "ita",
+  "name": "Apocalisse",
+  "abbreviations": [
+   "Apoc."
+  ],
+  "aliases": [
+   "apocalisse",
+   "apoc",
+   "ap"
+  ],
+  "strict_aliases": [
+   "ap"
+  ]
+ }
+]

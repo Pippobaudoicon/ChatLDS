@@ -1,5 +1,6 @@
 import type { SourceChunk, UiLanguage } from "@/lib/types";
 import { isVerseChunk } from "@/lib/scripture/verse-chunk";
+import { isVerseTableEnabled } from "./flags";
 
 // The system prompt is composed from a constant CORE (identity, retrieval,
 // grounding, citation, and memory rules — non-negotiable in every mode) plus a
@@ -132,8 +133,18 @@ Personal memory rules:
 - Do not use saved memory as doctrinal evidence; factual LDS claims must still be grounded in retrieved sources.
 - Keep memory updates concise and neutral; continue the answer normally after storing memory.`;
 
+// get_verses exists only with RAG_VERSE_TABLE on: without it, drop its rule so
+// the prompt never names a tool the model does not have.
+function coreRules(): string {
+  if (isVerseTableEnabled()) return CORE_RULES;
+  return CORE_RULES.split("\n")
+    .filter((line) => !line.startsWith("- get_verses:"))
+    .join("\n")
+    .replace("For lookup_scripture_passage and get_verses, keep", "For lookup_scripture_passage, keep");
+}
+
 // Compose the full system prompt for a given response style. The CORE_IDENTITY
-// and CORE_RULES are constant; only the style's voice block changes.
+// and CORE_RULES are constant per deployment; only the style's voice block changes.
 export function buildSystemPrompt(
   styleId: ResponseStyleId = DEFAULT_RESPONSE_STYLE
 ): string {
@@ -143,7 +154,7 @@ export function buildSystemPrompt(
 Response style — ${style.label}:
 ${style.voice}
 
-${CORE_RULES}`;
+${coreRules()}`;
 }
 
 // Backward-compatible default export used by the chat route. Equivalent to

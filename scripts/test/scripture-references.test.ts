@@ -12,6 +12,7 @@ import {
   verseUrl,
   type ParsedReference,
 } from "@/lib/scripture/references";
+import { BOOK_LANGUAGES, BOOK_NAME_ROWS } from "@/lib/scripture/books";
 
 let failures = 0;
 let total = 0;
@@ -128,11 +129,36 @@ const cases: [string, string][] = [
   ["Alma 99:1", ""],
   ["Ho 3 figli", ""],
   ["Atti degli Apostoli", ""],
+  // A comma after a range lists more verses (review B2)
+  ["Moroni 10:3-5,32", "moro 10:3-5|moro 10:32-32"],
+  ["Isaia 53:3-5, 7", "isa 53:3-5|isa 53:7-7"],
+  ["Alma 32:21-27,33:1", "alma 32:21-27|alma 33:1-1"],
+  ["Matteo 5:3-12, 14", "matt 5:3-12|matt 5:14-14"],
+  ["Genesi 1:1-3, 2:4", "gen 1:1-3|gen 2:4-4"],
+  ["Moroni 10,3-5,32", "moro 10:3-5|moro 10:32-32"],
+  // ...while "," between chapter and verse still crosses chapters with ","
+  ["Zaccaria 9,9-10,3", "zech 9:9-|zech 10:1-3"],
+  // Strict aliases need a capital initial (review S4)
+  ["let's meet at 5:30", ""],
+  ["I woke up at 6:15", ""],
+  ["this is 3:1 odds", ""],
+  ["At 5:30", "acts 5:30-30"],
+  ["Is 3:1", "isa 3:1-1"],
 ];
 
 for (const [input, expected] of cases) {
   const got = compact(parseReferences(input));
   check(`parse ${JSON.stringify(input)}`, got === expected, `got ${JSON.stringify(got)}, want ${JSON.stringify(expected)}`);
+}
+
+// Every book name and abbreviation of every language in scripture_book_names parses.
+{
+  const bad = BOOK_NAME_ROWS.flatMap((row) =>
+    [row.name, ...row.abbreviations]
+      .filter((name) => parseReferences(`${name} 1:1`)[0]?.bookId !== row.book_id)
+      .map((name) => `${row.language}:${name}`)
+  );
+  check(`every name/abbreviation of ${BOOK_LANGUAGES.join("+")} parses to its book`, bad.length === 0, bad.join(", "));
 }
 
 // raw / index point back into the original text
@@ -144,9 +170,9 @@ for (const [input, expected] of cases) {
 }
 
 // Alias language
-check("Zac is an Italian alias", parseReferences("Zac 9:9")[0]?.italianAlias === true);
-check("Zech is an English alias", parseReferences("Zech 9:9")[0]?.italianAlias === false);
-check("Alma is shared", parseReferences("Alma 32:21")[0]?.italianAlias === null);
+check("Zac is an Italian alias", parseReferences("Zac 9:9")[0]?.aliasLanguage === "ita");
+check("Zech is an English alias", parseReferences("Zech 9:9")[0]?.aliasLanguage === "eng");
+check("Alma is shared", parseReferences("Alma 32:21")[0]?.aliasLanguage === null);
 
 // Follow-ups resolved against the last reference
 const zech9 = lastReferenceIn(["Parlami di Zaccaria 9"]);
@@ -158,7 +184,13 @@ const followUps: [string, string][] = [
   ["e il versetto 12?", "zech 9:12-12"],
   ["verso 12", "zech 9:12-12"],
   ["from 9 to 11", "zech 9:9-11"],
-  ["verses 9 and 11", "zech 9:9-11"],
+  ["verses 9 and 11", "zech 9:9-9|zech 9:11-11"], // "and" lists verses
+  ["versi 9 e 11", "zech 9:9-9|zech 9:11-11"],
+  ["e dal 9 all'11?", "zech 9:9-11"],
+  // Not verses of Zaccaria 9 (review S4)
+  ["da 1 a 3 volte al giorno", ""],
+  ["from 2 to 5 years", ""],
+  ["in the verse 3 of the hymn", ""],
   ["e il capitolo 10?", "zech 10"],
   ["dal 9 all'11 luglio", ""],
   ["grazie mille", ""],

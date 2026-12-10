@@ -8,12 +8,17 @@ export { isVerseChunk } from "./verse-chunk";
 
 /** Verses returned for one turn / one call at most (≈ 4 chapters). */
 export const MAX_VERSES = 120;
+/**
+ * Chapter spans read per call at most. "Salmi 1:1-150:6" is 150 spans: without
+ * this cap one message would read most of a language's verses. Read in one query.
+ */
+export const MAX_SPANS = 8;
 
 export interface VerseChunkResult {
   /** One chunk per chapter span, in reference order, text = "N verse text" lines. */
   chunks: SourceChunk[];
   verseCount: number;
-  /** Spans that were cut (or skipped) at `maxVerses`. */
+  /** Spans that were cut (or skipped) at `maxVerses` or past {@link MAX_SPANS}. */
   truncated: string[];
   /** Spans with no verses in the store (out of range, or the store is empty). */
   missing: string[];
@@ -60,9 +65,11 @@ export async function fetchVerseChunks(
   store: VerseStore,
   maxVerses = MAX_VERSES
 ): Promise<VerseChunkResult> {
-  const spans = refs.flatMap((ref) => ref.spans.map((span) => ({ bookId: ref.bookId, span })));
-  const rows = await Promise.all(
-    spans.map(({ bookId, span }) => store.getVerses(language, bookId, span.chapter, span.start, span.end))
+  const all = refs.flatMap((ref) => ref.spans.map((span) => ({ bookId: ref.bookId, span })));
+  const spans = all.slice(0, MAX_SPANS);
+  const rows = await store.getSpans(
+    language,
+    spans.map(({ bookId, span }) => ({ bookId, chapter: span.chapter, start: span.start, end: span.end }))
   );
   const result: VerseChunkResult = { chunks: [], verseCount: 0, truncated: [], missing: [], rows: [] };
   const seen = new Set<string>();
@@ -86,6 +93,7 @@ export async function fetchVerseChunks(
     result.rows.push(...verses);
     result.chunks.push(chunk);
   });
+  for (const { bookId, span } of all.slice(MAX_SPANS)) result.truncated.push(spanLabel(bookId, span, language));
   return result;
 }
 
@@ -93,31 +101,40 @@ export async function fetchVerseChunks(
 export const EXPAND_MAX_VERSES = 8;
 
 /**
- * Replaces each scripture hit (a vector window, verses `a-b`) with the exact,
- * verse-numbered text of that window from the verse table, keeping its rank
- * and score. Wider windows, hits without a verse range, and verses missing
- * from the store keep the vector chunk. Never throws: on a store error the
- * hits come back unchanged.
+ * Replaces the text of each scripture hit (a vector window, verses `a-b`) with
+ * the exact, verse-numbered text of that window from the verse table, keeping
+ * its rank, score and enrichment (summary, topics, entities, per-verse notes,
+ * citing talks, references). Wider windows, hits without a verse range, and
+ * verses missing from the store keep the vector chunk. All hits are read in one
+ * query. Never throws: on a store error the hits come back unchanged.
  */
 export async function expandScriptureHits(
   chunks: SourceChunk[],
   store: VerseStore,
   maxVerses = EXPAND_MAX_VERSES
 ): Promise<SourceChunk[]> {
+  const targets = chunks.flatMap((chunk, index) => {
+    if (chunk.source !== "scriptures" || isVerseChunk(chunk) || chunk.chapter === undefined) return [];
+    const m = /^(\d+)(?:-(\d+))?$/.exec(chunk.verse ?? "");
+    if (!m) return [];
+    const start = Number(m[1]);
+    const end = Number(m[2] ?? m[1]);
+    if (end - start + 1 > maxVerses) return [];
+    return [{ index, chunk, span: { bookId: chunk.id.split(":")[2], chapter: chunk.chapter, start, end } }];
+  });
+  if (targets.length === 0) return chunks;
   try {
-    return await Promise.all(
-      chunks.map(async (chunk) => {
-        if (chunk.source !== "scriptures" || isVerseChunk(chunk) || chunk.chapter === undefined) return chunk;
-        const m = /^(\d+)(?:-(\d+))?$/.exec(chunk.verse ?? "");
-        if (!m) return chunk;
-        const start = Number(m[1]);
-        const end = Number(m[2] ?? m[1]);
-        if (end - start + 1 > maxVerses) return chunk;
-        const bookId = chunk.id.split(":")[2];
-        const rows = await store.getVerses(chunk.language, bookId, chunk.chapter, start, end);
-        return rows.length ? buildVerseChunk(chunk.language, bookId, chunk.chapter, rows, { score: chunk.score }) : chunk;
-      })
-    );
+    const out = [...chunks];
+    // Hits of one search share one language; group anyway so a mixed list stays correct.
+    for (const language of new Set(targets.map((t) => t.chunk.language))) {
+      const group = targets.filter((t) => t.chunk.language === language);
+      const rows = await store.getSpans(language, group.map((t) => t.span));
+      group.forEach(({ index, chunk, span }, i) => {
+        if (!rows[i].length) return;
+        out[index] = { ...chunk, ...buildVerseChunk(language, span.bookId, span.chapter, rows[i], { score: chunk.score }) };
+      });
+    }
+    return out;
   } catch (error) {
     console.warn("[scripture] verse store unavailable, keeping vector hits", error);
     return chunks;

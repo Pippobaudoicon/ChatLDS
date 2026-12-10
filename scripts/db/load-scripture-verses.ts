@@ -1,93 +1,76 @@
 /**
- * Load lds-scraper `export-verses` output into `scripture_books` /
- * `scripture_verses` (migration 0013). Idempotent: every row is an upsert on
- * its primary key, so a re-run after a new export only rewrites changed text.
+ * Load lds-scraper `export-verses` output into `scripture_books`,
+ * `scripture_book_names` and `scripture_verses` (migration 0013).
  *
  *   pnpm run db:load-verses -- <dir>   # dir = lds-scraper data/verses
  *
  * Without <dir> it reads $SCRIPTURE_VERSES_DIR, then ../lds-scraper/data/verses.
  * Writes to $DATABASE_URL: run it against production only with approval.
+ *
+ * The export is validated first (scripture-verses-export.ts: no duplicate keys,
+ * book files equal to the bundled copies). Then, for every language that has a
+ * scripture_verses_<language>.jsonl file, rows are upserted and the rows the
+ * export no longer contains are deleted, so the tables mirror the export exactly.
+ * Languages without a file are left untouched. Prints the row counts read back
+ * from the database at the end: compare them with the export.
  */
-import { readFileSync } from "node:fs";
 import path from "node:path";
-import { sql } from "drizzle-orm";
+import { and, count, eq, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { scriptureBooks, scriptureVerses } from "@/lib/db/schema";
+import { scriptureBookNames, scriptureBooks, scriptureVerses } from "@/lib/db/schema";
+import { readVerseExport } from "./scripture-verses-export";
 
 const BATCH = 500;
-
-interface BookJson {
-  book_id: string;
-  volume: string;
-  ord: number;
-  name_eng: string;
-  name_ita: string;
-  chapters: number;
-  abbr_eng: string;
-  abbr_ita: string;
-  aliases: string[];
-}
-
-interface VerseJson {
-  language: string;
-  book_id: string;
-  chapter: number;
-  verse: number;
-  text: string;
-  canonical_key: string;
-  anchor: string;
-  url: string;
-  ref: string;
-  cross_refs?: string[];
-}
-
-function readJsonl<T>(file: string): T[] {
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter((line) => line.trim())
-    .map((line) => JSON.parse(line) as T);
-}
 
 async function main() {
   const dir = path.resolve(
     process.argv[2] ?? process.env.SCRIPTURE_VERSES_DIR ?? path.join(process.cwd(), "..", "lds-scraper", "data", "verses")
   );
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
+  const { books, bookNames, verses } = readVerseExport(dir);
   const db = getDb();
 
-  const books = JSON.parse(readFileSync(path.join(dir, "scripture_books.json"), "utf8")) as BookJson[];
   await db
     .insert(scriptureBooks)
+    .values(books.map((b) => ({ bookId: b.book_id, volume: b.volume, ord: b.ord, chapters: b.chapters })))
+    .onConflictDoUpdate({
+      target: scriptureBooks.bookId,
+      set: { volume: sql`excluded.volume`, ord: sql`excluded.ord`, chapters: sql`excluded.chapters` },
+    });
+  // Names cascade with their book.
+  await db.delete(scriptureBooks).where(notInArray(scriptureBooks.bookId, books.map((b) => b.book_id)));
+
+  await db
+    .insert(scriptureBookNames)
     .values(
-      books.map((b) => ({
-        bookId: b.book_id,
-        volume: b.volume,
-        ord: b.ord,
-        nameEng: b.name_eng,
-        nameIta: b.name_ita,
-        chapters: b.chapters,
-        abbrEng: b.abbr_eng,
-        abbrIta: b.abbr_ita,
-        aliases: b.aliases,
+      bookNames.map((n) => ({
+        bookId: n.book_id,
+        language: n.language,
+        name: n.name,
+        abbreviations: n.abbreviations,
+        aliases: n.aliases,
+        strictAliases: n.strict_aliases,
       }))
     )
     .onConflictDoUpdate({
-      target: scriptureBooks.bookId,
+      target: [scriptureBookNames.bookId, scriptureBookNames.language],
       set: {
-        volume: sql`excluded.volume`,
-        ord: sql`excluded.ord`,
-        nameEng: sql`excluded.name_eng`,
-        nameIta: sql`excluded.name_ita`,
-        chapters: sql`excluded.chapters`,
-        abbrEng: sql`excluded.abbr_eng`,
-        abbrIta: sql`excluded.abbr_ita`,
+        name: sql`excluded.name`,
+        abbreviations: sql`excluded.abbreviations`,
         aliases: sql`excluded.aliases`,
+        strictAliases: sql`excluded.strict_aliases`,
       },
     });
-  console.log(`scripture_books: ${books.length} rows`);
+  await db
+    .delete(scriptureBookNames)
+    .where(
+      notInArray(
+        sql`${scriptureBookNames.language} || '/' || ${scriptureBookNames.bookId}`,
+        bookNames.map((n) => `${n.language}/${n.book_id}`)
+      )
+    );
 
-  for (const language of ["eng", "ita"]) {
-    const rows = readJsonl<VerseJson>(path.join(dir, `scripture_verses_${language}.jsonl`));
+  for (const [language, rows] of verses) {
     for (let i = 0; i < rows.length; i += BATCH) {
       await db
         .insert(scriptureVerses)
@@ -117,7 +100,43 @@ async function main() {
           },
         });
     }
-    console.log(`scripture_verses ${language}: ${rows.length} rows`);
+
+    // Delete what the export no longer has (e.g. a verse renumbered or dropped).
+    const byBook = new Map<string, number[]>();
+    for (const r of rows) byBook.set(r.book_id, [...(byBook.get(r.book_id) ?? []), r.chapter * 1000 + r.verse]);
+    await db
+      .delete(scriptureVerses)
+      .where(and(eq(scriptureVerses.language, language), notInArray(scriptureVerses.bookId, [...byBook.keys()])));
+    for (const [bookId, keys] of byBook) {
+      await db
+        .delete(scriptureVerses)
+        .where(
+          and(
+            eq(scriptureVerses.language, language),
+            eq(scriptureVerses.bookId, bookId),
+            notInArray(sql`${scriptureVerses.chapter} * 1000 + ${scriptureVerses.verse}`, keys)
+          )
+        );
+    }
+  }
+
+  // Counts read back from the database, to compare with the export.
+  const [bookCount] = await db.select({ n: count() }).from(scriptureBooks);
+  console.log(`scripture_books: ${bookCount.n} rows (export ${books.length})`);
+  const nameCounts = await db
+    .select({ language: scriptureBookNames.language, n: count() })
+    .from(scriptureBookNames)
+    .groupBy(scriptureBookNames.language);
+  for (const { language, n } of nameCounts) {
+    console.log(`scripture_book_names ${language}: ${n} rows (export ${bookNames.filter((b) => b.language === language).length})`);
+  }
+  const verseCounts = await db
+    .select({ language: scriptureVerses.language, n: count() })
+    .from(scriptureVerses)
+    .groupBy(scriptureVerses.language);
+  for (const { language, n } of verseCounts) {
+    const exported = verses.get(language)?.length;
+    console.log(`scripture_verses ${language}: ${n} rows (export ${exported ?? "not in this export, left as is"})`);
   }
 }
 

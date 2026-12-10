@@ -7,6 +7,7 @@ import { runSemanticRetrieval } from "../shared/semantic-retrieval";
 import type { RagToolContext } from "../shared/tool-context";
 import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
 import { expandScriptureHits } from "@/lib/scripture/verses";
+import { isVerseTableEnabled } from "@/lib/rag/flags";
 
 const SOURCE_VALUES: SourceType[] = SUPER_SOURCES;
 
@@ -109,7 +110,7 @@ export function createSemanticSearchTool({
       });
 
       // Scripture hits become the exact verse window from the table (whole, numbered).
-      const expanded = await expandScriptureHits(chunks, verseStore ?? getVerseStore());
+      const expanded = isVerseTableEnabled() ? await expandScriptureHits(chunks, verseStore ?? getVerseStore()) : chunks;
       const indexedChunks = await context.claimChunks(expanded, 2);
       onProgress?.({
         phase: "tools",

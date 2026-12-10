@@ -233,13 +233,31 @@ export const scriptureBooks = pgTable("scripture_books", {
   bookId: text("book_id").primaryKey(), // url slug: "zech", "1-ne", "dc"
   volume: text("volume").notNull(), // ot | nt | bofm | dc-testament | pgp
   ord: integer("ord").notNull(),
-  nameEng: text("name_eng").notNull(),
-  nameIta: text("name_ita").notNull(),
   chapters: integer("chapters").notNull(),
-  abbrEng: text("abbr_eng").notNull(),
-  abbrIta: text("abbr_ita").notNull(),
-  aliases: jsonb("aliases").$type<string[]>().notNull().default([]),
 });
+
+// One row per book and language: a new language is new rows, never a new column.
+// The parser reads every name, abbreviation and alias of every language here
+// (src/lib/scripture/scripture_book_names.json is the bundled copy of these rows).
+export const scriptureBookNames = pgTable(
+  "scripture_book_names",
+  {
+    bookId: text("book_id")
+      .notNull()
+      .references(() => scriptureBooks.bookId, { onDelete: "cascade" }),
+    language: text("language").notNull(), // eng | ita | ...
+    name: text("name").notNull(), // "Zechariah" | "Zaccaria"
+    abbreviations: jsonb("abbreviations").$type<string[]>().notNull().default([]), // "Zech."
+    // Normalized lowercase forms the parser matches (name and abbreviations included).
+    aliases: jsonb("aliases").$type<string[]>().notNull().default([]),
+    // Aliases that are also common words ("at", "mosè"): matched only capitalized.
+    strictAliases: jsonb("strict_aliases").$type<string[]>().notNull().default([]),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bookId, table.language] }),
+    index("scripture_book_names_language_idx").on(table.language),
+  ]
+);
 
 export const scriptureVerses = pgTable(
   "scripture_verses",
@@ -280,4 +298,5 @@ export type NewUserMemoryPeriod = typeof userMemoryPeriods.$inferInsert;
 export type PlaySubscription = typeof playSubscriptions.$inferSelect;
 export type NewPlaySubscription = typeof playSubscriptions.$inferInsert;
 export type ScriptureBook = typeof scriptureBooks.$inferSelect;
+export type ScriptureBookName = typeof scriptureBookNames.$inferSelect;
 export type ScriptureVerse = typeof scriptureVerses.$inferSelect;

@@ -1,3 +1,4 @@
+import { BOOK_BY_ID, bookName } from "@/lib/scripture/books";
 import { parseReferences } from "@/lib/scripture/references";
 import type { Language } from "@/lib/types";
 
@@ -35,133 +36,121 @@ interface ScriptureBookDef {
 const CHURCH_SCRIPTURES_BASE =
   "https://www.churchofjesuschrist.org/study/scriptures";
 
-// Focused on the most commonly queried books first, with aliases in ITA/ENG.
-export const SCRIPTURE_BOOKS: ScriptureBookDef[] = [
+// Aliases of the legacy matcher below, most commonly queried books first. Names,
+// chapter counts and volumes come from the shared book data (`@/lib/scripture/books`,
+// the rows of scripture_books / scripture_book_names), so they cannot drift from the
+// verse tables; the new parser (`@/lib/scripture/references`) reads every alias from there.
+const LEGACY_ALIASES: Record<string, string[]> = {
   // ── Book of Mormon ─────────────────────────────────────────────────
-  { volumeSlug: "bofm", bookSlug: "1-ne", canonicalBook: "1 Nefi", maxChapters: 22, aliases: ["1 nefi", "1 nephi", "1 ne", "primo nefi", "first nephi"] },
-  { volumeSlug: "bofm", bookSlug: "2-ne", canonicalBook: "2 Nefi", maxChapters: 33, aliases: ["2 nefi", "2 nephi", "2 ne", "secondo nefi", "second nephi"] },
-  { volumeSlug: "bofm", bookSlug: "jacob", canonicalBook: "Giacobbe", maxChapters: 7, aliases: ["giacobbe", "jacob"] },
-  { volumeSlug: "bofm", bookSlug: "enos", canonicalBook: "Enos", maxChapters: 1, aliases: ["enos"] },
-  { volumeSlug: "bofm", bookSlug: "jarom", canonicalBook: "Jarom", maxChapters: 1, aliases: ["jarom"] },
-  { volumeSlug: "bofm", bookSlug: "omni", canonicalBook: "Omni", maxChapters: 1, aliases: ["omni"] },
-  { volumeSlug: "bofm", bookSlug: "w-of-m", canonicalBook: "Parole di Mormon", maxChapters: 1, aliases: ["parole di mormon", "parole mormon", "words of mormon", "w of m"] },
-  { volumeSlug: "bofm", bookSlug: "mosiah", canonicalBook: "Mosia", maxChapters: 29, aliases: ["mosia", "mosiah"] },
-  { volumeSlug: "bofm", bookSlug: "alma", canonicalBook: "Alma", maxChapters: 63, aliases: ["alma"] },
-  { volumeSlug: "bofm", bookSlug: "hel", canonicalBook: "Helaman", maxChapters: 16, aliases: ["helaman", "hel"] },
-  { volumeSlug: "bofm", bookSlug: "3-ne", canonicalBook: "3 Nefi", maxChapters: 30, aliases: ["3 nefi", "3 nephi", "3 ne", "terzo nefi", "third nephi"] },
-  { volumeSlug: "bofm", bookSlug: "4-ne", canonicalBook: "4 Nefi", maxChapters: 1, aliases: ["4 nefi", "4 nephi", "4 ne", "quarto nefi", "fourth nephi"] },
-  { volumeSlug: "bofm", bookSlug: "morm", canonicalBook: "Mormon", maxChapters: 9, aliases: ["mormon", "morm"] },
-  { volumeSlug: "bofm", bookSlug: "ether", canonicalBook: "Ether", maxChapters: 15, aliases: ["ether", "eter", "etere"] },
-  { volumeSlug: "bofm", bookSlug: "moro", canonicalBook: "Moroni", maxChapters: 10, aliases: ["moroni", "moro"] },
-
+  "1-ne": ["1 nefi", "1 nephi", "1 ne", "primo nefi", "first nephi"],
+  "2-ne": ["2 nefi", "2 nephi", "2 ne", "secondo nefi", "second nephi"],
+  jacob: ["giacobbe", "jacob"],
+  enos: ["enos"],
+  jarom: ["jarom"],
+  omni: ["omni"],
+  "w-of-m": ["parole di mormon", "parole mormon", "words of mormon", "w of m"],
+  mosiah: ["mosia", "mosiah"],
+  alma: ["alma"],
+  hel: ["helaman", "hel"],
+  "3-ne": ["3 nefi", "3 nephi", "3 ne", "terzo nefi", "third nephi"],
+  "4-ne": ["4 nefi", "4 nephi", "4 ne", "quarto nefi", "fourth nephi"],
+  morm: ["mormon", "morm"],
+  ether: ["ether", "eter", "etere"],
+  moro: ["moroni", "moro"],
   // ── Doctrine & Covenants ───────────────────────────────────────────
-  { volumeSlug: "dc-testament", bookSlug: "dc", canonicalBook: "Dottrina e Alleanze", maxChapters: 138, aliases: ["dottrina e alleanze", "dottrina alleanze", "dottrina & alleanze", "d&a", "dea", "d c", "dc", "doctrine and covenants", "d&c"] },
-
+  dc: ["dottrina e alleanze", "dottrina alleanze", "dottrina & alleanze", "d&a", "dea", "d c", "dc", "doctrine and covenants", "d&c"],
   // ── Pearl of Great Price ───────────────────────────────────────────
-  { volumeSlug: "pgp", bookSlug: "moses", canonicalBook: "Mosè", maxChapters: 8, aliases: ["mose", "mosè", "moses"] },
-  { volumeSlug: "pgp", bookSlug: "abr", canonicalBook: "Abrahamo", maxChapters: 5, aliases: ["abrahamo", "abraamo", "abramo", "abraham", "abr"] },
-  { volumeSlug: "pgp", bookSlug: "js-m", canonicalBook: "Joseph Smith—Matteo", maxChapters: 1, aliases: ["joseph smith matteo", "joseph smith matthew", "js-m", "js m"] },
-  { volumeSlug: "pgp", bookSlug: "js-h", canonicalBook: "Joseph Smith—Storia", maxChapters: 1, aliases: ["joseph smith storia", "joseph smith history", "js-h", "js h"] },
-  { volumeSlug: "pgp", bookSlug: "a-of-f", canonicalBook: "Articoli di Fede", maxChapters: 1, aliases: ["articoli di fede", "articles of faith", "a of f"] },
-
+  moses: ["mose", "mosè", "moses"],
+  abr: ["abrahamo", "abraamo", "abramo", "abraham", "abr"],
+  "js-m": ["joseph smith matteo", "joseph smith matthew", "js-m", "js m"],
+  "js-h": ["joseph smith storia", "joseph smith history", "js-h", "js h"],
+  "a-of-f": ["articoli di fede", "articles of faith", "a of f"],
   // ── Official Declarations (end of the D&C) ───────────────────────
-  { volumeSlug: "dc-testament", bookSlug: "od", canonicalBook: "Dichiarazione Ufficiale", maxChapters: 2, aliases: ["dichiarazione ufficiale", "dichiarazioni ufficiali", "official declaration", "official declarations"] },
-
+  od: ["dichiarazione ufficiale", "dichiarazioni ufficiali", "official declaration", "official declarations"],
   // ── Old Testament ──────────────────────────────────────────────────
-  { volumeSlug: "ot", bookSlug: "gen", canonicalBook: "Genesi", maxChapters: 50, aliases: ["genesi", "genesis", "gen"] },
-  { volumeSlug: "ot", bookSlug: "ex", canonicalBook: "Esodo", maxChapters: 40, aliases: ["esodo", "exodus", "ex"] },
-  { volumeSlug: "ot", bookSlug: "lev", canonicalBook: "Levitico", maxChapters: 27, aliases: ["levitico", "leviticus", "lev"] },
-  { volumeSlug: "ot", bookSlug: "num", canonicalBook: "Numeri", maxChapters: 36, aliases: ["numeri", "numbers", "num"] },
-  { volumeSlug: "ot", bookSlug: "deut", canonicalBook: "Deuteronomio", maxChapters: 34, aliases: ["deuteronomio", "deuteronomy", "deut"] },
-  { volumeSlug: "ot", bookSlug: "josh", canonicalBook: "Giosuè", maxChapters: 24, aliases: ["giosue", "giosuè", "joshua", "josh"] },
-  { volumeSlug: "ot", bookSlug: "judg", canonicalBook: "Giudici", maxChapters: 21, aliases: ["giudici", "judges", "judg"] },
-  { volumeSlug: "ot", bookSlug: "ruth", canonicalBook: "Rut", maxChapters: 4, aliases: ["rut", "ruth"] },
-  { volumeSlug: "ot", bookSlug: "1-sam", canonicalBook: "1 Samuele", maxChapters: 31, aliases: ["1 samuele", "1 samuel", "primo samuele", "first samuel"] },
-  { volumeSlug: "ot", bookSlug: "2-sam", canonicalBook: "2 Samuele", maxChapters: 24, aliases: ["2 samuele", "2 samuel", "secondo samuele", "second samuel"] },
-  { volumeSlug: "ot", bookSlug: "1-kgs", canonicalBook: "1 Re", maxChapters: 22, aliases: ["1 re", "1 kings", "primo re", "first kings"] },
-  { volumeSlug: "ot", bookSlug: "2-kgs", canonicalBook: "2 Re", maxChapters: 25, aliases: ["2 re", "2 kings", "secondo re", "second kings"] },
-  { volumeSlug: "ot", bookSlug: "1-chr", canonicalBook: "1 Cronache", maxChapters: 29, aliases: ["1 cronache", "1 chronicles", "primo cronache", "first chronicles"] },
-  { volumeSlug: "ot", bookSlug: "2-chr", canonicalBook: "2 Cronache", maxChapters: 36, aliases: ["2 cronache", "2 chronicles", "secondo cronache", "second chronicles"] },
-  { volumeSlug: "ot", bookSlug: "ezra", canonicalBook: "Esdra", maxChapters: 10, aliases: ["esdra", "ezra"] },
-  { volumeSlug: "ot", bookSlug: "neh", canonicalBook: "Neemia", maxChapters: 13, aliases: ["neemia", "nehemiah", "neh"] },
-  { volumeSlug: "ot", bookSlug: "esth", canonicalBook: "Ester", maxChapters: 10, aliases: ["ester", "esther", "esth"] },
-  { volumeSlug: "ot", bookSlug: "job", canonicalBook: "Giobbe", maxChapters: 42, aliases: ["giobbe", "job"] },
-  { volumeSlug: "ot", bookSlug: "ps", canonicalBook: "Salmi", maxChapters: 150, aliases: ["salmi", "salmo", "psalms", "psalm", "ps"] },
-  { volumeSlug: "ot", bookSlug: "prov", canonicalBook: "Proverbi", maxChapters: 31, aliases: ["proverbi", "proverbs", "prov"] },
-  { volumeSlug: "ot", bookSlug: "eccl", canonicalBook: "Ecclesiaste", maxChapters: 12, aliases: ["ecclesiaste", "ecclesiastes", "eccl"] },
-  { volumeSlug: "ot", bookSlug: "song", canonicalBook: "Cantico dei Cantici", maxChapters: 8, aliases: ["cantico dei cantici", "cantico", "song of solomon", "song"] },
-  { volumeSlug: "ot", bookSlug: "isa", canonicalBook: "Isaia", maxChapters: 66, aliases: ["isaia", "isaiah", "isa"] },
-  { volumeSlug: "ot", bookSlug: "jer", canonicalBook: "Geremia", maxChapters: 52, aliases: ["geremia", "jeremiah", "jer"] },
-  { volumeSlug: "ot", bookSlug: "lam", canonicalBook: "Lamentazioni", maxChapters: 5, aliases: ["lamentazioni", "lamentations", "lam"] },
-  { volumeSlug: "ot", bookSlug: "ezek", canonicalBook: "Ezechiele", maxChapters: 48, aliases: ["ezechiele", "ezekiel", "ezek"] },
-  { volumeSlug: "ot", bookSlug: "dan", canonicalBook: "Daniele", maxChapters: 12, aliases: ["daniele", "daniel", "dan"] },
-  { volumeSlug: "ot", bookSlug: "hosea", canonicalBook: "Osea", maxChapters: 14, aliases: ["osea", "hosea"] },
-  { volumeSlug: "ot", bookSlug: "joel", canonicalBook: "Gioele", maxChapters: 3, aliases: ["gioele", "joel"] },
-  { volumeSlug: "ot", bookSlug: "amos", canonicalBook: "Amos", maxChapters: 9, aliases: ["amos"] },
-  { volumeSlug: "ot", bookSlug: "obad", canonicalBook: "Abdia", maxChapters: 1, aliases: ["abdia", "obadiah", "obad"] },
-  { volumeSlug: "ot", bookSlug: "jonah", canonicalBook: "Giona", maxChapters: 4, aliases: ["giona", "jonah"] },
-  { volumeSlug: "ot", bookSlug: "micah", canonicalBook: "Michea", maxChapters: 7, aliases: ["michea", "micah"] },
-  { volumeSlug: "ot", bookSlug: "nahum", canonicalBook: "Naum", maxChapters: 3, aliases: ["naum", "nahum"] },
-  { volumeSlug: "ot", bookSlug: "hab", canonicalBook: "Abacuc", maxChapters: 3, aliases: ["abacuc", "habakkuk", "hab"] },
-  { volumeSlug: "ot", bookSlug: "zeph", canonicalBook: "Sofonia", maxChapters: 3, aliases: ["sofonia", "zephaniah", "zeph"] },
-  { volumeSlug: "ot", bookSlug: "hag", canonicalBook: "Aggeo", maxChapters: 2, aliases: ["aggeo", "haggai", "hag"] },
-  { volumeSlug: "ot", bookSlug: "zech", canonicalBook: "Zaccaria", maxChapters: 14, aliases: ["zaccaria", "zechariah", "zech"] },
-  { volumeSlug: "ot", bookSlug: "mal", canonicalBook: "Malachia", maxChapters: 4, aliases: ["malachia", "malachi", "mal"] },
-
+  gen: ["genesi", "genesis", "gen"],
+  ex: ["esodo", "exodus", "ex"],
+  lev: ["levitico", "leviticus", "lev"],
+  num: ["numeri", "numbers", "num"],
+  deut: ["deuteronomio", "deuteronomy", "deut"],
+  josh: ["giosue", "giosuè", "joshua", "josh"],
+  judg: ["giudici", "judges", "judg"],
+  ruth: ["rut", "ruth"],
+  "1-sam": ["1 samuele", "1 samuel", "primo samuele", "first samuel"],
+  "2-sam": ["2 samuele", "2 samuel", "secondo samuele", "second samuel"],
+  "1-kgs": ["1 re", "1 kings", "primo re", "first kings"],
+  "2-kgs": ["2 re", "2 kings", "secondo re", "second kings"],
+  "1-chr": ["1 cronache", "1 chronicles", "primo cronache", "first chronicles"],
+  "2-chr": ["2 cronache", "2 chronicles", "secondo cronache", "second chronicles"],
+  ezra: ["esdra", "ezra"],
+  neh: ["neemia", "nehemiah", "neh"],
+  esth: ["ester", "esther", "esth"],
+  job: ["giobbe", "job"],
+  ps: ["salmi", "salmo", "psalms", "psalm", "ps"],
+  prov: ["proverbi", "proverbs", "prov"],
+  eccl: ["ecclesiaste", "ecclesiastes", "eccl"],
+  song: ["cantico dei cantici", "cantico", "song of solomon", "song"],
+  isa: ["isaia", "isaiah", "isa"],
+  jer: ["geremia", "jeremiah", "jer"],
+  lam: ["lamentazioni", "lamentations", "lam"],
+  ezek: ["ezechiele", "ezekiel", "ezek"],
+  dan: ["daniele", "daniel", "dan"],
+  hosea: ["osea", "hosea"],
+  joel: ["gioele", "joel"],
+  amos: ["amos"],
+  obad: ["abdia", "obadiah", "obad"],
+  jonah: ["giona", "jonah"],
+  micah: ["michea", "micah"],
+  nahum: ["naum", "nahum"],
+  hab: ["abacuc", "habakkuk", "hab"],
+  zeph: ["sofonia", "zephaniah", "zeph"],
+  hag: ["aggeo", "haggai", "hag"],
+  zech: ["zaccaria", "zechariah", "zech"],
+  mal: ["malachia", "malachi", "mal"],
   // ── New Testament ──────────────────────────────────────────────────
-  { volumeSlug: "nt", bookSlug: "matt", canonicalBook: "Matteo", maxChapters: 28, aliases: ["matteo", "matthew", "matt"] },
-  { volumeSlug: "nt", bookSlug: "mark", canonicalBook: "Marco", maxChapters: 16, aliases: ["marco", "mark"] },
-  { volumeSlug: "nt", bookSlug: "luke", canonicalBook: "Luca", maxChapters: 24, aliases: ["luca", "luke"] },
-  { volumeSlug: "nt", bookSlug: "john", canonicalBook: "Giovanni", maxChapters: 21, aliases: ["giovanni", "john"] },
-  { volumeSlug: "nt", bookSlug: "acts", canonicalBook: "Atti", maxChapters: 28, aliases: ["atti", "acts"] },
-  { volumeSlug: "nt", bookSlug: "rom", canonicalBook: "Romani", maxChapters: 16, aliases: ["romani", "romans", "rom"] },
-  { volumeSlug: "nt", bookSlug: "1-cor", canonicalBook: "1 Corinzi", maxChapters: 16, aliases: ["1 corinzi", "1 corinthians", "primo corinzi", "first corinthians"] },
-  { volumeSlug: "nt", bookSlug: "2-cor", canonicalBook: "2 Corinzi", maxChapters: 13, aliases: ["2 corinzi", "2 corinthians", "secondo corinzi", "second corinthians"] },
-  { volumeSlug: "nt", bookSlug: "gal", canonicalBook: "Galati", maxChapters: 6, aliases: ["galati", "galatians", "gal"] },
-  { volumeSlug: "nt", bookSlug: "eph", canonicalBook: "Efesini", maxChapters: 6, aliases: ["efesini", "ephesians", "eph"] },
-  { volumeSlug: "nt", bookSlug: "philip", canonicalBook: "Filippesi", maxChapters: 4, aliases: ["filippesi", "philippians", "philip"] },
-  { volumeSlug: "nt", bookSlug: "col", canonicalBook: "Colossesi", maxChapters: 4, aliases: ["colossesi", "colossians", "col"] },
-  { volumeSlug: "nt", bookSlug: "1-thes", canonicalBook: "1 Tessalonicesi", maxChapters: 5, aliases: ["1 tessalonicesi", "1 thessalonians", "primo tessalonicesi", "first thessalonians"] },
-  { volumeSlug: "nt", bookSlug: "2-thes", canonicalBook: "2 Tessalonicesi", maxChapters: 3, aliases: ["2 tessalonicesi", "2 thessalonians", "secondo tessalonicesi", "second thessalonians"] },
-  { volumeSlug: "nt", bookSlug: "1-tim", canonicalBook: "1 Timoteo", maxChapters: 6, aliases: ["1 timoteo", "1 timothy", "primo timoteo", "first timothy"] },
-  { volumeSlug: "nt", bookSlug: "2-tim", canonicalBook: "2 Timoteo", maxChapters: 4, aliases: ["2 timoteo", "2 timothy", "secondo timoteo", "second timothy"] },
-  { volumeSlug: "nt", bookSlug: "titus", canonicalBook: "Tito", maxChapters: 3, aliases: ["tito", "titus"] },
-  { volumeSlug: "nt", bookSlug: "philem", canonicalBook: "Filemone", maxChapters: 1, aliases: ["filemone", "philemon", "philem"] },
-  { volumeSlug: "nt", bookSlug: "heb", canonicalBook: "Ebrei", maxChapters: 13, aliases: ["ebrei", "hebrews", "heb"] },
-  { volumeSlug: "nt", bookSlug: "james", canonicalBook: "Giacomo", maxChapters: 5, aliases: ["giacomo", "james"] },
-  { volumeSlug: "nt", bookSlug: "1-pet", canonicalBook: "1 Pietro", maxChapters: 5, aliases: ["1 pietro", "1 peter", "primo pietro", "first peter"] },
-  { volumeSlug: "nt", bookSlug: "2-pet", canonicalBook: "2 Pietro", maxChapters: 3, aliases: ["2 pietro", "2 peter", "secondo pietro", "second peter"] },
-  { volumeSlug: "nt", bookSlug: "1-jn", canonicalBook: "1 Giovanni", maxChapters: 5, aliases: ["1 giovanni", "1 john", "primo giovanni", "first john"] },
-  { volumeSlug: "nt", bookSlug: "2-jn", canonicalBook: "2 Giovanni", maxChapters: 1, aliases: ["2 giovanni", "2 john", "secondo giovanni", "second john"] },
-  { volumeSlug: "nt", bookSlug: "3-jn", canonicalBook: "3 Giovanni", maxChapters: 1, aliases: ["3 giovanni", "3 john", "terzo giovanni", "third john"] },
-  { volumeSlug: "nt", bookSlug: "jude", canonicalBook: "Giuda", maxChapters: 1, aliases: ["giuda", "jude"] },
-  { volumeSlug: "nt", bookSlug: "rev", canonicalBook: "Apocalisse", maxChapters: 22, aliases: ["apocalisse", "revelation", "rev"] },
-];
-
-// The `book` metadata of the indexed scripture chunks, in English (the Italian one is canonicalBook).
-// Lets the structured lookup filter Pinecone by book instead of downloading every chunk of that chapter number.
-const ENGLISH_BOOK_NAMES: Record<string, string> = {
-  "1-chr": "1 Chronicles", "1-cor": "1 Corinthians", "1-jn": "1 John", "1-kgs": "1 Kings", "1-ne": "1 Nephi",
-  "1-pet": "1 Peter", "1-sam": "1 Samuel", "1-thes": "1 Thessalonians", "1-tim": "1 Timothy",
-  "2-chr": "2 Chronicles", "2-cor": "2 Corinthians", "2-jn": "2 John", "2-kgs": "2 Kings", "2-ne": "2 Nephi",
-  "2-pet": "2 Peter", "2-sam": "2 Samuel", "2-thes": "2 Thessalonians", "2-tim": "2 Timothy", "3-jn": "3 John",
-  "3-ne": "3 Nephi", "4-ne": "4 Nephi", "a-of-f": "Articles of Faith", abr: "Abraham", acts: "Acts", alma: "Alma",
-  amos: "Amos", col: "Colossians", dan: "Daniel", dc: "Doctrine and Covenants", deut: "Deuteronomy",
-  eccl: "Ecclesiastes", enos: "Enos", eph: "Ephesians", esth: "Esther", ether: "Ether", ex: "Exodus",
-  ezek: "Ezekiel", ezra: "Ezra", gal: "Galatians", gen: "Genesis", hab: "Habakkuk", hag: "Haggai", heb: "Hebrews",
-  hel: "Helaman", hosea: "Hosea", isa: "Isaiah", jacob: "Jacob", james: "James", jarom: "Jarom", jer: "Jeremiah",
-  job: "Job", joel: "Joel", john: "John", jonah: "Jonah", josh: "Joshua", "js-h": "Joseph Smith—History",
-  "js-m": "Joseph Smith—Matthew", jude: "Jude", judg: "Judges", lam: "Lamentations", lev: "Leviticus", luke: "Luke",
-  mal: "Malachi", mark: "Mark", matt: "Matthew", micah: "Micah", morm: "Mormon", moro: "Moroni", moses: "Moses",
-  mosiah: "Mosiah", nahum: "Nahum", neh: "Nehemiah", num: "Numbers", obad: "Obadiah", od: "Official Declaration", omni: "Omni",
-  philem: "Philemon", philip: "Philippians", prov: "Proverbs", ps: "Psalms", rev: "Revelation", rom: "Romans",
-  ruth: "Ruth", song: "Song of Solomon", titus: "Titus", "w-of-m": "Words of Mormon", zech: "Zechariah",
-  zeph: "Zephaniah",
+  matt: ["matteo", "matthew", "matt"],
+  mark: ["marco", "mark"],
+  luke: ["luca", "luke"],
+  john: ["giovanni", "john"],
+  acts: ["atti", "acts"],
+  rom: ["romani", "romans", "rom"],
+  "1-cor": ["1 corinzi", "1 corinthians", "primo corinzi", "first corinthians"],
+  "2-cor": ["2 corinzi", "2 corinthians", "secondo corinzi", "second corinthians"],
+  gal: ["galati", "galatians", "gal"],
+  eph: ["efesini", "ephesians", "eph"],
+  philip: ["filippesi", "philippians", "philip"],
+  col: ["colossesi", "colossians", "col"],
+  "1-thes": ["1 tessalonicesi", "1 thessalonians", "primo tessalonicesi", "first thessalonians"],
+  "2-thes": ["2 tessalonicesi", "2 thessalonians", "secondo tessalonicesi", "second thessalonians"],
+  "1-tim": ["1 timoteo", "1 timothy", "primo timoteo", "first timothy"],
+  "2-tim": ["2 timoteo", "2 timothy", "secondo timoteo", "second timothy"],
+  titus: ["tito", "titus"],
+  philem: ["filemone", "philemon", "philem"],
+  heb: ["ebrei", "hebrews", "heb"],
+  james: ["giacomo", "james"],
+  "1-pet": ["1 pietro", "1 peter", "primo pietro", "first peter"],
+  "2-pet": ["2 pietro", "2 peter", "secondo pietro", "second peter"],
+  "1-jn": ["1 giovanni", "1 john", "primo giovanni", "first john"],
+  "2-jn": ["2 giovanni", "2 john", "secondo giovanni", "second john"],
+  "3-jn": ["3 giovanni", "3 john", "terzo giovanni", "third john"],
+  jude: ["giuda", "jude"],
+  rev: ["apocalisse", "revelation", "rev"],
 };
 
-/** Value of the `book` metadata of this selection's chunks in the given indexed language. */
+export const SCRIPTURE_BOOKS: ScriptureBookDef[] = Object.entries(LEGACY_ALIASES).map(([bookSlug, aliases]) => {
+  const book = BOOK_BY_ID.get(bookSlug)!;
+  // canonicalBook: the Italian name, the `book` metadata of the Italian chunks.
+  return { volumeSlug: book.volume, bookSlug, canonicalBook: bookName(bookSlug, "ita"), maxChapters: book.chapters, aliases };
+});
+
+/**
+ * Value of the `book` metadata of this selection's chunks in the given indexed
+ * language: the book's name in that language (scripture_book_names), which is the
+ * name lds-scraper writes into the chunks. Lets the structured lookup filter
+ * Pinecone by book instead of downloading every chunk of that chapter number.
+ */
 export function bookMetadataName(selection: { bookSlug: string; canonicalBook: string }, language: Language): string {
-  return language === "eng" ? ENGLISH_BOOK_NAMES[selection.bookSlug] : selection.canonicalBook;
+  return bookName(selection.bookSlug, language);
 }
 
 function normalize(text: string): string {

@@ -25,7 +25,7 @@ import { preloadReferencedVerses } from "@/lib/scripture/auto-detect";
 import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
-import { retrievalFlagsSignature } from "@/lib/rag/flags";
+import { isVerseTableEnabled, retrievalFlagsSignature } from "@/lib/rag/flags";
 import { prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { badRequestFromZod, chatRequestSchema } from "@/lib/api/validation";
 import {
@@ -485,7 +485,8 @@ export async function POST(req: Request) {
   // ── 6. Build (optionally) RAG-augmented message ───────────────────────────
   // Verses the user names ("Zac 9:9-11", or "dal 9 all'11" after "Zaccaria 9")
   // are preloaded whole and verse-numbered from scripture_verses; tools stay on.
-  if (!hasFixedChunks) {
+  // RAG_VERSE_TABLE off (the default): no preload, as before the verse tables.
+  if (!hasFixedChunks && isVerseTableEnabled()) {
     const preloaded = await latency.phase("versePreload", () =>
       preloadReferencedVerses({
         question,

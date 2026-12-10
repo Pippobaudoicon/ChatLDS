@@ -1,5 +1,5 @@
 {
-  "id": "60127c5c-ab08-446f-8039-41efd49609f9",
+  "id": "857bb1e9-9b7e-4e3a-95ef-9fe64ffb7d50",
   "prevId": "b9015684-20be-45d3-bfdb-9bf894d45e10",
   "version": "7",
   "dialect": "postgresql",
@@ -592,6 +592,96 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.scripture_book_names": {
+      "name": "scripture_book_names",
+      "schema": "",
+      "columns": {
+        "book_id": {
+          "name": "book_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "abbreviations": {
+          "name": "abbreviations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "aliases": {
+          "name": "aliases",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "strict_aliases": {
+          "name": "strict_aliases",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      },
+      "indexes": {
+        "scripture_book_names_language_idx": {
+          "name": "scripture_book_names_language_idx",
+          "columns": [
+            {
+              "expression": "language",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "scripture_book_names_book_id_scripture_books_book_id_fk": {
+          "name": "scripture_book_names_book_id_scripture_books_book_id_fk",
+          "tableFrom": "scripture_book_names",
+          "tableTo": "scripture_books",
+          "columnsFrom": [
+            "book_id"
+          ],
+          "columnsTo": [
+            "book_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scripture_book_names_book_id_language_pk": {
+          "name": "scripture_book_names_book_id_language_pk",
+          "columns": [
+            "book_id",
+            "language"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.scripture_books": {
       "name": "scripture_books",
       "schema": "",
@@ -614,42 +704,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_eng": {
-          "name": "name_eng",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ita": {
-          "name": "name_ita",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "chapters": {
           "name": "chapters",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "abbr_eng": {
-          "name": "abbr_eng",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "abbr_ita": {
-          "name": "abbr_ita",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aliases": {
-          "name": "aliases",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         }
       },
       "indexes": {},

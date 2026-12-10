@@ -1,30 +1,16 @@
-import booksJson from "./books.json";
+import { BOOK_BY_ID, BOOK_NAME_ROWS, bookName } from "./books";
+
+export { bookName } from "./books";
 
 /**
  * Scripture reference parser (multi-reference, punctuation-preserving).
  *
- * Book data (names, Church/CEI/English abbreviations, aliases) comes from
- * lds-scraper `export-verses` (`data/verses/scripture_books.json`), copied to
- * `books.json`. Unlike the legacy `parseScriptureSelection`, this parser keeps
- * `: , . ; -` so "Zaccaria 9,9-11", "Zac 9.9-11", "Alma 32:21,27",
+ * Book names, abbreviations and aliases come from `scripture_book_names.json`
+ * (see `./books`), every language at once: a language with rows there is parsed
+ * with no code change. Unlike the legacy `parseScriptureSelection`, this parser
+ * keeps `: , . ; -` so "Zaccaria 9,9-11", "Zac 9.9-11", "Alma 32:21,27",
  * "Alma 32:21-33:5" and "Mosia 2:17; Giacomo 1:5" all resolve exactly.
  */
-
-export interface ScriptureBook {
-  book_id: string;
-  volume: string;
-  ord: number;
-  name_eng: string;
-  name_ita: string;
-  chapters: number;
-  abbr_eng: string;
-  abbr_ita: string;
-  aliases: string[];
-  strict_aliases: string[];
-}
-
-export const SCRIPTURE_BOOK_LIST = booksJson as ScriptureBook[];
-export const BOOK_BY_ID = new Map(SCRIPTURE_BOOK_LIST.map((book) => [book.book_id, book]));
 
 /**
  * Verses of one chapter. No `start`: the whole chapter. `start` without `end`:
@@ -43,8 +29,8 @@ export interface ParsedReference {
   raw: string;
   /** Offset of `raw` in the input. */
   index: number;
-  /** True when the book was named with an Italian-only alias ("Zac", "Giovanni"), false for English-only, null if shared ("Alma"). */
-  italianAlias: boolean | null;
+  /** The only language whose book names include the alias typed ("Zac" -> "ita", "Zech" -> "eng"); null if shared ("Alma"). */
+  aliasLanguage: string | null;
 }
 
 // ── normalization (length-preserving, so match offsets map back to the input) ──
@@ -94,17 +80,19 @@ function aliasPattern(alias: string): string {
   return out;
 }
 
-const ITALIAN_KEYS = new Set<string>();
-const ENGLISH_KEYS = new Set<string>();
-const ALIAS_TO_BOOK = new Map<string, ScriptureBook>();
+const ALIAS_TO_BOOK = new Map<string, string>();
+const ALIAS_LANGUAGES = new Map<string, Set<string>>();
 const STRICT_KEYS = new Set<string>();
-for (const book of SCRIPTURE_BOOK_LIST) {
-  ITALIAN_KEYS.add(aliasKey(book.name_ita));
-  ITALIAN_KEYS.add(aliasKey(book.abbr_ita));
-  ENGLISH_KEYS.add(aliasKey(book.name_eng));
-  ENGLISH_KEYS.add(aliasKey(book.abbr_eng));
-  for (const alias of book.aliases) ALIAS_TO_BOOK.set(aliasKey(alias), book);
-  for (const alias of book.strict_aliases) STRICT_KEYS.add(aliasKey(alias));
+for (const row of BOOK_NAME_ROWS) {
+  for (const alias of [row.name, ...row.abbreviations, ...row.aliases]) {
+    const key = aliasKey(alias);
+    if (!key) continue;
+    ALIAS_TO_BOOK.set(key, row.book_id);
+    const languages = ALIAS_LANGUAGES.get(key) ?? new Set<string>();
+    languages.add(row.language);
+    ALIAS_LANGUAGES.set(key, languages);
+  }
+  for (const alias of row.strict_aliases) STRICT_KEYS.add(aliasKey(alias));
 }
 
 // Longest alias first, so "1 giovanni" wins over "giovanni" and "joseph smith storia" over "joseph".
@@ -149,30 +137,34 @@ function peek(cur: Cursor, pattern: string): boolean {
 // A number that starts the next book ("2 Nefi"), not a verse of this one.
 const NEXT_BOOK_AHEAD = String.raw`\d+\s*\.?\s*[a-z&]`;
 
-/** Verse (or verse range) after a verse separator; may cross into a later chapter ("21-33:5"). */
-function parseVerseRange(cur: Cursor, chapter: number, spans: VerseSpan[]): void {
+/**
+ * Verse (or verse range) after a verse separator; may cross into a later chapter
+ * ("21-33:5"). `chapterSep` is the separator the reference put between chapter and
+ * verse: a range ends in another chapter only after ":" or that same separator with
+ * no spaces ("Zaccaria 9,9-10,3"), so the "," in "Moroni 10:3-5,32" and
+ * "Matteo 5:3-12, 14" lists one more verse instead.
+ */
+function parseVerseRange(cur: Cursor, chapter: number, spans: VerseSpan[], chapterSep: string): void {
   const start = Number(take(cur, String.raw`(\d{1,3})`)![1]);
   const save = cur.pos;
   if (take(cur, RANGE_SEP)) {
-    const crossChapter = take(cur, String.raw`(\d{1,3})\s*[:.,]\s*(\d{1,3})`);
-    if (crossChapter) {
+    const afterSep = cur.pos;
+    const crossSep = chapterSep === "," || chapterSep === "." ? String.raw`(?:\s*:\s*|[${chapterSep}])` : String.raw`\s*:\s*`;
+    const crossChapter = take(cur, String.raw`(\d{1,3})${crossSep}(\d{1,3})`);
+    if (crossChapter && Number(crossChapter[1]) > chapter) {
       const endChapter = Number(crossChapter[1]);
-      const endVerse = Number(crossChapter[2]);
-      if (endChapter > chapter) {
-        spans.push({ chapter, start });
-        for (let c = chapter + 1; c < endChapter; c += 1) spans.push({ chapter: c });
-        spans.push({ chapter: endChapter, start: 1, end: endVerse });
-        return;
-      }
-      cur.pos = save;
-    } else {
-      const end = take(cur, String.raw`(\d{1,3})(?![\d:])`);
-      if (end && Number(end[1]) >= start) {
-        spans.push({ chapter, start, end: Number(end[1]) });
-        return;
-      }
-      cur.pos = save;
+      spans.push({ chapter, start });
+      for (let c = chapter + 1; c < endChapter; c += 1) spans.push({ chapter: c });
+      spans.push({ chapter: endChapter, start: 1, end: Number(crossChapter[2]) });
+      return;
     }
+    cur.pos = afterSep;
+    const end = take(cur, String.raw`(\d{1,3})(?![\d:])`);
+    if (end && Number(end[1]) >= start) {
+      spans.push({ chapter, start, end: Number(end[1]) });
+      return;
+    }
+    cur.pos = save;
   }
   spans.push({ chapter, start, end: start });
 }
@@ -194,9 +186,9 @@ function parseBody(s: string, pos: number): Body | null {
   let hasVerse = false;
 
   if (peek(cur, VERSE_SEP + String.raw`\d`)) {
-    take(cur, VERSE_SEP);
+    const chapterSep = take(cur, VERSE_SEP)![0].trim().charAt(0);
     hasVerse = true;
-    parseVerseRange(cur, chapter, spans);
+    parseVerseRange(cur, chapter, spans, chapterSep);
     // ", 27" / ", 27-28" / " e 27" (more verses), ", 33:5" (another chapter), "; 3:19" (another chapter)
     for (;;) {
       const save = cur.pos;
@@ -204,11 +196,11 @@ function parseBody(s: string, pos: number): Body | null {
       if (take(cur, String.raw`\s*[,;]\s*`) || take(cur, String.raw`\s+(?:e|and|&)\s+`)) {
         const chapterVerse = take(cur, String.raw`(\d{1,3})\s*:\s*(?=\d)`);
         if (chapterVerse) {
-          parseVerseRange(cur, Number(chapterVerse[1]), spans);
+          parseVerseRange(cur, Number(chapterVerse[1]), spans, ":");
           continue;
         }
         if (s[save] !== ";" && !peek(cur, NEXT_BOOK_AHEAD) && peek(cur, String.raw`\d{1,3}(?![\d.,:]\d)`)) {
-          parseVerseRange(cur, lastChapter, spans);
+          parseVerseRange(cur, lastChapter, spans, chapterSep);
           continue;
         }
       }
@@ -238,16 +230,15 @@ function parseBody(s: string, pos: number): Body | null {
   return { spans, hasVerse, end: cur.pos };
 }
 
-function aliasLanguage(key: string): boolean | null {
-  const ita = ITALIAN_KEYS.has(key);
-  const eng = ENGLISH_KEYS.has(key);
-  if (ita === eng) return null;
-  return ita;
+function aliasLanguage(key: string): string | null {
+  const languages = ALIAS_LANGUAGES.get(key);
+  return languages?.size === 1 ? [...languages][0] : null;
 }
 
 /**
  * Every scripture reference in `text`, in order. Ambiguous short aliases
- * ("Is", "Col", "Mal", "At"…) count only with chapter:verse.
+ * ("Is", "Col", "Mal", "At"…) count only with chapter:verse and a capital
+ * initial, so "at 5:30" (a time) and "is 3:1" are not Acts or Isaiah.
  */
 export function parseReferences(text: string): ParsedReference[] {
   const folded = foldText(text).replace(TITLE_RX, (m) => " ".repeat(m.length));
@@ -255,11 +246,11 @@ export function parseReferences(text: string): ParsedReference[] {
   ALIAS_RX.lastIndex = 0;
   for (let m = ALIAS_RX.exec(folded); m; m = ALIAS_RX.exec(folded)) {
     const key = aliasKey(m[1]);
-    const book = ALIAS_TO_BOOK.get(key);
+    const book = BOOK_BY_ID.get(ALIAS_TO_BOOK.get(key) ?? "");
     if (!book) continue;
     const body = parseBody(folded, m.index + m[0].length);
     if (!body) continue;
-    if (STRICT_KEYS.has(key) && !body.hasVerse) continue;
+    if (STRICT_KEYS.has(key) && (!body.hasVerse || text[m.index] === text[m.index].toLowerCase())) continue;
     const spans = body.spans.filter((span) => span.chapter >= 1 && span.chapter <= book.chapters);
     if (spans.length === 0 || spans.length !== body.spans.length) continue;
     out.push({
@@ -267,7 +258,7 @@ export function parseReferences(text: string): ParsedReference[] {
       spans,
       raw: text.slice(m.index, body.end).trim(),
       index: m.index,
-      italianAlias: aliasLanguage(key),
+      aliasLanguage: aliasLanguage(key),
     });
     ALIAS_RX.lastIndex = body.end;
   }
@@ -279,10 +270,20 @@ export function parseReferences(text: string): ParsedReference[] {
 // "dal 9 all'11 luglio" is a date, not verses.
 const NOT_A_MONTH = String.raw`(?!\s*(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|january|february|march|april|may|june|july|august|september|october|november|december)\b)`;
 
-const FOLLOW_UP_PATTERNS: { rx: RegExp; kind: "range" | "single" | "chapter" }[] = [
-  { rx: new RegExp(String.raw`\b(?:dal|da|from)\s+(?:(?:verso|versetto|verse|v\.)\s*)?(\d{1,3})\s+(?:al|all'|alla|a|fino al|to|through)\s*(?:(?:verso|versetto|verse)\s*)?(\d{1,3})\b` + NOT_A_MONTH), kind: "range" },
-  { rx: /\b(?:versetti|versi|vv\.?|verses)\s*(\d{1,3})\s*(?:-|al|all'|a|to|e|and)\s*(\d{1,3})\b/, kind: "range" },
-  { rx: /\b(?:versetto|verso|verse|v\.)\s*(\d{1,3})\b/, kind: "single" },
+const RANGE_WORD = String.raw`(?:al|all'|alla|a|fino al|to|through)`;
+const VERSES_WORD = String.raw`(?:versetti|versi|vv\.?|verses)`;
+
+// A verse word is required, except in a message that is only the range ("dal 9 all'11?"),
+// so "da 1 a 3 volte al giorno" or "from 2 to 5 years" are not verses.
+const FOLLOW_UP_PATTERNS: { rx: RegExp; kind: "range" | "list" | "single" | "chapter" }[] = [
+  { rx: new RegExp(String.raw`\b(?:${VERSES_WORD}|versetto|verso|verse|v\.)\s*(?:dal|da|from)\s+(\d{1,3})\s+${RANGE_WORD}\s*(\d{1,3})\b` + NOT_A_MONTH), kind: "range" },
+  { rx: new RegExp(String.raw`\b(?:dal|da|from)\s+(?:verso|versetto|verse|v\.)\s*(\d{1,3})\s+${RANGE_WORD}\s*(?:(?:verso|versetto|verse)\s*)?(\d{1,3})\b` + NOT_A_MONTH), kind: "range" },
+  { rx: new RegExp(String.raw`^\W*(?:(?:e|and)\s+)?(?:dal|da|from)\s+(\d{1,3})\s+${RANGE_WORD}\s*(\d{1,3})\W*$`), kind: "range" },
+  { rx: new RegExp(String.raw`\b${VERSES_WORD}\s*(\d{1,3})\s*(?:-|${RANGE_WORD})\s*(\d{1,3})\b`), kind: "range" },
+  // "versi 9 e 11" lists two verses, not 9-11.
+  { rx: new RegExp(String.raw`\b${VERSES_WORD}\s*(\d{1,3})\s*(?:,|e|and|&)\s*(\d{1,3})\b`), kind: "list" },
+  // "verse 3 of the hymn" names another text.
+  { rx: /\b(?:versetto|verso|verse|v\.)\s*(\d{1,3})\b(?!\s+(?:of|del|della|dello|dell'|dei|degli|delle|di)\b)/, kind: "single" },
   { rx: /\b(?:capitolo|chapter)\s+(\d{1,3})\b/, kind: "chapter" },
 ];
 
@@ -296,29 +297,32 @@ export function resolveFollowUpReference(
   previous: ParsedReference | null
 ): ParsedReference | null {
   if (!previous) return null;
-  const folded = foldText(text);
+  const folded = foldText(text).trim();
   const book = BOOK_BY_ID.get(previous.bookId);
   const lastChapter = previous.spans[previous.spans.length - 1]?.chapter;
   if (!book || !lastChapter) return null;
   for (const { rx, kind } of FOLLOW_UP_PATTERNS) {
     const m = rx.exec(folded);
     if (!m || m.index === undefined) continue;
-    let span: VerseSpan;
+    let spans: VerseSpan[];
     if (kind === "chapter") {
-      span = { chapter: Number(m[1]) };
-      if (span.chapter > book.chapters) return null;
+      spans = [{ chapter: Number(m[1]) }];
+      if (spans[0].chapter > book.chapters) return null;
+    } else if (kind === "list") {
+      spans = [m[1], m[2]].map((v) => ({ chapter: lastChapter, start: Number(v), end: Number(v) }));
     } else {
       const start = Number(m[1]);
       const end = kind === "range" ? Number(m[2]) : start;
       if (end < start) return null;
-      span = { chapter: lastChapter, start, end };
+      spans = [{ chapter: lastChapter, start, end }];
     }
+    const index = text.length - text.trimStart().length + m.index;
     return {
       bookId: book.book_id,
-      spans: [span],
-      raw: text.slice(m.index, m.index + m[0].length),
-      index: m.index,
-      italianAlias: previous.italianAlias,
+      spans,
+      raw: text.slice(index, index + m[0].length),
+      index,
+      aliasLanguage: previous.aliasLanguage,
     };
   }
   return null;
@@ -337,14 +341,8 @@ export function lastReferenceIn(messages: string[]): ParsedReference | null {
 
 const CHURCH_SCRIPTURES_BASE = "https://www.churchofjesuschrist.org/study/scriptures";
 
-export function bookName(bookId: string, language: "eng" | "ita"): string {
-  const book = BOOK_BY_ID.get(bookId);
-  if (!book) return bookId;
-  return language === "ita" ? book.name_ita : book.name_eng;
-}
-
 /** "Zaccaria 9:9-11", "Alma 32", "Alma 32:21". */
-export function spanLabel(bookId: string, span: VerseSpan, language: "eng" | "ita", lastVerse?: number): string {
+export function spanLabel(bookId: string, span: VerseSpan, language: string, lastVerse?: number): string {
   const name = bookName(bookId, language);
   if (span.start === undefined) return `${name} ${span.chapter}`;
   const end = span.end ?? lastVerse;
@@ -357,7 +355,7 @@ export function spanLabel(bookId: string, span: VerseSpan, language: "eng" | "it
 export function verseUrl(
   bookId: string,
   chapter: number,
-  language: "eng" | "ita",
+  language: string,
   start?: number,
   end?: number
 ): string {

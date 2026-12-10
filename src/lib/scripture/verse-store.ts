@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import type { CorpusLanguage } from "@/lib/types";
 
 /** One verse, as exported by lds-scraper `export-verses`. */
@@ -15,8 +15,18 @@ export interface VerseRow {
   crossRefs: string[];
 }
 
+/** One chapter span: verses `start`-`end` (inclusive) of a chapter, or the whole chapter. */
+export interface VerseSpan {
+  bookId: string;
+  chapter: number;
+  start?: number;
+  end?: number;
+}
+
 /** Exact verse text by (language, book, chapter, verse range). */
 export interface VerseStore {
+  /** Verses of each span, in span order (one list per span), read in a single query. */
+  getSpans(language: CorpusLanguage, spans: VerseSpan[]): Promise<VerseRow[][]>;
   /** Verses of one chapter in verse order; `start`/`end` bound the range (inclusive). */
   getVerses(language: CorpusLanguage, bookId: string, chapter: number, start?: number, end?: number): Promise<VerseRow[]>;
   /** Verses of `language` rendering any of the canonical (English-numbered) keys, in no particular order. */
@@ -41,7 +51,32 @@ export function createDbVerseStore(): VerseStore {
     };
     return { db: getDb(), t, columns };
   };
+  const spanCondition = (t: Awaited<ReturnType<typeof table>>["t"], span: VerseSpan) =>
+    and(
+      eq(t.bookId, span.bookId),
+      eq(t.chapter, span.chapter),
+      span.start === undefined ? undefined : gte(t.verse, span.start),
+      span.end === undefined ? undefined : lte(t.verse, span.end)
+    );
   return {
+    async getSpans(language, spans) {
+      if (spans.length === 0) return [];
+      const { db, t, columns } = await table();
+      const rows = (await db
+        .select(columns)
+        .from(t)
+        .where(and(eq(t.language, language), or(...spans.map((span) => spanCondition(t, span)))))
+        .orderBy(asc(t.bookId), asc(t.chapter), asc(t.verse))) as VerseRow[];
+      return spans.map((span) =>
+        rows.filter(
+          (row) =>
+            row.bookId === span.bookId &&
+            row.chapter === span.chapter &&
+            (span.start === undefined || row.verse >= span.start) &&
+            (span.end === undefined || row.verse <= span.end)
+        )
+      );
+    },
     async getVerses(language, bookId, chapter, start, end) {
       const { db, t, columns } = await table();
       const rows = await db
@@ -116,12 +151,16 @@ export function createFileVerseStore(dir: string): VerseStore {
     }
     for (const list of byChapter.values()) list.sort((a, b) => a.verse - b.verse);
   };
+  const getVerses = async (language: CorpusLanguage, bookId: string, chapter: number, start?: number, end?: number) => {
+    load(language);
+    return (byChapter.get(`${language}:${bookId}:${chapter}`) ?? []).filter(
+      (row) => (start === undefined || row.verse >= start) && (end === undefined || row.verse <= end)
+    );
+  };
   return {
-    async getVerses(language, bookId, chapter, start, end) {
-      load(language);
-      return (byChapter.get(`${language}:${bookId}:${chapter}`) ?? []).filter(
-        (row) => (start === undefined || row.verse >= start) && (end === undefined || row.verse <= end)
-      );
+    getVerses,
+    async getSpans(language, spans) {
+      return Promise.all(spans.map((s) => getVerses(language, s.bookId, s.chapter, s.start, s.end)));
     },
     async getByCanonicalKeys(language, keys) {
       load(language);
