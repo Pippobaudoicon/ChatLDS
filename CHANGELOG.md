@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.126
+
+- **Scripture passages reach the model whole**: `lookup_scripture_passage` no longer
+  cuts the requested passage at 1200 characters (75% of scripture chunks are longer;
+  "Zaccaria 9:9-11" lost verse 11). Related context and other tools keep the cut.
+  The result lists each passage chunk's verse range with an instruction not to call
+  a verse inside it unavailable. Tool cache key `v: 8`. No API or app change.
+
 ## 0.12.125
 
 - **Release to production** (`development` → `main`): the server enforces the
