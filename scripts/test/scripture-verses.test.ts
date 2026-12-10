@@ -301,13 +301,16 @@ async function main() {
     const toolsWith = (value: string | undefined) => {
       if (value === undefined) delete process.env.RAG_VERSE_TABLE;
       else process.env.RAG_VERSE_TABLE = value;
-      return { tools: Object.keys(createRagTools({ language: "eng", sources: ["scriptures"], topK: 8 })), prompt: buildSystemPrompt() };
+      const tools = createRagTools({ language: "eng", sources: ["scriptures"], topK: 8 });
+      return { tools: Object.keys(tools), prompt: buildSystemPrompt(), lookup: String(tools.lookup_scripture_passage.description) };
     };
     const off = toolsWith(undefined);
     check("flag off (default): no get_verses tool", !off.tools.includes("get_verses") && off.tools.includes("lookup_scripture_passage"), off.tools.join());
     check("flag off: the prompt never names get_verses", !off.prompt.includes("get_verses"));
+    check("R1: flag off: lookup promises no exact verses or crossReferences", !/exact|crossReferences/.test(off.lookup), off.lookup);
     const on = toolsWith("true");
     check("flag on: get_verses registered and described", on.tools.includes("get_verses") && on.prompt.includes("- get_verses:"), on.tools.join());
+    check("R1: flag on: lookup describes exact verses and crossReferences", on.lookup.includes("exact, verse-numbered text") && on.lookup.includes("crossReferences"), on.lookup);
     if (previous === undefined) delete process.env.RAG_VERSE_TABLE;
     else process.env.RAG_VERSE_TABLE = previous;
   }

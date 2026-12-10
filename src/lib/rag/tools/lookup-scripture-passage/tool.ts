@@ -74,6 +74,17 @@ export function toPassagePayload(indexed: IndexedToolChunk[], passageIds: Set<st
   };
 }
 
+/**
+ * What the results hold: with RAG_VERSE_TABLE on, the exact verses and the cited
+ * cross-references come first (when the table has them); off, only vector chunks,
+ * so the model is never promised exact text or \`crossReferences\` it will not get.
+ */
+function resultsSentence(): string {
+  return isVerseTableEnabled()
+    ? "Results start with the exact, verse-numbered text of the reference (when available), then the passage chunks, the exact text of the verses its footnotes cite (`crossReferences` says which verse cites which), and study-help chunks."
+    : "Results hold the passage chunks of the reference, then related chunks: the cross-referenced scripture passages and study-help chunks.";
+}
+
 export interface LookupScripturePassageDeps {
   context: RagToolContext;
   onProgress?: (progress: ChatProgressData) => void;
@@ -95,7 +106,7 @@ export function createLookupScripturePassageTool({
   verseStore,
 }: LookupScripturePassageDeps) {
   return tool({
-    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. Results start with the exact, verse-numbered text of the reference, then the passage chunks, the exact text of the verses its footnotes cite (\`crossReferences\` says which verse cites which), and study-help chunks. Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
+    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. ${resultsSentence()} Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
     inputSchema,
     execute: async ({ reference, language, topK }) => {
       const startedAt = Date.now();

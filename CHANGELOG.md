@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.129
+
+- **`lookup_scripture_passage` description follows `RAG_VERSE_TABLE`**: with the flag
+  off it no longer promises exact verse-numbered text or `crossReferences` (it returns
+  vector passage chunks and related chunks, as in 0.12.126); with the flag on it
+  describes the exact verses and cited cross-references, "when available".
+
 ## 0.12.128
 
 - **Book names per language as rows.** `scripture_books` keeps only `book_id`,

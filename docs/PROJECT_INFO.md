@@ -692,7 +692,8 @@ Notes:
     dropped and replaced by the exact verses the footnotes cite (`fetchCrossRefChunks`,
     result field `crossReferences`, `crossReferencesOmitted` when capped); study-help and
     other non-scripture related chunks stay whole. With `RAG_VERSE_TABLE` off, or no
-    cited verse found, the 0.12.126 behavior is unchanged.
+    cited verse found, the 0.12.126 behavior is unchanged. The tool description follows the flag
+    (0.12.129): only with it on does it promise exact verses and `crossReferences`.
   - `get_verses` (0.12.127) — exact verse-numbered text of explicit references
     (several per call), from `scripture_verses`; one citable chunk per chapter span,
     never truncated, highlight url. Counts as a retrieval tool for the step policy;
