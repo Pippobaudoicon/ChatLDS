@@ -11,8 +11,12 @@ import type { ChatProgressData, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import { expandRelatedContext, filterRelatedToLanguage } from "../shared/related-context";
 import { graphRerank } from "../shared/graph-rerank";
-import { isGraphRerankEnabled } from "@/lib/rag/flags";
-import type { RagToolContext } from "../shared/tool-context";
+import { isGraphRerankEnabled, isVerseTableEnabled, scriptureIndexVersion } from "@/lib/rag/flags";
+import { parseReferences } from "@/lib/scripture/references";
+import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
+import { fetchVerseChunks } from "@/lib/scripture/verses";
+import { fetchCrossRefChunks, passageContextVerses, type CrossRefResult } from "@/lib/scripture/cross-refs";
+import type { IndexedToolChunk, RagToolContext } from "../shared/tool-context";
 
 const inputSchema = z.object({
   reference: z
@@ -47,9 +51,45 @@ interface CachedPassage {
 // The schema's topK maximum: a structured passage is never cut below this (topK only sizes the semantic fill).
 const MAX_PASSAGE_CHUNKS = 30;
 
+/**
+ * Tool payload chunks: the requested passage whole (no 1200-character cut),
+ * related context trimmed as usual, plus the verse ranges the passage covers so
+ * the model never calls a verse inside them unavailable.
+ */
+export function toPassagePayload(indexed: IndexedToolChunk[], passageIds: Set<string>) {
+  const passageVerses = indexed
+    .filter(({ chunk }) => passageIds.has(chunk.id) && chunk.chapter !== undefined && chunk.verse)
+    .map(({ chunk }) => `${chunk.book ?? ""} ${chunk.chapter}:${chunk.verse}`.trim());
+  return {
+    ...(passageVerses.length
+      ? {
+          passageVerses,
+          passageNote:
+            "The requested passage chunks hold the complete text of these verse ranges (their `verse` field). A verse inside a returned range is present in its chunk: never say it is unavailable or missing.",
+        }
+      : {}),
+    chunks: indexed.map(({ chunk, citationIndex }) =>
+      toToolChunk(chunk, citationIndex, { fullText: passageIds.has(chunk.id) })
+    ),
+  };
+}
+
+/**
+ * What the results hold: with RAG_VERSE_TABLE on, the exact verses and the cited
+ * cross-references come first (when the table has them); off, only vector chunks,
+ * so the model is never promised exact text or \`crossReferences\` it will not get.
+ */
+function resultsSentence(): string {
+  return isVerseTableEnabled()
+    ? "Results start with the exact, verse-numbered text of the reference (when available), then the passage chunks, the exact text of the verses its footnotes cite (`crossReferences` says which verse cites which), and study-help chunks."
+    : "Results hold the passage chunks of the reference, then related chunks: the cross-referenced scripture passages and study-help chunks.";
+}
+
 export interface LookupScripturePassageDeps {
   context: RagToolContext;
   onProgress?: (progress: ChatProgressData) => void;
+  /** Exact verse text source; defaults to {@link getVerseStore}. */
+  verseStore?: VerseStore;
 }
 
 /**
@@ -63,9 +103,10 @@ export interface LookupScripturePassageDeps {
 export function createLookupScripturePassageTool({
   context,
   onProgress,
+  verseStore,
 }: LookupScripturePassageDeps) {
   return tool({
-    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. Results may include related cross-reference and study-help chunks. Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
+    description: `Retrieve scripture passages (Bible: Old and New Testament, Book of Mormon, D&C, Pearl of Great Price) by reference or scripture-focused query. Pass the reference in the user's own language (e.g. "Giovanni 3:16" or "John 3:16") and select the matching indexed language ("ita" or "eng"). Book names are matched language-invariantly, so do not translate the reference. ${resultsSentence()} Each passage chunk carries \`notes\` (the footnotes of each verse: cross-references and Topical Guide / Bible Dictionary entries, keyed by verse number) and \`talks\` (the 3 most recent general conference talks citing each verse: "Title | Speaker | YYYY-MM"). \`talks\` is not a complete list: for "which talks cite Alma 7:11", also call search_conference_talks.`,
     inputSchema,
     execute: async ({ reference, language, topK }) => {
       const startedAt = Date.now();
@@ -85,7 +126,8 @@ export function createLookupScripturePassageTool({
       const key = toolResultCacheKey("lookup_scripture_passage", language, {
         reference,
         topK,
-        v: 7,
+        index: scriptureIndexVersion(),
+        v: 8,
       });
       const cached = await getToolResultFromCache<CachedPassage>(key);
 
@@ -136,9 +178,42 @@ export function createLookupScripturePassageTool({
       // the cache read so flipping RAG_GRAPH_RERANK takes effect immediately:
       // cross-references shared by several passage verses float to the top, while
       // the requested passage itself stays pinned in verse order.
-      const finalChunks = isGraphRerankEnabled()
+      const ranked = isGraphRerankEnabled()
         ? graphRerank(passage, relatedContext, { rerankSeeds: false })
         : [...passage, ...relatedContext];
+      // The exact, verse-numbered text of the reference (scripture_verses table)
+      // goes first and is never truncated; the vector chunks keep the per-verse
+      // notes / talks and the non-scripture related context. Not cached: primary-key reads.
+      // RAG_VERSE_TABLE off: vector chunks and graph context only, as before the tables.
+      const store = verseStore ?? getVerseStore();
+      const refs = isVerseTableEnabled() ? parseReferences(reference) : [];
+      const verses = refs.length
+        ? await fetchVerseChunks(refs, language, store).catch((error) => {
+            console.warn("[lookup_scripture_passage] verse store unavailable", error);
+            return null;
+          })
+        : null;
+      // Related scripture = only the verses the footnotes cite (requested verses
+      // first, then the rest of the passage), exact text from the same table.
+      // Whole related chunks stay only for non-scripture sources (study helps…).
+      const crossRefs: CrossRefResult | null = verses?.rows.length
+        ? await fetchCrossRefChunks({
+            primary: verses.rows,
+            secondary: await passageContextVerses(passage, verses.rows, store, language),
+            language,
+            store,
+          }).catch((error) => {
+            console.warn("[lookup_scripture_passage] cross-references unavailable", error);
+            return null;
+          })
+        : null;
+      const passageIds = new Set(passage.map((c) => c.id));
+      // Only when there are cited verses to show instead (an export without
+      // cross_refs, or verses without footnotes, keep the related scripture chunks).
+      const supporting = crossRefs?.chunks.length
+        ? [...ranked.filter((c) => passageIds.has(c.id) || c.source !== "scriptures"), ...crossRefs.chunks]
+        : ranked;
+      const finalChunks = [...(verses?.chunks ?? []), ...supporting];
 
       const indexedChunks = await context.claimChunks(finalChunks, 0);
       onProgress?.({
@@ -154,11 +229,21 @@ export function createLookupScripturePassageTool({
         language,
         cacheHit: !!cached,
         total: indexedChunks.length,
+        ...(crossRefs?.links.length ? { crossReferences: crossRefs.links } : {}),
+        ...(crossRefs?.omitted
+          ? { crossReferencesOmitted: `${crossRefs.omitted} more cross-referenced verses were left out (cap). Use get_verses for any you need.` }
+          : {}),
+        ...(verses?.truncated.length
+          ? { versesTruncated: `Exact verse text was cut at the verse limit for: ${verses.truncated.join("; ")}.` }
+          : {}),
         ...(passageFound && passageFound > MAX_PASSAGE_CHUNKS
           ? { truncated: `The requested passage has at least ${passageFound} chunks; only the first ${MAX_PASSAGE_CHUNKS} are returned. Ask for a narrower chapter or verse range to see the rest.` }
           : {}),
-        chunks: indexedChunks.map(({ chunk, citationIndex }) =>
-          toToolChunk(chunk, citationIndex)
+        // Only the strictly matched passage is sent whole; the semantic fallback is not the requested text.
+        // With the exact verses in front, the passage chunks only add notes/talks and keep the usual cut.
+        ...toPassagePayload(
+          indexedChunks,
+          new Set(passageFound && !verses?.chunks.length ? passage.map((chunk) => chunk.id) : [])
         ),
       };
     },

@@ -21,9 +21,11 @@ import {
 import { getUserPreferences } from "@/lib/db/user-settings";
 import { deriveConversationTitle } from "@/lib/rag/cache";
 import { createRagTools } from "@/lib/rag/tools";
+import { preloadReferencedVerses } from "@/lib/scripture/auto-detect";
+import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
-import { retrievalFlagsSignature } from "@/lib/rag/flags";
+import { isVerseTableEnabled, retrievalFlagsSignature } from "@/lib/rag/flags";
 import { prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { badRequestFromZod, chatRequestSchema } from "@/lib/api/validation";
 import {
@@ -228,7 +230,8 @@ export async function POST(req: Request) {
   // Chunks injected into the user message: only the fixed-chunks regenerate
   // case; otherwise the model populates the source list by calling tools
   // during streaming.
-  const initialChunks: SourceChunk[] = hasFixedChunks ? validatedFixedChunks : [];
+  // Also the exact verses the question names (`preloadReferencedVerses`, below).
+  let initialChunks: SourceChunk[] = hasFixedChunks ? validatedFixedChunks : [];
   const toolChunksUsed: SourceChunk[] = [];
   const retrievalToolEvents: RetrievalToolEvent[] = [];
   let writeProgress: ((progress: ChatProgressData) => void) | null = null;
@@ -480,6 +483,21 @@ export async function POST(req: Request) {
   }
 
   // ── 6. Build (optionally) RAG-augmented message ───────────────────────────
+  // Verses the user names ("Zac 9:9-11", or "dal 9 all'11" after "Zaccaria 9")
+  // are preloaded whole and verse-numbered from scripture_verses; tools stay on.
+  // RAG_VERSE_TABLE off (the default): no preload, as before the verse tables.
+  if (!hasFixedChunks && isVerseTableEnabled()) {
+    const preloaded = await latency.phase("versePreload", () =>
+      preloadReferencedVerses({
+        question,
+        history: modelHistory.filter((m) => m.role === "user").map((m) => m.content),
+        uiLanguage,
+        store: getVerseStore(),
+      })
+    );
+    initialChunks = preloaded.slice(0, maxResponseSources);
+  }
+
   // In the default flow `initialChunks` is empty and the model is expected to
   // call a retrieval tool. The regenerate-with-fixed-chunks path injects
   // pre-selected context up front.

@@ -73,6 +73,31 @@ export function isLanguageRoutingEnabled(): boolean {
 }
 
 /**
+ * Which scripture vector namespace the retriever reads: `v1` (default) is the
+ * `scriptures` namespace (~400-token chunks, verses not numbered); `v2` is
+ * `scriptures_v2` (numbered 3-5 verse windows, lds-scraper `chunk-verses`).
+ * Set `RAG_SCRIPTURE_INDEX=v2` only once `scriptures_v2` is ingested in the
+ * active vector backend. Chunk ids keep the `scriptures:` prefix in both.
+ */
+export function scriptureIndexVersion(): "v1" | "v2" {
+  return process.env.RAG_SCRIPTURE_INDEX?.trim().toLowerCase() === "v2" ? "v2" : "v1";
+}
+
+/**
+ * Exact verse text from the scripture_verses tables (migration 0013): the verse
+ * preload, the get_verses tool, the exact verses and footnote cross-references in
+ * lookup_scripture_passage, and exact verse windows for semantic scripture hits.
+ *
+ * Default: OFF, which is the behavior before the tables (vector chunks only).
+ * Set `RAG_VERSE_TABLE=true` only after `db:migrate` + `db:load-verses` and the
+ * row-count check (runbook in docs/PROJECT_INFO.md); set it back to false as the
+ * kill-switch. Not part of the cache signature: no cached payload depends on it.
+ */
+export function isVerseTableEnabled(): boolean {
+  return envBool(process.env.RAG_VERSE_TABLE, false);
+}
+
+/**
  * Compact signature of retrieval flags used in cache keys. Retrieval caches
  * must vary with these flags, otherwise toggling routing / rerank / multi-query
  * / diversity would keep serving stale results until the cache TTL expires.
@@ -82,5 +107,5 @@ export function isLanguageRoutingEnabled(): boolean {
 export function retrievalFlagsSignature(): string {
   return `lr${isLanguageRoutingEnabled() ? 1 : 0}rr${
     isRerankEnabled() ? 1 : 0
-  }mq${isMultiQueryEnabled() ? 1 : 0}mmr${isDiversityEnabled() ? 1 : 0}`;
+  }mq${isMultiQueryEnabled() ? 1 : 0}mmr${isDiversityEnabled() ? 1 : 0}si${scriptureIndexVersion()}`;
 }

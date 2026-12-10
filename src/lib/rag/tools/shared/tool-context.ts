@@ -36,6 +36,8 @@ export interface RagToolContext {
   claimChunks(chunks: SourceChunk[], priority: number): Promise<IndexedToolChunk[]>;
   /** Run a tool execution as part of the current round. `claimChunks` waits for every tracked call. */
   trackCall<T>(run: () => Promise<T>): Promise<T>;
+  /** Citation index of a chunk already in the turn's context (preloaded or claimed), if any. */
+  citationIndexOf(chunkId: string): number | undefined;
 }
 
 export interface CreateRagToolContextOptions {
@@ -117,6 +119,10 @@ export function createRagToolContext(
         waiting.push({ chunks, priority, resolve });
         flush();
       });
+    },
+    citationIndexOf(chunkId) {
+      const i = live.findIndex((chunk) => chunk.id === chunkId);
+      return i >= 0 ? i + 1 : undefined;
     },
     async trackCall(run) {
       inFlight += 1;

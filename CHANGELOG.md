@@ -1,5 +1,89 @@
 # Changelog
 
+## 0.12.129
+
+- **`lookup_scripture_passage` description follows `RAG_VERSE_TABLE`**: with the flag
+  off it no longer promises exact verse-numbered text or `crossReferences` (it returns
+  vector passage chunks and related chunks, as in 0.12.126); with the flag on it
+  describes the exact verses and cited cross-references, "when available".
+
+## 0.12.128
+
+- **Book names per language as rows.** `scripture_books` keeps only `book_id`,
+  `volume`, `ord`, `chapters`; names, abbreviations and aliases move to the new
+  `scripture_book_names` (PK `book_id`+`language`, FK to `scripture_books`, index on
+  `language`; plus `strict_aliases`, the aliases matched only capitalized). Migration
+  0013 is regenerated in place (never deployed). The bundled
+  `src/lib/scripture/scripture_books.json` / `scripture_book_names.json` (replacing
+  `books.json`) are the same rows: the parser, the legacy matcher (`SCRIPTURE_BOOKS`,
+  `bookMetadataName`, no more `ENGLISH_BOOK_NAMES`) and verse titles read them, and the
+  loader refuses an export that differs, so a new language is new rows only (steps in
+  PROJECT_INFO §11). `ParsedReference.italianAlias` → `aliasLanguage`.
+- **`RAG_VERSE_TABLE`** (default off): the whole verse-table path — preload,
+  `get_verses` (tool and prompt line), exact verses and cited cross-references in
+  `lookup_scripture_passage`, exact semantic windows. Off = 0.12.126 behavior; turn on
+  only after migrate → load → count check (runbook in PROJECT_INFO §11).
+- **`get_verses` falls back to `lookup_scripture_passage`** inside the same call when
+  the table gives no verse (missing, empty, half loaded, DB error), since the turn has
+  one tool round; and says "Already in the Context as [n]" when the preload already
+  holds the verses instead of returning an empty result.
+- **Bounded verse reads**: at most 8 chapter spans per call, read in one query
+  (`VerseStore.getSpans`); semantic expansion reads all hits in one query; the preload
+  gives up after 1.5 s. A message such as "Salmi 1:1-150:6; Isaia 1:1-66:24; …" made
+  467 parallel Neon queries before.
+- **Parser fixes**: "Alma 32:21-23, 27" no longer fails after a range; strict aliases
+  ("At", "Is") need a capital, so "at 5:30" is not Acts 5:30; follow-ups need a verse
+  word ("da 1 a 3 volte al giorno", "from 2 to 5 years" are not verses) and
+  "versetti 9 e 11" is a list, not 9-11.
+- **Semantic verse windows keep their enrichment** (summary, topics, entities, notes,
+  citing talks, references); related scripture chunks are dropped in the lookup only
+  when at least one cited verse replaces them.
+- **Loader**: refuses duplicate primary keys (OD 2:11 was exported twice) and book files
+  different from the bundled copy; discovers languages from the
+  `scripture_verses_<lang>.jsonl` files; deletes rows the export no longer has; prints
+  the counts read back from the database.
+
+## 0.12.127
+
+- **Exact verses for explicit references** (fixes "Zaccaria 9:9-11" answering
+  without verse 11). New `scripture_books` / `scripture_verses` tables (migration
+  `0013_scripture_verses.sql`, loaded by `pnpm run db:load-verses` from lds-scraper
+  `export-verses`), a punctuation-aware multi-reference parser
+  (`src/lib/scripture/references.ts`: "Zac 9,9-11", "Alma 32:21,27",
+  "Alma 32:21-33:5", "Mosia 2:17; Giacomo 1:5", "JS—S 1:15-17", follow-ups such as
+  "dal 9 all'11"), a `get_verses` tool, and a preload: verses named in the message
+  reach the model whole and numbered before any tool call. `lookup_scripture_passage`
+  puts the exact verses first (its passage chunks then keep the 1200-character cut). Verse chunks are never cut at 1200 characters and
+  cite `?lang=ita&id=p9-p11#p9`. Offline eval: 50/50 references complete
+  (v1 path: 28/50).
+- **`RAG_SCRIPTURE_INDEX=v2`** (default `v1`) reads scripture vectors from the
+  verse-window namespace `scriptures_v2` (lds-scraper `chunk-verses`). Flip only
+  after that namespace is ingested.
+- **Native apps:** no change needed. Verse sources keep the scripture id shape
+  (`scriptures:<lang>:<slug>:<ch>:<a-b>:verses`) and the usual fields; the new
+  `get_verses` tool name only appears in progress events, which the apps do not
+  branch on.
+- **Cross-references as cited verses.** lds-scraper `export-verses` now writes each
+  verse's footnote targets (`cross_refs`, canonical keys; new `scripture_verses.cross_refs`
+  jsonb column in migration 0013). `lookup_scripture_passage` no longer attaches up to 24
+  whole related scripture chunks: it resolves the footnotes of the requested verses
+  first, then of the rest of the passage, in the passage language, and sends only the
+  cited verses (exact, numbered; cap 16 verses / 4000 characters) plus a
+  `crossReferences` list ("Zaccaria 9:9 → Matteo 21:4, …"). Non-scripture related
+  chunks (study helps) stay whole. Offline estimate on 8 reference questions
+  (`pnpm run eval:verse-tokens`): lookup payload ≈123k → 34k tokens (−72%).
+- **Semantic scripture hits expand to their exact window**: a scripture hit of at most 8
+  verses (all `scriptures_v2` windows) is replaced by its numbered verse text from the
+  table; wider v1 chunks are unchanged.
+
+## 0.12.126
+
+- **Scripture passages reach the model whole**: `lookup_scripture_passage` no longer
+  cuts the requested passage at 1200 characters (75% of scripture chunks are longer;
+  "Zaccaria 9:9-11" lost verse 11). Related context and other tools keep the cut.
+  The result lists each passage chunk's verse range with an instruction not to call
+  a verse inside it unavailable. Tool cache key `v: 8`. No API or app change.
+
 ## 0.12.125
 
 - **Release to production** (`development` → `main`): the server enforces the
