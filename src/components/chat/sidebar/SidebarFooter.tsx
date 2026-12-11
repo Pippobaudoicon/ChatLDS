@@ -49,6 +49,8 @@ export function SidebarFooter({
       <div className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1">
         {isGuest ? (
           // Sign up lives only in the chat guest banner; here, as in the top bar, just Log in.
+          // A full page load on purpose, like the top bar's (see AppShell).
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
           <a
             href="/sign-in"
             className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"

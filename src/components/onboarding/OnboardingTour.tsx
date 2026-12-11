@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { Popover } from "@base-ui/react/popover";
@@ -116,9 +116,7 @@ export function OnboardingTour() {
   const signedIn = authLoaded && !!isSignedIn;
   const userId = user?.id;
   const userIdRef = useRef(userId);
-  userIdRef.current = userId;
   const signedInRef = useRef(signedIn);
-  signedInRef.current = signedIn;
 
   const [running, setRunning] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,6 +127,12 @@ export function OnboardingTour() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  // Signing in (or switching user) invalidates the loaded prefs until they reload.
+  const [prefsOwner, setPrefsOwner] = useState({ signedIn, userId });
+  if (prefsOwner.signedIn !== signedIn || prefsOwner.userId !== userId) {
+    setPrefsOwner({ signedIn, userId });
+    if (signedIn) setPrefsLoaded(false);
+  }
   // The tour anchors to the composer, which only exists once the user has given
   // the sensitive-data consent (ChatInterface shows the consent card instead).
   const [consented, setConsented] = useState(false);
@@ -144,7 +148,13 @@ export function OnboardingTour() {
   const startedAuto = useRef(false);
   const previousFocus = useRef<HTMLElement | null>(null);
 
-  indexRef.current = index;
+  // Latest values for callbacks and effects; a layout effect so they are current
+  // before any passive effect or event sees this render.
+  useLayoutEffect(() => {
+    userIdRef.current = userId;
+    signedInRef.current = signedIn;
+    indexRef.current = index;
+  });
 
   const cancelStepSave = useCallback(() => {
     if (stepTimer.current) {
@@ -300,7 +310,6 @@ export function OnboardingTour() {
   // Load persisted prefs once.
   useEffect(() => {
     if (!signedIn) return;
-    setPrefsLoaded(false);
     persistedStatus.current = "pending";
     startedAuto.current = false;
     let cancelled = false;

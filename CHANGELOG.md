@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.12.131
+
+- **Quiet build log.** `pnpm run check` (what Vercel runs before `next build`) prints
+  no warnings and no error stacks. No intended behavior change.
+  - **Lint: 26 warnings to 0**, fixed rather than disabled. The React Compiler rules and
+    `no-html-link-for-pages` are errors again (the `eslint.config.mjs` overrides are gone).
+    - `ChatMessage`: the "paused" and "after tool" indicators are derived during render
+      (no ref writes or synchronous `setState` in effects); feedback buttons take
+      `hasConversation` (from `resolvedConversationId` state) instead of reading
+      `conversationIdRef` while rendering.
+    - `useMessageFeedback`: `setFeedbackFollowUp` resets the countdown itself instead of
+      an effect doing it after the render.
+    - `VoiceChat`: a session `error` resets the button state when the status arrives;
+      the effect only disconnects and releases the mic.
+    - `LanguageProvider`, `SearchPageClient` (stored sources, `?q=`) and `EmptySuggestions`
+      read browser values with `useSyncExternalStore` (server snapshot on SSR and
+      hydration, as before). Search saves the source pick when it is made.
+    - `AppShell` (navigation pending) and `OnboardingTour` (prefs reload) reset state on
+      path/user change during render; the tour's latest-value refs update in a layout effect.
+    - `InstallPrompt`: copy and platform are set together with `visible` (nothing renders
+      before), and the redundant `isStandalone` state is gone.
+    - The two guest "Log in" `<a href="/sign-in">` links keep the full page load, with a
+      commented disable: `<Link>` would turn sign-in into a client-side transition.
+  - **Tests: no expected-error noise.** `captureConsole()` (`scripts/test/capture-console.ts`)
+    captures the logs of deliberate failures in `language-policy`, `scripture-verses` and
+    `play-billing`, and the tests now assert those logs. The slow-Google stub answers at 4s
+    instead of 6s (still past the 3s cutoff) so its late failure is captured too.
+
 ## 0.12.130
 
 - **`db:load-verses -- <dir>` works**: pnpm forwards the `--` separator to the script,

@@ -82,18 +82,32 @@ export function VoiceChat({ language }: { language: UiLanguage }) {
     }
   };
 
+  // A session error ends the call: reset the button state as the status
+  // arrives (the effect below disconnects and releases the mic).
+  const [seenStatus, setSeenStatus] = useState(status);
+  if (seenStatus !== status) {
+    setSeenStatus(status);
+    if (status === "error") {
+      setStarting(false);
+      setActive(false);
+    }
+  }
+
   // Feed the mic to the session once it is ready.
   useEffect(() => {
     if (status === "connected" && streamRef.current && !capturingRef.current) {
       capturingRef.current = true;
       startAudioCapture(streamRef.current);
     }
-    if (status === "error") stop();
+    if (status === "error") {
+      disconnect();
+      releaseStream();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
   // Unmount: the hook disposes its own session; hook controls throw by now, so only release our stream.
-  useEffect(() => releaseStream, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => releaseStream, []);
 
   const label =
     status === "connecting" || (active && status !== "connected")

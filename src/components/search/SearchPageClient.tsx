@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUpIcon,
   ArrowUpRightIcon,
@@ -70,6 +70,11 @@ function arraysEqual(a: SourceType[], b: SourceType[]): boolean {
   const sortedB = [...b].sort();
   return sortedA.every((value, index) => value === sortedB[index]);
 }
+
+// Read on each render; nothing to subscribe to (picks go through state).
+const subscribeNever = () => () => {};
+const readStoredSourcesRaw = () => window.localStorage.getItem("chat:sources");
+const readUrlQuery = () => new URLSearchParams(window.location.search).get("q");
 
 function validStoredSources(value: string | null): SourceType[] | null {
   if (!value) return null;
@@ -186,8 +191,17 @@ export function SearchPageClient() {
   const { language } = useLanguage();
   const text = uiText(language);
   const searchText = text.search;
-  const [query, setQuery] = useState("");
-  const [sources, setSources] = useState<SourceType[]>(DEFAULT_SOURCES);
+  // Until the user types or picks one, the query is the page's ?q= (read after
+  // hydration, like the stored sources).
+  const urlQuery = useSyncExternalStore(subscribeNever, readUrlQuery, () => null);
+  const [editedQuery, setQuery] = useState<string | null>(null);
+  const query = editedQuery ?? urlQuery ?? "";
+  // The stored pick is read after hydration (the server renders the default),
+  // then the user's picks this visit take over and are saved as they happen.
+  const storedSourcesRaw = useSyncExternalStore(subscribeNever, readStoredSourcesRaw, () => null);
+  const storedSources = useMemo(() => validStoredSources(storedSourcesRaw), [storedSourcesRaw]);
+  const [pickedSources, setPickedSources] = useState<SourceType[] | null>(null);
+  const sources = pickedSources ?? storedSources ?? DEFAULT_SOURCES;
   const [topK, setTopK] = useState<(typeof TOP_K_OPTIONS)[number]>(10);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -205,13 +219,9 @@ export function SearchPageClient() {
   }, [isSuperActive, language, searchText.superCorpus, sources]);
 
   useEffect(() => {
-    const stored = validStoredSources(window.localStorage.getItem("chat:sources"));
-    if (stored) setSources(stored);
-
-    const params = new URLSearchParams(window.location.search);
-    const initialQuery = params.get("q");
+    const initialQuery = readUrlQuery();
     if (initialQuery) {
-      setQuery(initialQuery);
+      const stored = validStoredSources(readStoredSourcesRaw());
       void runSearch(initialQuery, stored ?? DEFAULT_SOURCES, topK, false);
     }
 
@@ -222,9 +232,10 @@ export function SearchPageClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    window.localStorage.setItem("chat:sources", JSON.stringify(sources));
-  }, [sources]);
+  function setSources(next: SourceType[]) {
+    setPickedSources(next);
+    window.localStorage.setItem("chat:sources", JSON.stringify(next));
+  }
 
   function toggleSource(source: SourceType) {
     if (sources.includes(source)) {

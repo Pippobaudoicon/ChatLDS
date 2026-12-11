@@ -1071,14 +1071,19 @@ Reference template: `.env.example`.
 - Lint: `pnpm run lint` (ESLint 9 flat config in `eslint.config.mjs`:
   `eslint-config-next` core-web-vitals + typescript; Next 16 has no `next lint`;
   generated `.next/` and `.vercel/` output is ignored).
-  `react-hooks/set-state-in-effect`, `react-hooks/refs` and
-  `@next/next/no-html-link-for-pages` are downgraded to warnings for existing
-  code (21 warnings as of 0.12.60, none from other rules); promote them back to
-  errors once the warnings are gone. `no-unused-vars` ignores rest siblings
+  Lint is warning-free (0.12.131): the React Compiler rules
+  (`react-hooks/set-state-in-effect`, `react-hooks/refs`) and
+  `@next/next/no-html-link-for-pages` are errors again, as in `eslint-config-next`.
+  The two guest "Log in" links (`AppShell`, `SidebarFooter`) stay plain
+  `<a href="/sign-in">` (a full page load) behind a commented disable.
+  `no-unused-vars` ignores rest siblings
   (`{ id: _id, ...rest }`). Any override of
   a plugin rule must use the same `files` glob as `eslint-config-next`
   (`**/*.{js,jsx,mjs,ts,tsx,mts,cts}`), or ESLint crashes on other files (e.g. `.cjs`).
-- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence).
+- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence). Tests
+  that drive an expected failure wrap it in `captureConsole()`
+  (`scripts/test/capture-console.ts`) and assert the log line, so the Vercel build
+  log shows no expected-error stacks.
 - Full check: `pnpm run check` = typecheck + lint + test.
 - CI (no GitHub Actions, everything free): `vercel.json` sets
   `buildCommand: "pnpm run check && pnpm run build"`, so every Vercel deployment
