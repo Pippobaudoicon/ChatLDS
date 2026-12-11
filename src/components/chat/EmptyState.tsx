@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowUpRightIcon } from "lucide-react";
 import type { UiLanguage } from "@/lib/types";
 import { uiText } from "./i18n";
 
 const SUGGESTION_COUNT = 3;
+
+const subscribeNever = () => () => {};
 
 function pickRandomSuggestions(options: string[], count: number) {
   if (options.length <= count) {
@@ -54,14 +56,15 @@ export function EmptySuggestions({
     [text.empty.suggestions]
   );
 
-  // Keep the first server/client render deterministic, then randomize on mount.
-  const [suggestions, setSuggestions] = useState<string[]>(() =>
-    options.slice(0, SUGGESTION_COUNT)
-  );
-
-  useEffect(() => {
-    setSuggestions(pickRandomSuggestions(options, SUGGESTION_COUNT));
-  }, [options]);
+  // Keep the server and hydration render deterministic, then randomize once on
+  // the client (again whenever the language changes the options).
+  const isClient = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const [shuffled, setShuffled] = useState<{ options: string[]; picks: string[] } | null>(null);
+  if (isClient && shuffled?.options !== options) {
+    setShuffled({ options, picks: pickRandomSuggestions(options, SUGGESTION_COUNT) });
+  }
+  const suggestions =
+    shuffled?.options === options ? shuffled.picks : options.slice(0, SUGGESTION_COUNT);
 
   return (
     <div className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">

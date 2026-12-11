@@ -19,6 +19,7 @@ import {
   type RoutingModelRequest,
 } from "@/lib/rag/language-routing";
 import { buildSystemPrompt, buildUserMessage } from "@/lib/rag/system-prompt";
+import { captureConsole } from "./capture-console";
 
 let failures = 0;
 function check(label: string, cond: boolean, detail = "") {
@@ -145,8 +146,15 @@ async function main() {
         ? "throw"
         : { inputLanguageCode: "it", inputLanguageName: "Italian", searchQuery: "faith in Jesus Christ" }
     );
-    const r = await routeQueryLanguage("Cos'è la fede in Gesù Cristo?", { indexLanguage: "eng", call });
+    const { result: r, logged } = await captureConsole(() =>
+      routeQueryLanguage("Cos'è la fede in Gesù Cristo?", { indexLanguage: "eng", call })
+    );
     check("primary failure -> exactly one fallback call (2 total)", requests.length === 2);
+    check(
+      "primary failure is logged once, with the error",
+      logged.length === 1 && logged[0].startsWith("Language routing primary model failed") && logged[0].endsWith("structured-output failure"),
+      JSON.stringify(logged)
+    );
     check("fallback uses RAG_ROUTING_FALLBACK_MODEL", requests[1].model === getRoutingFallbackModel() && requests[1].model === "openai/gpt-5.4-mini");
     check("fallback success flagged + recorded as routingModel", r.routingFallbackUsed === true && r.routingModel === getRoutingFallbackModel() && r.searchQuery === "faith in Jesus Christ");
   }
@@ -155,8 +163,17 @@ async function main() {
   {
     const { call, requests } = makeCall(() => "throw");
     const original = "Cos'è la fede in Gesù Cristo?";
-    const r = await routeQueryLanguage(original, { indexLanguage: "eng", call });
+    const { result: r, logged } = await captureConsole(() =>
+      routeQueryLanguage(original, { indexLanguage: "eng", call })
+    );
     check("primary + fallback failure -> exactly 2 calls (no retry loop)", requests.length === 2);
+    check(
+      "both failures are logged",
+      logged.length === 2 &&
+        logged[0].startsWith("Language routing primary model failed") &&
+        logged[1].startsWith("Language routing fallback model failed (openai/gpt-5.4-mini); using original query"),
+      JSON.stringify(logged)
+    );
     check("both fail -> fail open with original query + und", r.translated === false && r.searchQuery === original && r.inputLanguageCode === "und" && r.routingModel === undefined);
   }
 

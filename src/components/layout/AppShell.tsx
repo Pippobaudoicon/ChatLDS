@@ -80,9 +80,12 @@ function AppShellContent({ children }: AppShellProps) {
     return () => window.removeEventListener("app:navigation-start", handleNavigationStart);
   }, []);
 
-  useEffect(() => {
+  // A navigation ends when the path changes.
+  const [settledPathname, setSettledPathname] = useState(pathname);
+  if (settledPathname !== pathname) {
+    setSettledPathname(pathname);
     setNavigationPending(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!navigationPending) return;
@@ -255,6 +258,9 @@ function AppShellContent({ children }: AppShellProps) {
             {/* Sign up lives in the chat guest banner; the top bar keeps only
                 Log in so returning users can reach it on every viewport. */}
             {isSignedOut && (
+              // A full page load on purpose: sign-in starts from a fresh document,
+              // not a client transition out of the guest app. <Link> would change that.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
                 href="/sign-in"
                 className="inline-flex h-8 items-center rounded-full border border-border px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
