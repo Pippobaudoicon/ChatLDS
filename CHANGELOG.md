@@ -27,6 +27,9 @@
     captures the logs of deliberate failures in `language-policy`, `scripture-verses` and
     `play-billing`, and the tests now assert those logs. The slow-Google stub answers at 4s
     instead of 6s (still past the 3s cutoff) so its late failure is captured too.
+  - **Install: no "Ignored build scripts" box.** `pnpm-workspace.yaml` lists
+    `unrs-resolver: false` under `allowBuilds`: its build script was already skipped,
+    now it is a reviewed decision and pnpm stops warning.
 
 ## 0.12.130
 
