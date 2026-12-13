@@ -358,7 +358,7 @@ Read this first before deep code exploration.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
     while the conversation is still generating. Without recorded art. 9
     consent it returns `followUps: []` and makes no model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, one "- " suggestion per line (questions or requests), written in the question's language) and
+    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.

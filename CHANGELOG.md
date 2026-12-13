@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.132
+
+- **On-topic follow-up suggestions.** The suggested next messages under the composer
+  often drifted off the conversation. They were generated from the latest question and
+  the opening of the answer only, with a prompt that asked for variety ("ask for a talk",
+  "tell me more about the second point") and the model's default temperature.
+  - `POST /api/conversations/[id]/follow-ups` now also passes up to 4 earlier messages
+    (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference,
+    topics and summary, 220 chars each), so a short question like "Why?" keeps its topic.
+  - Stricter prompt (`src/lib/chat/follow-ups.ts`): only what the answer or its sources
+    actually say, no new people, scriptures or topics, neutral tone, plain "clarify / go
+    deeper / which scripture / how to apply" suggestions, generic safe ones when the
+    answer is thin; always the user's voice and the conversation's language.
+  - Temperature 0.2. A closing quote of an inner quotation is no longer cut off.
+  - Same model, same once-per-answer cost; the API response is unchanged.
+
 ## 0.12.131
 
 - **Quiet build log.** `pnpm run check` (what Vercel runs before `next build`) prints
