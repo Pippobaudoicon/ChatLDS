@@ -189,6 +189,15 @@ async function main() {
   );
   check("misdetected Italian prompt carries no French answer hint", !/French|\\(fr\\)/i.test(misdetectedMsg));
 
+  // Short name questions ("Chi era Moroni?") detect as `und` and sit under
+  // English instructions: the message must point the model at the Question's
+  // own words, not at the English wrapper, and still assert no language.
+  const shortNameMsg = buildUserMessage("Chi era Moroni?", [], { uiLanguage: "ita" });
+  check("`Chi era Moroni?` detects as und (no hint possible)", detectPromptLanguage("Chi era Moroni?").code === "und");
+  check("message infers the language from the Question's words, not the instructions", /from the words of the Question below, not from these instructions or the sources/.test(shortNameMsg));
+  check("message covers short questions made mostly of names", shortNameMsg.includes("A short question made mostly of names is in the language of its other words"));
+  check("short-name message asserts no detected language", !/Answer in Italian/.test(shortNameMsg));
+
   // ── Chat tools: the main model writes corpus-language arguments ─────────
   // Static wiring: each tool owns the right language policy.
   const semanticSrc = readFileSync("src/lib/rag/tools/semantic-search/tool.ts", "utf8");
@@ -205,6 +214,8 @@ async function main() {
   check("prompt keeps markdown reference links in every language", systemPrompt.includes("In every answer language, whenever you name a scripture reference"));
   check("prompt forbids parenthesized citation markers", systemPrompt.includes("never wrap markers or linked references in parentheses"));
   check("prompt forbids source-language/translation notes", systemPrompt.includes("Do not add notes about the language of the sources"));
+  check("prompt judges the answer language by the question's own words", systemPrompt.includes("judged by the words of the question itself"));
+  check("prompt keeps people who share a name distinct", systemPrompt.includes("When a name belongs to several people or places") && systemPrompt.includes("Captain Moroni"));
   check("route sends sources after each tool step", routeSrc.includes('part.type === "finish-step"'));
 
   check("route no longer overwrites the retrieval cache with the final answer", !routeSrc.includes("setInCache("));
