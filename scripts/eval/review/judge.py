@@ -91,10 +91,13 @@ def sources_block(run):
 def run_cli(cli, prompt):
     with tempfile.TemporaryDirectory() as td:
         pf, of = os.path.join(td, "prompt.txt"), os.path.join(td, "out.txt")
-        open(pf, "w").write(prompt)
-        stdin = open(pf) if cli == "codex" else subprocess.DEVNULL
-        p = subprocess.run(CLIS[cli](pf, of), stdin=stdin, capture_output=True, text=True, timeout=600, cwd=td)
-        txt = open(of).read() if cli == "codex" and os.path.exists(of) else p.stdout
+        with open(pf, "w", encoding="utf-8") as f:
+            f.write(prompt)
+        # Closed before the temp dir is removed: Windows cannot delete an open file.
+        with open(pf, encoding="utf-8") if cli == "codex" else open(os.devnull) as stdin:
+            p = subprocess.run(CLIS[cli](pf, of), stdin=stdin, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=600, cwd=td)
+        txt = open(of, encoding="utf-8").read() if cli == "codex" and os.path.exists(of) else p.stdout
         if p.returncode != 0 and not txt.strip():
             raise RuntimeError(f"{cli} exit {p.returncode}: {p.stderr[-300:]}")
         return txt

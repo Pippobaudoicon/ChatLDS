@@ -49,6 +49,9 @@ for (const flag of ["0", "1"]) {
     check(`${tag}: invitation is not appended to every answer`, prompt.includes("Never append it to every answer."));
     check(`${tag}: style voice adapts the invitation`, prompt.split("\n\nOpening:")[0].includes("(see Personal revelation)"));
     check(`${tag}: pool passages are fetched with ${tool}`, prompt.includes(`fetch them with ${tool} in the same tool round`));
+    check(`${tag}: invitation names prayer and the Holy Ghost`, prompt.includes("the invitation names both prayer and the Holy Ghost"));
+    check(`${tag}: pool passage carries its own [N]`, prompt.includes("the [N] of its own retrieved chunk, never another chunk's marker"));
+    check(`${tag}: D&C 9 is a pattern, not a rule for every decision`, prompt.includes("present it as a pattern for seeking revelation, not as a rule for every decision"));
     check(`${tag}: pool lists every passage in English and Italian`, REVELATION_POOL.every((entry) => prompt.includes(`  - ${entry}: `)));
     check(`${tag}: grounding has no exception and the pool no urls`, !prompt.includes("The only exception") && !prompt.includes("study/scriptures"));
   }

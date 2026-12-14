@@ -761,8 +761,9 @@ Notes:
     John 14:26; English and Italian names): the model fetches at most one or two,
     the closest to the question, with `get_verses` (`lookup_scripture_passage` with
     `RAG_VERSE_TABLE` off) in the same tool round, so they are ordinary cited
-    chunks; a passage not retrieved is never quoted. Each style adapts the
-    invitation in its voice block.
+    chunks carrying their own `[N]`; a passage not retrieved is never quoted,
+    linked or marked. The invitation names both prayer and the Holy Ghost. Each
+    style adapts the invitation in its voice block.
 - The system prompt is composed from a constant CORE (identity + the retrieval,
   grounding, citation, and memory rules above) plus a swappable **response-style**
   block that controls only voice/altitude — never grounding or citations.

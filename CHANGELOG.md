@@ -15,7 +15,13 @@
   question the model fetches at most one or two, the closest, with `get_verses`
   (`lookup_scripture_passage` with `RAG_VERSE_TABLE` off) in the same tool round, so
   they are ordinary retrieved chunks with `[N]` and their url; if it did not fetch
-  one it may still invite prayer but does not quote it. No grounding exception.
+  one it does not quote, link or mark it, and it may still invite prayer. A named pool
+  passage carries the `[N]` of its own chunk, never another's. No grounding exception.
+- The invitation names both prayer and the Holy Ghost. Personal decisions point to
+  James 1:5-6; D&C 9:7-9 (counsel to Oliver Cowdery about translating) is presented as a
+  pattern for seeking revelation, not a rule for every decision.
+- `judge.py` closes the prompt file before removing the temp dir and reads/writes UTF-8,
+  so the codex judge works on Windows.
 - Each style adapts the invitation: Balanced one closing sentence (not an "automatic
   takeaway"), Scholar as the limit of study, Simple as a child's invitation to pray,
   Concise at most one short sentence.
