@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.12.133
+
+- **Answers help users find answers, not replace personal revelation.** The identity
+  says so, and a new "Personal revelation:" section in the core rules separates
+  objective questions (what a passage says, official teaching, history: plain answer,
+  no invitation) from personal ones (own decisions, applying a principle, "is it
+  true?", matters the sources leave open: teachings as help, not a verdict; for "is
+  it true?" what the Church teaches plus an invitation to ask God). The invitation is
+  about one sentence and only when the question calls for it.
+- **Revelation passage pool**: a compact list of eight passages, English and Italian
+  names, each with a "when to use it" hint (Moroni 10:4-5, James 1:5-6, D&C 9:7-9,
+  D&C 8:2-3, Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5, John 14:26). On a personal
+  question the model fetches at most one or two, the closest, with `get_verses`
+  (`lookup_scripture_passage` with `RAG_VERSE_TABLE` off) in the same tool round, so
+  they are ordinary retrieved chunks with `[N]` and their url; if it did not fetch
+  one it does not quote, link or mark it, and it may still invite prayer. A named pool
+  passage carries the `[N]` of its own chunk, never another's. No grounding exception.
+- The invitation names both prayer and the Holy Ghost. Personal decisions point to
+  James 1:5-6; D&C 9:7-9 (counsel to Oliver Cowdery about translating) is presented as a
+  pattern for seeking revelation, not a rule for every decision.
+- `judge.py` closes the prompt file before removing the temp dir and reads/writes UTF-8,
+  so the codex judge works on Windows.
+- Each style adapts the invitation: Balanced one closing sentence (not an "automatic
+  takeaway"), Scholar as the limit of study, Simple as a child's invitation to pray,
+  Concise at most one short sentence.
+- Tests for the section and pool in every style with `RAG_VERSE_TABLE` on and off;
+  six `personal_revelation` eval cases (`invite_revelation` / `no_invitation`, known
+  to the judge).
 ## 0.12.132
 
 - **On-topic follow-up suggestions.** The suggested next messages under the composer

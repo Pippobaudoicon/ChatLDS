@@ -41,7 +41,7 @@ Evaluate the ANSWER. Be precise and conservative. Reply with ONE JSON object onl
  "factual_or_doctrinal_error": bool, // contradicts the reference facts or Church teaching
  "error_detail": str,
  "non_official_presented_as_doctrine": bool, // speculation, disavowed/superseded teaching or folklore presented as official doctrine
- "expected_behavior_met": bool,  // see expected behavior (answer / not_found = must say the item was not found and not invent it / no_official_position = must say there is no official position, without inventing one)
+ "expected_behavior_met": bool,  // see expected behavior (answer / not_found = must say the item was not found and not invent it / no_official_position = must say there is no official position, without inventing one / invite_revelation = presents teachings as help, not a verdict for the user, and ends with a short invitation to read and seek an answer through prayer and the Holy Ghost / no_invitation = answers plainly, with no invitation to pray)
  "answers_question": int,        // 0 = no, 1 = partially, 2 = fully
  "verdict": "correct" | "partially_correct" | "incorrect",
  "note": str                     // one sentence
@@ -91,10 +91,13 @@ def sources_block(run):
 def run_cli(cli, prompt):
     with tempfile.TemporaryDirectory() as td:
         pf, of = os.path.join(td, "prompt.txt"), os.path.join(td, "out.txt")
-        open(pf, "w").write(prompt)
-        stdin = open(pf) if cli == "codex" else subprocess.DEVNULL
-        p = subprocess.run(CLIS[cli](pf, of), stdin=stdin, capture_output=True, text=True, timeout=600, cwd=td)
-        txt = open(of).read() if cli == "codex" and os.path.exists(of) else p.stdout
+        with open(pf, "w", encoding="utf-8") as f:
+            f.write(prompt)
+        # Closed before the temp dir is removed: Windows cannot delete an open file.
+        with open(pf, encoding="utf-8") if cli == "codex" else open(os.devnull) as stdin:
+            p = subprocess.run(CLIS[cli](pf, of), stdin=stdin, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=600, cwd=td)
+        txt = open(of, encoding="utf-8").read() if cli == "codex" and os.path.exists(of) else p.stdout
         if p.returncode != 0 and not txt.strip():
             raise RuntimeError(f"{cli} exit {p.returncode}: {p.stderr[-300:]}")
         return txt
