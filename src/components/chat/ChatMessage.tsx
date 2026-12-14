@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useState } from "react";
 import type { UIMessage } from "ai";
 import {
   CheckIcon,
@@ -56,7 +56,8 @@ interface ChatMessageProps {
   chatProgress: ChatProgressData | null;
   copiedId: string | null;
   expandedDetailsId: string | null;
-  conversationIdRef: MutableRefObject<string | undefined>;
+  /** True once the chat has a persisted conversation (feedback needs one). */
+  hasConversation: boolean;
   /** Regenerated in-session versions for this message, if any. */
   versionsOverride?: AssistantVersion[];
   /** Active version index for this message, if the user has navigated. */
@@ -83,7 +84,7 @@ export function ChatMessage({
   chatProgress,
   copiedId,
   expandedDetailsId,
-  conversationIdRef,
+  hasConversation,
   versionsOverride,
   activeVersionIndex,
   feedback,
@@ -119,48 +120,40 @@ export function ChatMessage({
     isActiveAssistantMessage &&
     isStreaming &&
     status !== "submitted";
-  const [streamHasPaused, setStreamHasPaused] = useState(false);
-  const [toolStatusVisible, setToolStatusVisible] = useState(false);
-  const toolCompletionTextRef = useRef("");
-  const latestMessageTextRef = useRef(messageText);
-  latestMessageTextRef.current = messageText;
+  // Text the stream had when it last went quiet for STREAM_IDLE_INDICATOR_DELAY_MS;
+  // cleared whenever the message (re)activates, so a new stream starts unpaused.
+  const [pausedAtText, setPausedAtText] = useState<string | null>(null);
+  const [pauseTrackedActive, setPauseTrackedActive] = useState(isAssistantActive);
+  if (pauseTrackedActive !== isAssistantActive) {
+    setPauseTrackedActive(isAssistantActive);
+    setPausedAtText(null);
+  }
+  const streamHasPaused = isAssistantActive && (!hasText || pausedAtText === messageText);
 
   useEffect(() => {
-    if (!isAssistantActive) {
-      setStreamHasPaused(false);
-      return;
-    }
-    if (!hasText) {
-      setStreamHasPaused(true);
-      return;
-    }
-
-    setStreamHasPaused(false);
+    if (!isAssistantActive || !hasText) return;
     const timeout = window.setTimeout(
-      () => setStreamHasPaused(true),
+      () => setPausedAtText(messageText),
       STREAM_IDLE_INDICATOR_DELAY_MS
     );
     return () => window.clearTimeout(timeout);
   }, [hasText, isAssistantActive, messageText]);
 
-  useEffect(() => {
-    if (!isAssistantActive || chatProgress?.toolCompleted !== true) {
-      setToolStatusVisible(false);
-      return;
-    }
+  // The "after tool" status shows from a toolCompleted progress update until the
+  // text moves on: snapshot the text whenever progress or activity changes.
+  const [toolSnapshot, setToolSnapshot] = useState({
+    progress: chatProgress,
+    active: isAssistantActive,
+    text: messageText,
+  });
+  if (toolSnapshot.progress !== chatProgress || toolSnapshot.active !== isAssistantActive) {
+    setToolSnapshot({ progress: chatProgress, active: isAssistantActive, text: messageText });
+  }
+  const toolStatusVisible =
+    isAssistantActive &&
+    chatProgress?.toolCompleted === true &&
+    toolSnapshot.text === messageText;
 
-    toolCompletionTextRef.current = latestMessageTextRef.current;
-    setToolStatusVisible(true);
-  }, [chatProgress, isAssistantActive]);
-
-  useEffect(() => {
-    if (
-      toolStatusVisible &&
-      toolCompletionTextRef.current !== messageText
-    ) {
-      setToolStatusVisible(false);
-    }
-  }, [messageText, toolStatusVisible]);
   const selectedFeedback = feedback.feedbackByMessageId[message.id];
   const isComposerOpenForMessage = feedback.feedbackComposer?.messageId === message.id;
   const isFollowUpOpenForMessage =
@@ -239,7 +232,7 @@ export function ChatMessage({
             <MessageAction
               tooltip={text.chat.helpful}
               size="sm"
-              disabled={isSubmittingFeedback || !conversationIdRef.current}
+              disabled={isSubmittingFeedback || !hasConversation}
               className={`h-9 min-w-9 md:h-7 md:min-w-0 cursor-pointer gap-1.5 px-2 text-xs ${
                 selectedFeedback?.value === "up"
                   ? "text-emerald-400"
@@ -264,7 +257,7 @@ export function ChatMessage({
             <MessageAction
               tooltip={text.chat.unhelpful}
               size="sm"
-              disabled={isSubmittingFeedback || !conversationIdRef.current}
+              disabled={isSubmittingFeedback || !hasConversation}
               className={`h-9 min-w-9 md:h-7 md:min-w-0 cursor-pointer gap-1.5 px-2 text-xs ${
                 selectedFeedback?.value === "down"
                   ? "text-rose-400"
@@ -443,7 +436,7 @@ export function ChatMessage({
                     feedback.setFeedbackCommentDraft("");
                   })();
                 }}
-                disabled={isSubmittingFeedback || !conversationIdRef.current}
+                disabled={isSubmittingFeedback || !hasConversation}
               >
                 {text.chat.sendFeedback}
               </Button>

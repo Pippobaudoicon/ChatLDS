@@ -825,7 +825,7 @@ export function ChatInterface({
                   chatProgress={chatProgress}
                   copiedId={copiedId}
                   expandedDetailsId={expandedDetailsId}
-                  conversationIdRef={conversationIdRef}
+                  hasConversation={!!resolvedConversationId}
                   versionsOverride={versionsFor(message.id)}
                   activeVersionIndex={activeVersionIndexFor(message.id)}
                   feedback={feedback}
