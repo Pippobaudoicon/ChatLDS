@@ -358,7 +358,7 @@ Read this first before deep code exploration.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
     while the conversation is still generating. Without recorded art. 9
     consent it returns `followUps: []` and makes no model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, one "- " suggestion per line (questions or requests), written in the question's language) and
+    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
@@ -752,7 +752,7 @@ Notes:
   - careful source-grounded explanations, with length and depth matched to the
     requested style and user instructions,
   - answers help the user find answers and do not replace personal revelation
-    (0.12.130, "Personal revelation:" section): objective questions (what a passage
+    (0.12.133, "Personal revelation:" section): objective questions (what a passage
     says, official teaching, history) get a plain answer; personal ones (own
     decisions, applying a principle, "is it true?") get teachings as help, not a
     verdict, plus a one-sentence invitation to read and pray. For that the prompt
@@ -1084,14 +1084,19 @@ Reference template: `.env.example`.
 - Lint: `pnpm run lint` (ESLint 9 flat config in `eslint.config.mjs`:
   `eslint-config-next` core-web-vitals + typescript; Next 16 has no `next lint`;
   generated `.next/` and `.vercel/` output is ignored).
-  `react-hooks/set-state-in-effect`, `react-hooks/refs` and
-  `@next/next/no-html-link-for-pages` are downgraded to warnings for existing
-  code (21 warnings as of 0.12.60, none from other rules); promote them back to
-  errors once the warnings are gone. `no-unused-vars` ignores rest siblings
+  Lint is warning-free (0.12.131): the React Compiler rules
+  (`react-hooks/set-state-in-effect`, `react-hooks/refs`) and
+  `@next/next/no-html-link-for-pages` are errors again, as in `eslint-config-next`.
+  The two guest "Log in" links (`AppShell`, `SidebarFooter`) stay plain
+  `<a href="/sign-in">` (a full page load) behind a commented disable.
+  `no-unused-vars` ignores rest siblings
   (`{ id: _id, ...rest }`). Any override of
   a plugin rule must use the same `files` glob as `eslint-config-next`
   (`**/*.{js,jsx,mjs,ts,tsx,mts,cts}`), or ESLint crashes on other files (e.g. `.cjs`).
-- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence).
+- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence). Tests
+  that drive an expected failure wrap it in `captureConsole()`
+  (`scripts/test/capture-console.ts`) and assert the log line, so the Vercel build
+  log shows no expected-error stacks.
 - Full check: `pnpm run check` = typecheck + lint + test.
 - CI (no GitHub Actions, everything free): `vercel.json` sets
   `buildCommand: "pnpm run check && pnpm run build"`, so every Vercel deployment
@@ -1144,6 +1149,8 @@ Reference template: `.env.example`.
   book files different from the bundled `src/lib/scripture/*.json`, then upserts and
   deletes the rows the export no longer has (per language that has a
   `scripture_verses_<lang>.jsonl` file), and prints the counts read back from the DB.
+  The directory can also come from `SCRIPTURE_VERSES_DIR` (default
+  `../lds-scraper/data/verses`); the `--` that pnpm forwards is skipped.
 - **Verse-table runbook** (no step runs at build time):
   1. `pnpm run db:migrate` (migration 0013) against the target database.
   2. `pnpm run db:load-verses -- <lds-scraper>/data/verses`.

@@ -5,6 +5,7 @@
  *   pnpm run db:load-verses -- <dir>   # dir = lds-scraper data/verses
  *
  * Without <dir> it reads $SCRIPTURE_VERSES_DIR, then ../lds-scraper/data/verses.
+ * pnpm forwards the `--` separator to the script, so a leading `--` is skipped.
  * Writes to $DATABASE_URL: run it against production only with approval.
  *
  * The export is validated first (scripture-verses-export.ts: no duplicate keys,
@@ -23,8 +24,10 @@ import { readVerseExport } from "./scripture-verses-export";
 const BATCH = 500;
 
 async function main() {
+  const args = process.argv.slice(2);
+  if (args[0] === "--") args.shift();
   const dir = path.resolve(
-    process.argv[2] ?? process.env.SCRIPTURE_VERSES_DIR ?? path.join(process.cwd(), "..", "lds-scraper", "data", "verses")
+    args[0] ?? process.env.SCRIPTURE_VERSES_DIR ?? path.join(process.cwd(), "..", "lds-scraper", "data", "verses")
   );
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
   const { books, bookNames, verses } = readVerseExport(dir);

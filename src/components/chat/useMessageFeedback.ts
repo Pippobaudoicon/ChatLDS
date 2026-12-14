@@ -26,7 +26,7 @@ export function useMessageFeedback(
   const [feedbackByMessageId, setFeedbackByMessageId] =
     useState<Record<string, FeedbackEntry>>(initialFeedbackByMessageId);
   const [feedbackComposer, setFeedbackComposer] = useState<FeedbackComposerState>(null);
-  const [feedbackFollowUp, setFeedbackFollowUp] = useState<FeedbackFollowUpState>(null);
+  const [feedbackFollowUp, setFeedbackFollowUpState] = useState<FeedbackFollowUpState>(null);
   const [feedbackFollowUpRemainingMs, setFeedbackFollowUpRemainingMs] = useState(0);
   const [isFeedbackFollowUpClosing, setIsFeedbackFollowUpClosing] = useState(false);
   const [feedbackCommentDraft, setFeedbackCommentDraft] = useState("");
@@ -83,17 +83,17 @@ export function useMessageFeedback(
     [conversationIdRef, onConsentRequired, submittingFeedbackId]
   );
 
-  useEffect(() => {
-    if (!feedbackFollowUp) {
-      setFeedbackFollowUpRemainingMs(0);
-      setIsFeedbackFollowUpClosing(false);
-      return;
-    }
-
+  // Every follow-up (or its dismissal) restarts the countdown from the top.
+  const setFeedbackFollowUp = useCallback((next: FeedbackFollowUpState) => {
+    setFeedbackFollowUpState(next);
     setIsFeedbackFollowUpClosing(false);
+    setFeedbackFollowUpRemainingMs(next ? FEEDBACK_FOLLOWUP_TIMEOUT_MS : 0);
+  }, []);
+
+  useEffect(() => {
+    if (!feedbackFollowUp) return;
 
     const endAt = Date.now() + FEEDBACK_FOLLOWUP_TIMEOUT_MS;
-    setFeedbackFollowUpRemainingMs(FEEDBACK_FOLLOWUP_TIMEOUT_MS);
 
     const interval = window.setInterval(() => {
       setFeedbackFollowUpRemainingMs(Math.max(0, endAt - Date.now()));
@@ -104,9 +104,10 @@ export function useMessageFeedback(
       setIsFeedbackFollowUpClosing(true);
       setFeedbackFollowUpRemainingMs(0);
       fadeTimer = window.setTimeout(() => {
-        setFeedbackFollowUp((current) =>
+        setFeedbackFollowUpState((current) =>
           current && current.messageId === feedbackFollowUp.messageId ? null : current
         );
+        setIsFeedbackFollowUpClosing(false);
       }, FEEDBACK_FOLLOWUP_FADE_MS);
     }, FEEDBACK_FOLLOWUP_TIMEOUT_MS);
 
@@ -123,10 +124,8 @@ export function useMessageFeedback(
     setFeedbackByMessageId({});
     setFeedbackComposer(null);
     setFeedbackFollowUp(null);
-    setFeedbackFollowUpRemainingMs(0);
-    setIsFeedbackFollowUpClosing(false);
     setFeedbackCommentDraft("");
-  }, []);
+  }, [setFeedbackFollowUp]);
 
   return {
     feedbackByMessageId,
