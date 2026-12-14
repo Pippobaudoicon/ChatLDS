@@ -9,11 +9,13 @@
   true?", matters the sources leave open: teachings as help, not a verdict; for "is
   it true?" what the Church teaches plus an invitation to ask God). The invitation is
   about one sentence and only when the question calls for it.
-- **Revelation passage pool**: in that invitation only, the model may name one or two
-  of eight fixed passages (Moroni 10:4-5, James 1:5-6, D&C 9:7-9, D&C 8:2-3,
-  Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5, John 14:26) with the Italian/English
-  name and study URL given in the prompt (all verified), without a `[N]` marker.
-  Grounding names it as its only exception.
+- **Revelation passage pool**: a compact list of eight passages, English and Italian
+  names, each with a "when to use it" hint (Moroni 10:4-5, James 1:5-6, D&C 9:7-9,
+  D&C 8:2-3, Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5, John 14:26). On a personal
+  question the model fetches at most one or two, the closest, with `get_verses`
+  (`lookup_scripture_passage` with `RAG_VERSE_TABLE` off) in the same tool round, so
+  they are ordinary retrieved chunks with `[N]` and their url; if it did not fetch
+  one it may still invite prayer but does not quote it. No grounding exception.
 - Each style adapts the invitation: Balanced one closing sentence (not an "automatic
   takeaway"), Scholar as the limit of study, Simple as a child's invitation to pray,
   Concise at most one short sentence.

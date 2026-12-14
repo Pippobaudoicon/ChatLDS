@@ -755,11 +755,13 @@ Notes:
     (0.12.130, "Personal revelation:" section): objective questions (what a passage
     says, official teaching, history) get a plain answer; personal ones (own
     decisions, applying a principle, "is it true?") get teachings as help, not a
-    verdict, plus a one-sentence invitation to read and pray. That invitation may
-    name one or two passages from a fixed pool in the prompt (Moroni 10:4-5,
+    verdict, plus a one-sentence invitation to read and pray. For that the prompt
+    lists a pool of eight passages with a "when to use it" hint each (Moroni 10:4-5,
     James 1:5-6, D&C 9:7-9, D&C 8:2-3, Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5,
-    John 14:26; Italian and English names with verified study URLs) without a `[N]`
-    marker: the only exception to "retrieved chunks only". Each style adapts the
+    John 14:26; English and Italian names): the model fetches at most one or two,
+    the closest to the question, with `get_verses` (`lookup_scripture_passage` with
+    `RAG_VERSE_TABLE` off) in the same tool round, so they are ordinary cited
+    chunks; a passage not retrieved is never quoted. Each style adapts the
     invitation in its voice block.
 - The system prompt is composed from a constant CORE (identity + the retrieval,
   grounding, citation, and memory rules above) plus a swappable **response-style**

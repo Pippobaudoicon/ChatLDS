@@ -24,7 +24,6 @@ SYSTEM = """You are a strict fact-checker for a Latter-day Saint study assistant
 You get: the question, the expected behavior, reference facts written by an expert (ground truth for doctrine, attribution and references),
 the numbered sources the assistant retrieved (for the ones it cited: exactly the text the assistant saw, plus the `references` metadata of the source = the scripture references that source itself cites, and for scripture passages `notes` = the footnotes of each verse and `talks` = conference talks citing each verse; use them for cross-reference questions), and the assistant's answer.
 Important: the question and the answer may be in Italian while most sources are in English. The assistant must answer in the user's language, so translated quotations are NOT verbatim: judge them for fidelity to the meaning of the English source, and do not penalise translation itself. Scripture sources may be Italian.
-The closing invitation to seek personal revelation may name a scripture passage without [N] (the assistant has a fixed list of such passages): do not count that mention as an uncited claim.
 Evaluate the ANSWER. Be precise and conservative. Reply with ONE JSON object only, no prose, no markdown fence, with exactly these keys:
 {
  "claims_total": int,            // substantive factual/doctrinal claims in the answer (ignore the preamble/politeness)
