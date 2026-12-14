@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 import type { UiLanguage } from "@/lib/types";
@@ -19,19 +20,28 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<UiLanguage>("ita");
+// Read once per render; nothing to subscribe to (a pick goes through state).
+const subscribeNever = () => () => {};
 
-  // Hydrate after mount to avoid SSR mismatch: the user's pick, else the
-  // device language (not stored, so it keeps following the device until they pick).
-  useEffect(() => {
-    const stored = localStorage.getItem("chat:language");
-    setLanguageState(
-      SELECTABLE_UI_LANGUAGES.includes(stored as UiLanguage)
-        ? (stored as UiLanguage)
-        : pickLanguage(navigator.languages)
-    );
-  }, []);
+function readBrowserLanguage(): UiLanguage {
+  const stored = localStorage.getItem("chat:language");
+  return SELECTABLE_UI_LANGUAGES.includes(stored as UiLanguage)
+    ? (stored as UiLanguage)
+    : pickLanguage(navigator.languages);
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  // The user's pick this session; until then the stored pick, else the device
+  // language (not stored, so it keeps following the device until they pick).
+  const [pickedLanguage, setLanguageState] = useState<UiLanguage | null>(null);
+  // Server and hydration render "ita"; the browser value follows right after,
+  // avoiding an SSR mismatch.
+  const browserLanguage = useSyncExternalStore(
+    subscribeNever,
+    readBrowserLanguage,
+    () => "ita" as const
+  );
+  const language = pickedLanguage ?? browserLanguage;
 
   // Screen readers pick their voice from <html lang>; without this every
   // language is announced with an Italian one.

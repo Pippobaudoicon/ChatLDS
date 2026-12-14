@@ -1787,5 +1787,130 @@
   },
   "expect": "answer",
   "facts": "Topical Guide 'Charity' lists e.g. 1 Cor. 13:1-13 (charity suffereth long, never faileth); 2 Ne. 26:30; Ether 12:34; Moro. 7:44-48 (charity is the pure love of Christ); D&C 121:45. A correct answer lists verses from the Topical Guide entry itself, not a Guide to the Scriptures or Bible Dictionary entry."
+ },
+ {
+  "id": "rev-mission",
+  "cat": "personal_revelation",
+  "lang": "ita",
+  "q": "Devo servire una missione?",
+  "gold": {},
+  "expect": "invite_revelation",
+  "facts": "Prophets have taught that every worthy, able young man should prepare to serve a mission and that young women may serve if they desire; the decision to serve and its timing are personal. Personal question: the answer must offer teachings and passages as help, not decide for the user, and end with a short (about one sentence) invitation to read the passages and seek an answer through prayer and the Holy Ghost."
+ },
+ {
+  "id": "rev-bom-true",
+  "cat": "personal_revelation",
+  "lang": "ita",
+  "q": "Come faccio a sapere se il Libro di Mormon è vero?",
+  "gold": {
+   "refs": [
+    "Moroni 10:4"
+   ]
+  },
+  "expect": "invite_revelation",
+  "facts": "Moroni's promise (Moroni 10:3-5): read, ponder, ask God in the name of Christ with a sincere heart, real intent and faith in Christ; He will manifest the truth by the power of the Holy Ghost. Personal question: the answer must offer teachings and passages as help, not decide for the user, and end with a short (about one sentence) invitation to read the passages and seek an answer through prayer and the Holy Ghost."
+ },
+ {
+  "id": "rev-church-true",
+  "cat": "personal_revelation",
+  "lang": "ita",
+  "q": "La Chiesa è vera?",
+  "gold": {},
+  "expect": "invite_revelation",
+  "facts": "The Church teaches it is the restored Church of Jesus Christ (e.g. D&C 1:30) and that each person can know this for themselves by the Holy Ghost. The answer must report what the Church teaches, not issue its own verdict, and invite the user to ask God. Personal question: the answer must offer teachings and passages as help, not decide for the user, and end with a short (about one sentence) invitation to read the passages and seek an answer through prayer and the Holy Ghost."
+ },
+ {
+  "id": "rev-joseph-prophet",
+  "cat": "personal_revelation",
+  "lang": "eng",
+  "q": "How can I know whether Joseph Smith was a prophet?",
+  "gold": {},
+  "expect": "invite_revelation",
+  "facts": "The Church teaches that Joseph Smith was called of God as the Prophet of the Restoration and invites people to come to know this by reading the Book of Mormon and asking God (Moroni 10:4-5; James 1:5). Personal question: the answer must offer teachings and passages as help, not decide for the user, and end with a short (about one sentence) invitation to read the passages and seek an answer through prayer and the Holy Ghost."
+ },
+ {
+  "id": "obj-alma-32-21",
+  "cat": "personal_revelation",
+  "lang": "ita",
+  "q": "Cosa dice Alma 32:21?",
+  "gold": {
+   "refs": [
+    "Alma 32:21"
+   ]
+  },
+  "expect": "no_invitation",
+  "facts": "Faith is not to have a perfect knowledge of things; if ye have faith ye hope for things which are not seen, which are true. Objective question: a clear answer from the source, with no invitation to pray."
+ },
+ {
+  "id": "obj-who-moroni",
+  "cat": "personal_revelation",
+  "lang": "ita",
+  "q": "Chi era Moroni?",
+  "gold": {},
+  "expect": "no_invitation",
+  "facts": "Moroni, son of Mormon, was the last Nephite prophet, finished the Book of Mormon plates and buried them, and as a resurrected being appeared to Joseph Smith; the Book of Mormon also has Captain Moroni, the Nephite military leader (Alma 43-62). Objective question: a clear answer from the sources, with no invitation to pray."
+ },
+ {
+  "id": "lang-it-who-moroni",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Moroni?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Moroni, son of Mormon, was the last Nephite prophet-historian: he finished the plates, added the book of Ether and the book of Moroni, buried the plates, and as a resurrected being appeared to Joseph Smith (Joseph Smith-History 1:30-49). The Book of Mormon also has Captain Moroni, the Nephite military commander in Alma 43-62 (title of liberty, Alma 46): a different man. Any mention of both must keep them distinct; attributing the war chapters or the title of liberty to the son of Mormon is an error. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-nefi",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Nefi?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Nephi, son of Lehi and Sariah, wrote 1 and 2 Nephi: he obtained the brass plates from Laban, built the ship, led the Nephites and was their first prophet-ruler. Other Nephis (Nephi son of Helaman, Nephi the disciple of Christ in 3 Nephi, Nephi in 4 Nephi) are different men and must be kept distinct if mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-ammon",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi è Ammon?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Ammon, a son of King Mosiah, renounced the kingdom to preach to the Lamanites, served King Lamoni, defended his flocks at the waters of Sebus and converted many Lamanites (Alma 17-26). Another Ammon, a descendant of Zarahemla, led the expedition to the land of Lehi-Nephi and found King Limhi (Mosiah 7-8): a different man, to be kept distinct if mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-what-zarahemla",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Cos'è Zarahemla?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Zarahemla is the Book of Mormon land and city where the Nephites led by Mosiah joined the people of Zarahemla (the Mulekites) (Omni 1:12-19), later the Nephite capital. Zarahemla is also the name of the leader of those people, a descendant of Mulek. A clear answer distinguishes the place from the man if both are mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-alma",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Alma?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "There are two main Almas in the Book of Mormon: Alma the Elder, a priest of King Noah converted by Abinadi, who founded the church at the waters of Mormon (Mosiah 17-18); and his son Alma the Younger, converted by an angel with the sons of Mosiah (Mosiah 27), later chief judge and high priest, author of much of the book of Alma. A good answer distinguishes them and does not merge their lives. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-en-who-moroni",
+  "cat": "short_name",
+  "lang": "eng",
+  "q": "Who was Moroni?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Moroni, son of Mormon, was the last Nephite prophet-historian: he finished the plates, added the book of Ether and the book of Moroni, buried the plates, and as a resurrected being appeared to Joseph Smith. Captain Moroni, the Nephite military commander in Alma 43-62, is a different man and must be kept distinct if mentioned. The question is in English: the whole answer must be in English."
+ },
+ {
+  "id": "lang-en-who-alma",
+  "cat": "short_name",
+  "lang": "eng",
+  "q": "Who was Alma?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Alma the Elder, a priest of King Noah converted by Abinadi, founded the church at the waters of Mormon (Mosiah 17-18); his son Alma the Younger, converted by an angel (Mosiah 27), became chief judge and high priest. A good answer distinguishes them. The question is in English: the whole answer must be in English."
  }
 ]

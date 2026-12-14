@@ -29,6 +29,7 @@ import {
 } from "@/lib/billing/play";
 import { hasWebPlan, offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
+import { captureConsole } from "./capture-console";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -217,9 +218,14 @@ void (async () => {
     const { rows, store } = memoryStore();
     purchases.new = fixtures.outOfApp;
     const before = acks();
+    const { result: unattributed, logged } = await captureConsole(() => syncPurchase("new", undefined, store));
     check(
       "unattributable purchase: null, nothing stored or acknowledged",
-      (await syncPurchase("new", undefined, store)) === null && rows.size === 0 && acks() === before
+      unattributed === null && rows.size === 0 && acks() === before
+    );
+    check(
+      "unattributable purchase is logged",
+      logged.length === 1 && logged[0].startsWith("Play purchase not attributed to a user")
     );
   }
 
@@ -345,13 +351,22 @@ void (async () => {
     check("lapsed renewal is refetched", isEntitled((await refreshedPlayRows("user_a", store))[0]));
     lapse(2);
     const answer = globalThis.fetch;
+    let late: Promise<Response> | undefined;
     globalThis.fetch = () =>
-      new Promise<Response>((done) => setTimeout(() => done(new Response("late", { status: 500 })), 6_000));
+      (late = new Promise<Response>((done) => setTimeout(() => done(new Response("late", { status: 500 })), 4_000)));
     const start = Date.now();
-    const [stale] = await refreshedPlayRows("user_a", store);
-    const waited = Date.now() - start;
-    globalThis.fetch = answer;
-    check("slow Google: stored row after about 3s", !isEntitled(stale) && waited >= 2900 && waited < 5000);
+    let waited = 0;
+    const { result: [stale], logged } = await captureConsole(async () => {
+      const refreshed = await refreshedPlayRows("user_a", store);
+      waited = Date.now() - start;
+      globalThis.fetch = answer;
+      // The refresh keeps going in the background and logs the late 500.
+      await late;
+      await new Promise((settled) => setTimeout(settled, 50));
+      return refreshed;
+    });
+    check("slow Google: stored row after about 3s", !isEntitled(stale) && waited >= 2900 && waited < 3900);
+    check("slow Google: the late failure is logged", logged.length === 1 && logged[0].startsWith("[play] refresh failed"));
   }
 
   // Entitlements: Play is OR'd in, and not even queried when Clerk says Pro.
@@ -365,10 +380,13 @@ void (async () => {
       ...store,
       findByUser: () => Promise.reject(new Error("queried")),
     });
-    const down = await getSessionEntitlements("user_a", () => false, {
-      ...store,
-      findByUser: () => Promise.reject(new Error("down")),
-    });
+    const { result: down, logged: downLogs } = await captureConsole(() =>
+      getSessionEntitlements("user_a", () => false, {
+        ...store,
+        findByUser: () => Promise.reject(new Error("down")),
+      })
+    );
+    check("a failed Play lookup is logged", downLogs.length === 1 && downLogs[0].startsWith("[play] entitlement failed"));
     check(
       "session entitlements",
       play.isPro && play.source === "play" && play.limits.chatRequests === 300 &&
@@ -437,11 +455,12 @@ void (async () => {
     // (the route's real store reaches no database here).
     purchases.t = fixtures.active;
     process.env.DATABASE_URL = "postgresql://u:p@localhost/db";
-    check(
-      "rtdn: 204 for a rejected token, 500 when processing fails",
-      (await post("s3cret", { ...sub, subscriptionNotification: { purchaseToken: "missing" } })) === 204 &&
-        (await post("s3cret", sub)) === 500
-    );
+    const { result: statuses, logged } = await captureConsole(async () => [
+      await post("s3cret", { ...sub, subscriptionNotification: { purchaseToken: "missing" } }),
+      await post("s3cret", sub),
+    ]);
+    check("rtdn: 204 for a rejected token, 500 when processing fails", statuses[0] === 204 && statuses[1] === 500);
+    check("rtdn: both failures are logged", logged.length === 2 && logged.every((line) => line.startsWith("[play] rtdn failed")));
   }
 
   // Verify is rate limited per user before it spends any Google quota. Clerk and

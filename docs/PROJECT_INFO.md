@@ -208,7 +208,7 @@ Read this first before deep code exploration.
    Once past the gate, mutually independent reads run concurrently: messages, the
    memory brief, and user preferences. There is no answer-language or translation
    model call in the preamble.
-5. The main chat model infers the answer language directly from the original user message. TinyLD does not supply an answer-language hint or scripture-language preference. During the same tool-decision step, the model translates `semantic_search` and `search_conference_talks` query/title arguments into the corpus language stated in each tool description, while preserving names and references. Both `semantic_search` and `lookup_scripture_passage` require the model to select the prompt's indexed scripture language (`"ita"` or `"eng"`; English fallback for unsupported languages). `RagToolContext` locks the first selection across the whole turn, and semantic retrieval filters primary, related, and cached chunks, so scripture source cards can never mix languages. The tools use those arguments as-is: there is no chat-side translation step. `RAG_LANGUAGE_ROUTING` only affects `GET /api/search`.
+5. The main chat model infers the answer language directly from the original user message, judged by the words of the question itself: the user message tells it not to read the language from the English instructions around the question or from the sources, and that a short question made mostly of names is in the language of its other words ("Chi era Moroni?" is `und` for TinyLD and was often answered in English before 0.12.134). TinyLD does not supply an answer-language hint or scripture-language preference. During the same tool-decision step, the model translates `semantic_search` and `search_conference_talks` query/title arguments into the corpus language stated in each tool description, while preserving names and references. Both `semantic_search` and `lookup_scripture_passage` require the model to select the prompt's indexed scripture language (`"ita"` or `"eng"`; English fallback for unsupported languages). `RagToolContext` locks the first selection across the whole turn, and semantic retrieval filters primary, related, and cached chunks, so scripture source cards can never mix languages. The tools use those arguments as-is: there is no chat-side translation step. `RAG_LANGUAGE_ROUTING` only affects `GET /api/search`.
 6. Server constructs an AI SDK `streamText` call with the RAG tool set and lets the model decide how to retrieve.
 8. The model calls retrieval tools and supplies corpus-ready arguments in the same step:
    - `semantic_search` for general topical queries (caches via Upstash Redis).
@@ -358,7 +358,7 @@ Read this first before deep code exploration.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
     while the conversation is still generating. Without recorded art. 9
     consent it returns `followUps: []` and makes no model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, one "- " suggestion per line (questions or requests), written in the question's language) and
+    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
@@ -750,7 +750,20 @@ Notes:
     notes about the sources' language or translation (0.12.110, ported onto the
     0.12.85 prompt in 0.12.112),
   - careful source-grounded explanations, with length and depth matched to the
-    requested style and user instructions.
+    requested style and user instructions,
+  - answers help the user find answers and do not replace personal revelation
+    (0.12.133, "Personal revelation:" section): objective questions (what a passage
+    says, official teaching, history) get a plain answer; personal ones (own
+    decisions, applying a principle, "is it true?") get teachings as help, not a
+    verdict, plus a one-sentence invitation to read and pray. For that the prompt
+    lists a pool of eight passages with a "when to use it" hint each (Moroni 10:4-5,
+    James 1:5-6, D&C 9:7-9, D&C 8:2-3, Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5,
+    John 14:26; English and Italian names): the model fetches at most one or two,
+    the closest to the question, with `get_verses` (`lookup_scripture_passage` with
+    `RAG_VERSE_TABLE` off) in the same tool round, so they are ordinary cited
+    chunks carrying their own `[N]`; a passage not retrieved is never quoted,
+    linked or marked. The invitation names both prayer and the Holy Ghost. Each
+    style adapts the invitation in its voice block.
 - The system prompt is composed from a constant CORE (identity + the retrieval,
   grounding, citation, and memory rules above) plus a swappable **response-style**
   block that controls only voice/altitude — never grounding or citations.
@@ -1071,14 +1084,19 @@ Reference template: `.env.example`.
 - Lint: `pnpm run lint` (ESLint 9 flat config in `eslint.config.mjs`:
   `eslint-config-next` core-web-vitals + typescript; Next 16 has no `next lint`;
   generated `.next/` and `.vercel/` output is ignored).
-  `react-hooks/set-state-in-effect`, `react-hooks/refs` and
-  `@next/next/no-html-link-for-pages` are downgraded to warnings for existing
-  code (21 warnings as of 0.12.60, none from other rules); promote them back to
-  errors once the warnings are gone. `no-unused-vars` ignores rest siblings
+  Lint is warning-free (0.12.131): the React Compiler rules
+  (`react-hooks/set-state-in-effect`, `react-hooks/refs`) and
+  `@next/next/no-html-link-for-pages` are errors again, as in `eslint-config-next`.
+  The two guest "Log in" links (`AppShell`, `SidebarFooter`) stay plain
+  `<a href="/sign-in">` (a full page load) behind a commented disable.
+  `no-unused-vars` ignores rest siblings
   (`{ id: _id, ...rest }`). Any override of
   a plugin rule must use the same `files` glob as `eslint-config-next`
   (`**/*.{js,jsx,mjs,ts,tsx,mts,cts}`), or ESLint crashes on other files (e.g. `.cjs`).
-- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence).
+- All unit tests: `pnpm run test` (runs every `test:*` suite in sequence). Tests
+  that drive an expected failure wrap it in `captureConsole()`
+  (`scripts/test/capture-console.ts`) and assert the log line, so the Vercel build
+  log shows no expected-error stacks.
 - Full check: `pnpm run check` = typecheck + lint + test.
 - CI (no GitHub Actions, everything free): `vercel.json` sets
   `buildCommand: "pnpm run check && pnpm run build"`, so every Vercel deployment
@@ -1131,6 +1149,8 @@ Reference template: `.env.example`.
   book files different from the bundled `src/lib/scripture/*.json`, then upserts and
   deletes the rows the export no longer has (per language that has a
   `scripture_verses_<lang>.jsonl` file), and prints the counts read back from the DB.
+  The directory can also come from `SCRIPTURE_VERSES_DIR` (default
+  `../lds-scraper/data/verses`); the `--` that pnpm forwards is skipped.
 - **Verse-table runbook** (no step runs at build time):
   1. `pnpm run db:migrate` (migration 0013) against the target database.
   2. `pnpm run db:load-verses -- <lds-scraper>/data/verses`.

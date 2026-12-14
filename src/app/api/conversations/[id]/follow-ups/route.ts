@@ -31,17 +31,21 @@ export async function POST(_req: Request, { params }: Params) {
     return new Response("A response is still being generated", { status: 409 });
   }
 
-  const [answer, question] = await db
+  // The latest answer and question, plus a few earlier turns so the
+  // suggestions stay on the conversation's topic.
+  const latest = await db
     .select({
       id: messages.id,
       role: messages.role,
       content: messages.content,
+      sourcesJson: messages.sourcesJson,
       detailsJson: messages.detailsJson,
     })
     .from(messages)
     .where(eq(messages.conversationId, convo.id))
     .orderBy(desc(messages.createdAt), desc(messages.id))
-    .limit(2);
+    .limit(6);
+  const [answer, question] = latest;
 
   if (answer?.role !== "assistant" || question?.role !== "user" || !answer.content.trim()) {
     return Response.json({ messageId: answer?.id ?? null, followUps: [] });
@@ -58,7 +62,16 @@ export async function POST(_req: Request, { params }: Params) {
     return Response.json({ messageId: answer.id, followUps: [] });
   }
 
-  const followUps = await generateFollowUps(question.content, answer.content);
+  const followUps = await generateFollowUps({
+    question: question.content,
+    answer: answer.content,
+    history: latest
+      .slice(2)
+      .reverse()
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+    sources: answer.sourcesJson ?? [],
+  });
   if (followUps.length > 0) {
     // Merge into the stored details; skip if the answer was regenerated meanwhile.
     await db

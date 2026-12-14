@@ -20,6 +20,7 @@ import { createFileVerseStore, type VerseRow, type VerseSpan, type VerseStore } 
 import { expandScriptureHits, fetchVerseChunks, isVerseChunk, MAX_SPANS } from "@/lib/scripture/verses";
 import { fetchCrossRefChunks } from "@/lib/scripture/cross-refs";
 import type { SourceChunk } from "@/lib/types";
+import { captureConsole } from "./capture-console";
 
 let failures = 0;
 let total = 0;
@@ -144,7 +145,17 @@ async function main() {
     check("no reference -> answered by the passage lookup", none.total === 1 && typeof none.note === "string", JSON.stringify(none));
     const broken = failingStore("relation does not exist");
     const failing = createGetVersesTool({ context: createRagToolContext(), store: broken, lookup: fakeLookup });
-    const down = (await failing.execute!({ references: "Zac 9:9", language: "ita" }, TOOL_OPTIONS)) as unknown as Record<string, unknown>;
+    const { result: downResult, logged: downLogs } = await captureConsole(() =>
+      failing.execute!({ references: "Zac 9:9", language: "ita" }, TOOL_OPTIONS)
+    );
+    const down = downResult as unknown as Record<string, unknown>;
+    check(
+      "B4: table missing -> logged, then the lookup fallback",
+      downLogs.length === 2 &&
+        downLogs[0] === "[get_verses] verse store unavailable relation does not exist" &&
+        downLogs[1] === "[get_verses] falling back to lookup_scripture_passage",
+      JSON.stringify(downLogs)
+    );
     // B4: one tool round per turn, so the fallback runs inside get_verses.
     check("B4: table missing -> lookup results, not an error", down.error === undefined && down.total === 1 && (down.chunks as unknown[]).length === 1, JSON.stringify(down));
     const empty = createGetVersesTool({ context: createRagToolContext(), store: emptyStore, lookup: fakeLookup });
@@ -220,8 +231,15 @@ async function main() {
     check("semantic: every hit in one store query", calls.queries === 1 && second.id === "scriptures:ita:alma:32:21-23:verses", `${calls.queries} ${second.id}`);
     check("semantic: wide windows and other sources untouched", wide.id.endsWith(":v1") && other === talk);
     const broken = failingStore("down");
-    const kept = await expandScriptureHits([hit("scriptures:ita:zech:9:9-11:v2", 9, "9-11")], broken);
+    const { result: kept, logged } = await captureConsole(() =>
+      expandScriptureHits([hit("scriptures:ita:zech:9:9-11:v2", 9, "9-11")], broken)
+    );
     check("semantic: store error keeps the hits", kept[0].id.endsWith(":v2"));
+    check(
+      "semantic: store error is logged",
+      logged.length === 1 && logged[0] === "[scripture] verse store unavailable, keeping vector hits down",
+      JSON.stringify(logged)
+    );
   }
 
   // ── preload (route) ──────────────────────────────────────────────────────
@@ -239,12 +257,23 @@ async function main() {
     check("topic question is not preloaded", detectVerseReferences("Cosa insegna la Chiesa sulla fede?", ["Alma 32"]).length === 0);
     check("at most 5 references", detectVerseReferences("Gv 1:1; Gv 1:2; Gv 1:3; Gv 1:4; Gv 1:5; Gv 1:6", []).length === 5);
     const broken = failingStore("down");
-    check("preload never throws", (await preloadReferencedVerses({ question: "Zac 9:9", history: [], uiLanguage: "ita", store: broken })).length === 0);
+    const { result: brokenPreload, logged: brokenLogs } = await captureConsole(() =>
+      preloadReferencedVerses({ question: "Zac 9:9", history: [], uiLanguage: "ita", store: broken })
+    );
+    check("preload never throws", brokenPreload.length === 0);
+    check(
+      "preload store error is logged",
+      brokenLogs.length === 1 && brokenLogs[0] === "[verses] preload skipped: verse store unavailable down",
+      JSON.stringify(brokenLogs)
+    );
     // B3: a store that never answers (Neon HTTP has no timeout) must not hold the turn.
     const hanging: VerseStore = { getSpans: () => new Promise<VerseRow[][]>(() => {}), getVerses: () => new Promise<VerseRow[]>(() => {}), getByCanonicalKeys: async () => [] };
     const startedAt = Date.now();
-    const slow = await preloadReferencedVerses({ question: "Zac 9:9", history: [], uiLanguage: "ita", store: hanging, timeoutMs: 50 });
+    const { result: slow, logged: slowLogs } = await captureConsole(() =>
+      preloadReferencedVerses({ question: "Zac 9:9", history: [], uiLanguage: "ita", store: hanging, timeoutMs: 50 })
+    );
     check("B3: preload gives up on a hanging store", slow.length === 0 && Date.now() - startedAt < 1000, String(Date.now() - startedAt));
+    check("B3: hanging store is logged", JSON.stringify(slowLogs) === '["[verses] preload skipped: verse store too slow"]', JSON.stringify(slowLogs));
     check("language: Italian alias, no prose", preloadLanguage("Zac 9:9-11", parseReferences("Zac 9:9-11"), "eng") === "ita");
     check("language: English alias, no prose", preloadLanguage("Zech 9:9-11", parseReferences("Zech 9:9-11"), "ita") === "eng");
     check("language: shared alias -> UI", preloadLanguage("Alma 32:21", parseReferences("Alma 32:21"), "ita") === "ita");

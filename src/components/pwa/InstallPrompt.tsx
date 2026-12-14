@@ -32,32 +32,35 @@ export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
   const [visible, setVisible] = useState(false);
   const [copy, setCopy] = useState(COPY.ita);
 
+  // Nothing renders until `visible`, so copy and platform are set alongside it.
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    setIsStandalone(standalone);
-    if (standalone) return;
+    // Installed already: never show.
+    if (window.matchMedia("(display-mode: standalone)").matches) return;
     if (sessionStorage.getItem(DISMISSED_KEY)) return;
-    setCopy(readCopy());
+    const mountCopy = readCopy();
 
     // Detect iOS (Safari — no beforeinstallprompt support)
     const ios =
       /iPad|iPhone|iPod/.test(navigator.userAgent) &&
       !(window as unknown as Record<string, unknown>).MSStream;
-    setIsIOS(ios);
 
     if (ios) {
       // Show instructions banner on iOS after a short delay
-      const timer = setTimeout(() => setVisible(true), 2000);
+      const timer = setTimeout(() => {
+        setCopy(mountCopy);
+        setIsIOS(true);
+        setVisible(true);
+      }, 2000);
       return () => clearTimeout(timer);
     }
 
     // Android/Chrome — listen for the native install prompt
     function handleBeforeInstall(e: Event) {
       e.preventDefault();
+      setCopy(mountCopy);
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       setVisible(true);
     }
@@ -83,7 +86,7 @@ export function InstallPrompt() {
     sessionStorage.setItem(DISMISSED_KEY, "1");
   }, []);
 
-  if (!visible || isStandalone) return null;
+  if (!visible) return null;
 
   // iOS: show manual instructions
   if (isIOS) {
