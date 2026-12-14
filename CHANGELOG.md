@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.134
+
+- **Short Italian name questions are answered in Italian.** "Chi era Moroni?",
+  "Chi era Nefi?", "Chi era Alma?" got English answers in 16 of 40 eval runs (all 8 runs of "Chi era Moroni?" and "Chi era Alma?" with `RAG_VERSE_TABLE` off): TinyLD
+  returns `und` for them, and the model read the language from the whole user message,
+  which is three lines of English instructions around a three-word question, so it
+  picked `scriptureLanguage: "eng"` and answered in English. The user message and the
+  system prompt now say to judge the language by the question's own words, not by the
+  instructions or the sources, and that a short question made mostly of names is in the
+  language of its other words. The UI language still decides nothing.
+- **People who share a name stay distinct**: a Grounding rule asks the model to say
+  which Moroni / Alma / Nephi it describes and never merge their lives (one run had
+  merged Captain Moroni into the prophet Moroni).
+- Eval: seven `short_name` cases (five Italian, two English controls).
+
 ## 0.12.133
 
 - **Answers help users find answers, not replace personal revelation.** The identity

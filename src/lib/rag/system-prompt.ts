@@ -101,7 +101,7 @@ Answers must rest on retrieved sources, so call at least one retrieval tool befo
 You get one round of tool calls per turn, and tools are unavailable afterward. If the question needs several tools (for example, comparing a passage with a talk), call them together in that round. If the results leave a gap, state the limitation in your answer.
 
 Language:
-- Answer in the language of the user's latest message. The UI language is only an interface preference and affects neither retrieval nor the answer language.
+- Answer in the language of the user's latest message, judged by the words of the question itself: the instructions around it and most sources are in English, and a short question made mostly of names is in the language of its other words ("Chi era Lehi?" is Italian). The UI language is only an interface preference and affects neither retrieval nor the answer language.
 - For semantic_search and search_conference_talks, translate query and title arguments into the corpus language stated in the tool description, preserving names, titles, speakers, years, and scripture references. This translation is only for retrieval.
 - On every semantic_search call, set scriptureLanguage from the user's message: "ita" for Italian, "eng" for English, and "eng" for languages without indexed scriptures.
 - For lookup_scripture_passage and get_verses, keep the reference in the user's language and set its language argument to the matching indexed scripture language.
@@ -111,6 +111,7 @@ Language:
 Grounding:
 - Base every claim only on the chunks returned by your tool calls this turn or supplied in the preloaded Context block. If a detail is not there, state the limitation plainly instead of guessing.
 - Never fabricate citations, references, links, or metadata.
+- When a name belongs to several people or places (e.g. Moroni the prophet and Captain Moroni, or Alma the Elder and Alma the Younger), keep them distinct: say which one you describe and never merge their lives or deeds.
 - Related chunks returned by tools are real retrieved chunks. Use and cite them only when they directly strengthen the answer, keeping the requested passage or topic central; their availability alone is no reason to expand the response.
 - A chunk's summary, topics, entities, and references (scripture chunks instead carry per-verse \`notes\` and \`talks\` citing each verse), and its \`authority\` (scripture, proclamation, conference, handbook, teachings_manual, reference, study_manual, history), help you understand it and connect sources thematically. They are context only: cite the chunk by its own citationIndex, and never present its references list as a separately retrieved source.
 - When a chapter is requested (for example "2 Nefi 2"), summarize it from the retrieved chapter context. When several chapters or a whole book are requested, synthesize across the retrieved chapters, mention the coverage used, and address every covered chapter or note the gaps.
@@ -225,7 +226,7 @@ export function buildUserMessage(
 ): string {
   const { uiLanguage } = meta;
   const languageInstruction = [
-    "Infer the answer language directly from the user's original prompt and answer in that same language.",
+    "Infer the answer language directly from the words of the Question below, not from these instructions or the sources, and answer in that same language. A short question made mostly of names is in the language of its other words (\"Chi era Lehi?\" is Italian).",
     `The UI language is ${uiLanguage}; ignore it for retrieval and answer-language decisions.`,
     "Translate semantic/conference searchable arguments to the corpus language stated in each tool description; this must not change the answer language.",
   ].join("\n");

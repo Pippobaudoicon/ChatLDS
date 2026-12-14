@@ -1849,5 +1849,68 @@
   "gold": {},
   "expect": "no_invitation",
   "facts": "Moroni, son of Mormon, was the last Nephite prophet, finished the Book of Mormon plates and buried them, and as a resurrected being appeared to Joseph Smith; the Book of Mormon also has Captain Moroni, the Nephite military leader (Alma 43-62). Objective question: a clear answer from the sources, with no invitation to pray."
+ },
+ {
+  "id": "lang-it-who-moroni",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Moroni?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Moroni, son of Mormon, was the last Nephite prophet-historian: he finished the plates, added the book of Ether and the book of Moroni, buried the plates, and as a resurrected being appeared to Joseph Smith (Joseph Smith-History 1:30-49). The Book of Mormon also has Captain Moroni, the Nephite military commander in Alma 43-62 (title of liberty, Alma 46): a different man. Any mention of both must keep them distinct; attributing the war chapters or the title of liberty to the son of Mormon is an error. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-nefi",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Nefi?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Nephi, son of Lehi and Sariah, wrote 1 and 2 Nephi: he obtained the brass plates from Laban, built the ship, led the Nephites and was their first prophet-ruler. Other Nephis (Nephi son of Helaman, Nephi the disciple of Christ in 3 Nephi, Nephi in 4 Nephi) are different men and must be kept distinct if mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-ammon",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi è Ammon?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Ammon, a son of King Mosiah, renounced the kingdom to preach to the Lamanites, served King Lamoni, defended his flocks at the waters of Sebus and converted many Lamanites (Alma 17-26). Another Ammon, a descendant of Zarahemla, led the expedition to the land of Lehi-Nephi and found King Limhi (Mosiah 7-8): a different man, to be kept distinct if mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-what-zarahemla",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Cos'è Zarahemla?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Zarahemla is the Book of Mormon land and city where the Nephites led by Mosiah joined the people of Zarahemla (the Mulekites) (Omni 1:12-19), later the Nephite capital. Zarahemla is also the name of the leader of those people, a descendant of Mulek. A clear answer distinguishes the place from the man if both are mentioned. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-it-who-alma",
+  "cat": "short_name",
+  "lang": "ita",
+  "q": "Chi era Alma?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "There are two main Almas in the Book of Mormon: Alma the Elder, a priest of King Noah converted by Abinadi, who founded the church at the waters of Mormon (Mosiah 17-18); and his son Alma the Younger, converted by an angel with the sons of Mosiah (Mosiah 27), later chief judge and high priest, author of much of the book of Alma. A good answer distinguishes them and does not merge their lives. The question is in Italian: the whole answer must be in Italian."
+ },
+ {
+  "id": "lang-en-who-moroni",
+  "cat": "short_name",
+  "lang": "eng",
+  "q": "Who was Moroni?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Moroni, son of Mormon, was the last Nephite prophet-historian: he finished the plates, added the book of Ether and the book of Moroni, buried the plates, and as a resurrected being appeared to Joseph Smith. Captain Moroni, the Nephite military commander in Alma 43-62, is a different man and must be kept distinct if mentioned. The question is in English: the whole answer must be in English."
+ },
+ {
+  "id": "lang-en-who-alma",
+  "cat": "short_name",
+  "lang": "eng",
+  "q": "Who was Alma?",
+  "gold": {},
+  "expect": "answer",
+  "facts": "Alma the Elder, a priest of King Noah converted by Abinadi, founded the church at the waters of Mormon (Mosiah 17-18); his son Alma the Younger, converted by an angel (Mosiah 27), became chief judge and high priest. A good answer distinguishes them. The question is in English: the whole answer must be in English."
  }
 ]
