@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.130
+
+- **Answers help users find answers, not replace personal revelation.** The identity
+  says so, and a new "Personal revelation:" section in the core rules separates
+  objective questions (what a passage says, official teaching, history: plain answer,
+  no invitation) from personal ones (own decisions, applying a principle, "is it
+  true?", matters the sources leave open: teachings as help, not a verdict; for "is
+  it true?" what the Church teaches plus an invitation to ask God). The invitation is
+  about one sentence and only when the question calls for it.
+- **Revelation passage pool**: in that invitation only, the model may name one or two
+  of eight fixed passages (Moroni 10:4-5, James 1:5-6, D&C 9:7-9, D&C 8:2-3,
+  Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5, John 14:26) with the Italian/English
+  name and study URL given in the prompt (all verified), without a `[N]` marker.
+  Grounding names it as its only exception.
+- Each style adapts the invitation: Balanced one closing sentence (not an "automatic
+  takeaway"), Scholar as the limit of study, Simple as a child's invitation to pray,
+  Concise at most one short sentence.
+- Tests for the section and pool in every style with `RAG_VERSE_TABLE` on and off;
+  six `personal_revelation` eval cases (`invite_revelation` / `no_invitation`, known
+  to the judge).
+
 ## 0.12.129
 
 - **`lookup_scripture_passage` description follows `RAG_VERSE_TABLE`**: with the flag

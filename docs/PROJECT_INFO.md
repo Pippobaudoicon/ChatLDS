@@ -750,7 +750,17 @@ Notes:
     notes about the sources' language or translation (0.12.110, ported onto the
     0.12.85 prompt in 0.12.112),
   - careful source-grounded explanations, with length and depth matched to the
-    requested style and user instructions.
+    requested style and user instructions,
+  - answers help the user find answers and do not replace personal revelation
+    (0.12.130, "Personal revelation:" section): objective questions (what a passage
+    says, official teaching, history) get a plain answer; personal ones (own
+    decisions, applying a principle, "is it true?") get teachings as help, not a
+    verdict, plus a one-sentence invitation to read and pray. That invitation may
+    name one or two passages from a fixed pool in the prompt (Moroni 10:4-5,
+    James 1:5-6, D&C 9:7-9, D&C 8:2-3, Alma 5:45-46, Alma 32:27-28, 2 Nephi 32:3, 5,
+    John 14:26; Italian and English names with verified study URLs) without a `[N]`
+    marker: the only exception to "retrieved chunks only". Each style adapts the
+    invitation in its voice block.
 - The system prompt is composed from a constant CORE (identity + the retrieval,
   grounding, citation, and memory rules above) plus a swappable **response-style**
   block that controls only voice/altitude — never grounding or citations.
