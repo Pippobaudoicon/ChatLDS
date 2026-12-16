@@ -73,7 +73,6 @@ import type {
   MessageDetails,
   RetrievalToolEvent,
 } from "@/lib/types";
-import { consentRequiredResponse } from "@/lib/db/consent-gate";
 
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -147,12 +146,6 @@ export async function POST(req: Request) {
   // Early gates that reject the request free the first turn's pending marker.
   const releasePendingInitialTurn = () =>
     releasePendingTurn(conversationId, persistedUserMessageId, userId);
-
-  const consentRequired = await consentRequiredResponse(userId);
-  if (consentRequired) {
-    await releasePendingInitialTurn();
-    return consentRequired;
-  }
 
   const entitlements = await latency.phase("entitlements", () =>
     getSessionEntitlements(userId, (plan) => has({ plan }))
@@ -311,7 +304,8 @@ export async function POST(req: Request) {
             .orderBy(asc(messages.createdAt), asc(messages.id))
         )
       : Promise.resolve([] as StoredMessage[]),
-    latency.phase("memoryBrief", () => getUserMemoryBrief(userId)),
+    // Guests have no memory: don't query for it.
+      latency.phase("memoryBrief", () => (isGuestId(userId) ? "" : getUserMemoryBrief(userId))),
     latency.phase("prefs", () => getUserPreferences(userId)),
   ]).catch(async (error) => {
     await releasePendingInitialTurn();
@@ -521,8 +515,7 @@ export async function POST(req: Request) {
     conversationStyle ?? userPreferences.defaultResponseStyle;
 
   const baseSystemPrompt = buildSystemPrompt(effectiveStyle);
-  // The memory brief only with the art. 9 consent (the Android app does not ask yet).
-  const systemPrompt = memoryBrief && userPreferences.sensitiveDataConsent
+  const systemPrompt = memoryBrief
     ? `${baseSystemPrompt}\n\nMemory brief:\n${memoryBrief}`
     : baseSystemPrompt;
 
@@ -552,8 +545,7 @@ export async function POST(req: Request) {
           writeProgress?.(progress);
         },
       }),
-      // Memory tools only with the art. 9 consent (the Android app does not ask yet).
-      ...(conversation && !isGuestId(userId) && userPreferences.sensitiveDataConsent
+      ...(conversation && !isGuestId(userId)
         ? createMemoryTools({
             clerkUserId: userId,
           })

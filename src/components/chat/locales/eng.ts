@@ -9,13 +9,6 @@ export const eng = {
     unofficial:
       "ChatLDS is an independent, unofficial project. It is not affiliated with, sponsored or endorsed by The Church of Jesus Christ of Latter-day Saints.",
   },
-  consent: {
-    line: "Your questions can reveal your religious beliefs: do you consent to us processing them to answer you?",
-    policyLink: "Privacy Policy",
-    withdrawNote: "You can withdraw anytime",
-    accept: "Accept and continue",
-    failed: "Your choice could not be saved. Please try again.",
-  },
   sidebar: {
     newChat: "New Chat",
     search: "Search sources",

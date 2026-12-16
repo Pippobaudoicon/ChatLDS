@@ -20,8 +20,7 @@ export type MessageFeedback = ReturnType<typeof useMessageFeedback>;
  */
 export function useMessageFeedback(
   initialFeedbackByMessageId: Record<string, FeedbackEntry>,
-  conversationIdRef: MutableRefObject<string | undefined>,
-  onConsentRequired: () => void
+  conversationIdRef: MutableRefObject<string | undefined>
 ) {
   const [feedbackByMessageId, setFeedbackByMessageId] =
     useState<Record<string, FeedbackEntry>>(initialFeedbackByMessageId);
@@ -64,8 +63,6 @@ export function useMessageFeedback(
           }),
         });
 
-        // 403 is only consent_required.
-        if (response.status === 403) onConsentRequired();
         if (!response.ok) {
           throw new Error(`Feedback request failed with status ${response.status}`);
         }
@@ -80,7 +77,7 @@ export function useMessageFeedback(
         setSubmittingFeedbackId((current) => (current === messageId ? null : current));
       }
     },
-    [conversationIdRef, onConsentRequired, submittingFeedbackId]
+    [conversationIdRef, submittingFeedbackId]
   );
 
   // Every follow-up (or its dismissal) restarts the countdown from the top.

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.12.135
+
+- **Memory no longer loses or silently drops summaries.** A host that did not pass the
+  schema to the model returned its own keys, every field fell back to empty, and the
+  weekly or monthly rollup was overwritten with "". Strict providers rejected the request
+  instead. The three calls now name their keys, the schemas have no defaults, and an
+  empty summary is a logged failure that writes nothing. An answer over a limit is
+  clamped on write instead of rejected, and feedback with nothing durable to store is
+  silently skipped. Guests no longer query for a memory brief.
+- **Follow-up suggestions use Meta Muse Ember 1.1** (was the free NVIDIA Nemotron),
+  `reasoning: "none"`, 500 output tokens. A thin or "not found" answer now gets next
+  questions on the topic, never "rephrase" or "repeat".
+- **The religious-data consent is removed** (owner decision 2026-12-16): no card, no
+  withdrawal button, no `403 consent_required`, no record. Chat, search, voice,
+  feedback, memory and follow-up suggestions no longer depend on it. The two
+  `rag_user_settings.sensitive_data_consent_*` columns and their data stay, unused (no
+  migration).
+- **Memory** now covers every signed-in user with recent conversations, including
+  those who never consented or had withdrawn.
+- **Guests still get no follow-up suggestions** (now an explicit check).
+- **Privacy policy** (Last updated December 16, 2026): the "Your Consent" and
+  "NVIDIA may keep your text" sections are gone, follow-ups name Meta Muse Ember 1.1 and
+  memory DeepSeek V4.1 Flash with Muse Ember as backup;
+  minimum age **13** (was 14).
+- **Native apps:** `GET /api/settings` no longer returns `sensitiveDataConsent`, which
+  released Android builds read as "this server has no consent" and ask nothing. `PUT`
+  still accepts the field and ignores it. See `docs/MOBILE.md`.
+
 ## 0.12.134
 
 - **Short Italian name questions are answered in Italian.** "Chi era Moroni?",

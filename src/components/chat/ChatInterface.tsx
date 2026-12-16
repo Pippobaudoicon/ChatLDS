@@ -64,7 +64,6 @@ import {
   useTabShortcutLearned,
 } from "./interface/useFollowUps";
 import { FollowUpChips, FollowUpTabHint } from "./interface/FollowUpSuggestions";
-import { SensitiveDataConsent } from "./interface/SensitiveDataConsent";
 
 interface ChatInterfaceProps {
   conversationId?: string;
@@ -77,8 +76,6 @@ interface ChatInterfaceProps {
   // The user's persistent default style (applied when no override is set).
   initialDefaultResponseStyle?: ResponseStyleId;
   initialOnboardingStatus?: OnboardingStatus;
-  // Explicit GDPR art. 9 consent already stored, or a guest (never asked).
-  initialSensitiveDataConsent?: boolean;
   initialGenerationStatus?: ChatGenerationStatus;
   resumeStreamEnabled?: boolean;
 }
@@ -106,7 +103,6 @@ export function ChatInterface({
   initialResponseStyle = null,
   initialDefaultResponseStyle = DEFAULT_RESPONSE_STYLE,
   initialOnboardingStatus,
-  initialSensitiveDataConsent = false,
   initialGenerationStatus = "idle",
   resumeStreamEnabled = false,
 }: ChatInterfaceProps) {
@@ -115,9 +111,6 @@ export function ChatInterface({
   const { billingOverview, refreshBillingOverview } = useBillingOverview();
   const text = uiText(language);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  // Nothing is sent to the server until consent is given (the card replaces
-  // the composer; the guards below cover suggestions, retry and regenerate).
-  const [consented, setConsented] = useState(initialSensitiveDataConsent);
   const isEmptyNewChat =
     initialConversationId === undefined && initialMessages.length === 0;
   const shouldFocusNewChatAfterPaint = shouldAutoFocusNewChatComposer(
@@ -170,9 +163,7 @@ export function ChatInterface({
   const submitTokenRef = useRef<symbol | null>(null);
   const pendingConversationTitleRef = useRef<string | null>(null);
 
-  const feedback = useMessageFeedback(initialFeedbackByMessageId, conversationIdRef, () =>
-    setConsented(false)
-  );
+  const feedback = useMessageFeedback(initialFeedbackByMessageId, conversationIdRef);
   const resetFeedback = feedback.reset;
 
   const generation = useGenerationState(initialGenerationStatus);
@@ -250,8 +241,7 @@ export function ChatInterface({
         );
       }
     },
-    onError: (error) => {
-      if (error.message.includes("consent_required")) setConsented(false);
+    onError: () => {
       // The SDK reports transport errors without rejecting sendMessage(). Keep
       // polling once so a server-owned generation can still prove it was claimed.
       markTransportError();
@@ -407,8 +397,6 @@ export function ChatInterface({
         }),
       });
       if (!res.ok) {
-        // 403 is only consent_required (withdrawn elsewhere): show the card again.
-        if (res.status === 403) setConsented(false);
         throw new Error(`Conversation creation failed with status ${res.status}`);
       }
 
@@ -443,7 +431,7 @@ export function ChatInterface({
 
   const handleSubmit = useCallback(
     async (text: string) => {
-      if (!consented || !text.trim() || isStreaming || submitTokenRef.current) return;
+      if (!text.trim() || isStreaming || submitTokenRef.current) return;
 
       const submitToken = Symbol("chat-submit");
       submitTokenRef.current = submitToken;
@@ -534,7 +522,6 @@ export function ChatInterface({
     },
     [
       beginClaim,
-      consented,
       conversationStyle,
       ensureConversation,
       isStreaming,
@@ -553,7 +540,7 @@ export function ChatInterface({
   // the plain resend lets the server insert it. Same contract as mobile.
   const retryInFlightRef = useRef(false);
   const handleRetry = useCallback(async () => {
-    if (!consented || !failedQuestion || isStreaming || retryInFlightRef.current) return;
+    if (!failedQuestion || isStreaming || retryInFlightRef.current) return;
     retryInFlightRef.current = true;
     const convId = conversationIdRef.current;
     if (!convId) {
@@ -597,7 +584,6 @@ export function ChatInterface({
     });
   }, [
     beginClaim,
-    consented,
     conversationStyle,
     failedQuestion,
     handleSubmit,
@@ -613,7 +599,6 @@ export function ChatInterface({
   const handleRegenerate = useCallback(
     async (messageId: string, question: string, currentText: string, fixedChunks: SourceChunk[]) => {
       if (
-        !consented ||
         !question.trim() ||
         !currentText.trim() ||
         fixedChunks.length === 0 ||
@@ -647,7 +632,6 @@ export function ChatInterface({
     [
       beginClaim,
       beginRegeneration,
-      consented,
       ensureConversation,
       isStreaming,
       language,
@@ -877,25 +861,14 @@ export function ChatInterface({
         }
       >
         <div className="mx-auto max-w-3xl">
-          {consented && !isEmptyChat && !hasDraft && followUps.length > 0 && (
+          {!isEmptyChat && !hasDraft && followUps.length > 0 && (
             <FollowUpChips
               followUps={followUps}
               text={text.chat.followUps}
               onSelect={handleSubmit}
             />
           )}
-          {consented ? (
-            composer
-          ) : (
-            <SensitiveDataConsent
-              text={text}
-              onConsent={() => {
-                setConsented(true);
-                // Lets the onboarding tour start, now that the composer exists.
-                window.dispatchEvent(new CustomEvent("chat:consent-given"));
-              }}
-            />
-          )}
+          {composer}
           <p className="mt-1.5 text-balance text-center text-[11px] text-muted-foreground/60">
             {isEmptyChat ? text.app.unofficial : text.chat.disclaimer}
           </p>
@@ -905,7 +878,7 @@ export function ChatInterface({
       {isEmptyChat && (
         <div className="px-4 pb-3 md:flex-[1.15] md:pb-0 md:pt-2">
           <div className="mx-auto max-w-3xl">
-            {consented && <EmptySuggestions language={language} onSelect={handleSubmit} />}
+            <EmptySuggestions language={language} onSelect={handleSubmit} />
           </div>
         </div>
       )}

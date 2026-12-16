@@ -9,13 +9,6 @@ export const spa = {
     unofficial:
       "ChatLDS es un proyecto independiente y no oficial. No está afiliado, patrocinado ni respaldado por La Iglesia de Jesucristo de los Santos de los Últimos Días.",
   },
-  consent: {
-    line: "Tus preguntas pueden revelar tus creencias religiosas: ¿consientes que las tratemos para responderte?",
-    policyLink: "Política de privacidad",
-    withdrawNote: "Puedes retirarlo cuando quieras",
-    accept: "Acepto y continuar",
-    failed: "No se pudo guardar tu elección. Inténtalo de nuevo.",
-  },
   sidebar: {
     newChat: "Nueva chat",
     search: "Buscar fuentes",

@@ -92,7 +92,7 @@ export const userSettingsSchema = z
     defaultResponseStyle: responseStyleSchema.optional(),
     onboardingStatus: z.enum(["pending", "completed", "skipped"]).optional(),
     onboardingStep: z.number().int().min(0).max(50).optional(),
-    // true = give explicit GDPR art. 9 consent, false = withdraw it.
+    // Ignored. Released Android builds may still send it, so it must not be rejected.
     sensitiveDataConsent: z.boolean().optional(),
   })
   .refine(
