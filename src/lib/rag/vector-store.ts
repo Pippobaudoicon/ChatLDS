@@ -130,10 +130,17 @@ export async function fetchVectorsByPrefix(
 // HOW TO BRING IT BACK:
 // 1. Reinstall the SDK at the removed version: `pnpm add @pinecone-database/pinecone@^7.1.0`
 //    (this also restores it in pnpm-lock.yaml).
-// 2. Uncomment the Pinecone block below (import + pineconeNs + pineconeFetch) and the
-//    three commented call sites in queryVectors / fetchVectors / fetchVectorsByPrefix.
-// 3. Restore the backend switch: re-add `isQdrant()` on VECTOR_BACKEND and branch each
+// 2. Uncomment the Pinecone block below (import + pineconeNs + pineconeFetch), then
+//    paste the three Pinecone arms from the end of this block into queryVectors /
+//    fetchVectors / fetchVectorsByPrefix (the arms are kept here, not inside the
+//    functions, so the active Qdrant code stays readable).
+// 3. Restore the backend switch: re-add isQdrant() on VECTOR_BACKEND and branch each
 //    of the three reads on it (Qdrant when "qdrant", Pinecone otherwise), as before.
+//    The old helper, verbatim:
+//    function isQdrant(): boolean {
+//      // trim: a trailing newline pasted into the Vercel value must not silently fall back to Pinecone.
+//      return process.env.VECTOR_BACKEND?.trim() === "qdrant";
+//    }
 // 4. It needs PINECONE_API_KEY and PINECONE_INDEX (defaults to "lds-rag-v1") back in
 //    every environment that should read Pinecone, plus VECTOR_BACKEND set to "qdrant"
 //    wherever Qdrant must stay (it is still set in Vercel for all environments).
@@ -141,6 +148,15 @@ export async function fetchVectorsByPrefix(
 //    (it missed the December metadata backfill — authority_level, speaker_name, year,
 //    book_slug, verse_notes, cited_in_talks — and the 3,630 study_helps Topical Guide
 //    entries). Reload/re-ingest it from lds-scraper before trusting it.
+// 6. Restore the Pinecone lines this change commented out or rewrote: uncomment
+//    scripts/eval/review/measure_chapter_topk.ts, restore the Pinecone rows in
+//    .env.example, README.md and docs/PROJECT_INFO.md, and name Pinecone again in
+//    the privacy policy (src/app/privacy-policy/page.tsx) before it receives any
+//    query text.
+// 7. Keep RAG_SCRIPTURE_INDEX=v1 while on Pinecone: scriptures_v2 exists in Qdrant
+//    (verified live, December 2026) but there is no record of it ever being ingested
+//    into Pinecone, so physicalNamespace() must keep resolving `scriptures` to the v1
+//    namespace there until that is confirmed.
 //
 // import { Pinecone } from "@pinecone-database/pinecone";
 //
