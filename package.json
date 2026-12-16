@@ -1,6 +1,6 @@
 {
   "name": "rag-chat",
-  "version": "0.12.134",
+  "version": "0.12.135",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",

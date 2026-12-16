@@ -284,7 +284,7 @@ export function SearchPageClient() {
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as SearchError | null;
-        // The search page redirects to the chat's consent card when reloaded.
+        // Withdrawn elsewhere: reloading redirects to the chat.
         if (payload?.error === "consent_required") return window.location.reload();
         if (payload?.issues?.length) {
           throw new Error(payload.issues.map((issue) => issue.message).join(" "));

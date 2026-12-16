@@ -71,22 +71,17 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   skips the ticket and sends it straight to `/billing`; if it is signed in as a
   different user, it stays on that account's home (no purchase on the wrong
   account). Consumed by `../chatlds-app`.
-- **Sensitive-data consent** (0.12.114, GDPR art. 9) — `GET /api/settings` now also
+- **Sensitive-data consent** (0.12.114, silent since 0.12.135) — `GET /api/settings`
   returns `sensitiveDataConsent: { version: string, consentedAt: string } | null`;
-  `PUT /api/settings` accepts `{ "sensitiveDataConsent": true }` (record: server stamps
-  now + policy version) or `false` (withdraw), alone or with the other fields. The web
-  chat asks before the first message. **Since 0.12.122 the server rejects signed-in
-  users without consent**: `POST /api/chat`, `POST /api/conversations` and
-  `POST /api/feedback` return `403 {"error":"consent_required"}`; app builds without
-  the consent step can no longer send. Apps must show the same step (since 0.12.123: one line, one "Accept and continue"
-  button, no checkbox, link to the policy; a bottom sheet; block sending
-  until `true` is saved, a withdraw action in Settings). The Android `UserSettings`
-  model decodes with `ignoreUnknownKeys`, so the extra field is safe.
-  Since 0.12.115 memory needs it too: without recorded consent the server does not
-  build, update or use memory (no cron refresh, no feedback memory, no memory tools or
-  memory brief in chat), a manual `POST /api/memory` returns `result.enabled: false`,
-  and `POST /api/conversations/{id}/follow-ups` returns `{ messageId, followUps: [] }`
-  (no model call), which the apps already treat as "no suggestions".
+  `PUT /api/settings` accepts `{ "sensitiveDataConsent": true }` or `false` (withdraw),
+  alone or with the other fields. **Apps show no consent step**: the server records the
+  consent on a signed-in user's first use (the `GET` answer already carries it), so
+  `null` for a signed-in user means **withdrawn**. Then `POST /api/chat`,
+  `POST /api/conversations` and `POST /api/feedback` return
+  `403 {"error":"consent_required"}` until the user sends `true`; show a plain line
+  pointing to Settings and keep the Settings toggle. No popups or sheets. A withdrawn
+  account also gets no memory (`POST /api/memory` returns `result.enabled: false`) and
+  `followUps: []`. The Android `UserSettings` model decodes with `ignoreUnknownKeys`.
 - **Google Play Billing** (0.12.117) — see the section below.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
 

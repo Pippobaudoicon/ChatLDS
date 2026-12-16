@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-04
+Last updated: 2026-12-16
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -371,28 +371,27 @@ Read this first before deep code exploration.
     response style, onboarding tour state, `sensitiveDataConsent: true|false`);
     at least one field is required. `true` stores now + `PRIVACY_POLICY_VERSION`
     (`src/lib/db/user-settings.ts`, the policy's "Last updated" date); `false`
-    clears both (withdrawal).
-- Sensitive-data consent (GDPR art. 9, explicit consent): the web chat
-  (`ChatInterface`) shows `SensitiveDataConsent` (one line + "Accept and continue", policy
-  link; a bottom drawer on mobile) instead of the composer until consent is stored; submit, retry, regenerate
-  and suggestions are no-ops without it, the onboarding tour waits for it
-  (`chat:consent-given` event), and `/search` redirects to `/chat`. Guests
-  are not asked (since 0.12.124; the consent is not tied to an identity), so
-  they get no follow-up suggestions; a guest who signs up is asked. Covers email,
-  Google and One Tap sign-ups, and existing users. Withdrawal: button on
-  `/privacy-policy#consent` (`WithdrawConsentButton`). Server-enforced for
-  signed-in users since 0.12.122 (`src/lib/db/consent-gate.ts`): `POST /api/chat`,
-  `POST /api/conversations`, `POST /api/feedback`, `GET /api/search` and both
-  `/api/realtime/*` routes answer `403 {"error":"consent_required"}` before any
-  model call or message write; the web then shows the card again. Guests are
-  not checked.
+    stores version `withdrawn` with no date (withdrawal).
+- Sensitive-data consent (GDPR art. 9), silent since 0.12.135: creating an account
+  or using ChatLDS signed in accepts it, and `getUserPreferences`
+  (`src/lib/db/user-settings.ts`), which every consent read goes through, records it
+  on first use. Guests are never recorded or checked (so they get no follow-up
+  suggestions). There is no consent card. Withdrawal: button on
+  `/privacy-policy#consent` (`WithdrawConsentButton`) or the toggle in the Android
+  app's Settings; it is stored as version `withdrawn` with no date and is only undone
+  by the user. While withdrawn, the web chat shows one line (`ConsentWithdrawn`)
+  instead of the composer (submit, retry, regenerate and suggestions are no-ops),
+  `/search` redirects to `/chat`, and `POST /api/chat`, `POST /api/conversations`,
+  `POST /api/feedback`, `GET /api/search` and both `/api/realtime/*` routes answer
+  `403 {"error":"consent_required"}` before any model call or message write
+  (`src/lib/db/consent-gate.ts`, since 0.12.122).
   Memory work is server-gated on it (`hasConsent` in
-  `src/lib/memory/conversation-memory.ts`): the weekly cron only picks
-  consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
-  which then returns `result.enabled: false`) and `recordFeedbackMemory` skip
-  users without it, and `/api/chat` only gives the model the memory tools
-  and the memory brief when it is recorded. `POST
-  /api/conversations/[id]/follow-ups` returns `followUps: []` without it (no
+  `src/lib/memory/conversation-memory.ts`): the weekly cron only picks users with a
+  recorded consent (it never records one), `refreshUserMemory` (cron and manual
+  `POST /api/memory`, which then returns `result.enabled: false`) and
+  `recordFeedbackMemory` skip withdrawn users, and `/api/chat` only gives the model
+  the memory tools and the memory brief when it is recorded.
+  `POST /api/conversations/[id]/follow-ups` returns `followUps: []` without it (no
   model call; already stored suggestions are still returned).
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
@@ -423,10 +422,10 @@ Read this first before deep code exploration.
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
     (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    the legal basis (explicit consent) and the withdrawal button. It says the
-    Android app asks the same consent, discloses that the free NVIDIA follow-up
+    how the consent is accepted (recorded automatically, no question) and the
+    withdrawal button. It discloses that the free NVIDIA follow-up
     model may retain prompts (treated as sharing, matching Play Data safety
-    "shared"), sets the minimum age at 14 (GDPR art. 8, IT/ES; under-14 accounts
+    "shared"), sets the minimum age at 13 (under-13 accounts
     are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
@@ -461,7 +460,8 @@ Read this first before deep code exploration.
   - Owner (`clerk_user_id`) primary key, `default_response_style`,
     `onboarding_status` (`pending|completed|skipped`), `onboarding_step`
     (resume point), `sensitive_data_consent_at` + `sensitive_data_consent_version`
-    (explicit art. 9 consent; null = not given or withdrawn; migration
+    (art. 9 consent, recorded on first signed-in use; withdrawn = null date with
+    version `withdrawn`; migration
     `0011_cuddly_spitfire.sql`), timestamps. Persistent per-user preferences, kept separate
     from the memory-profile tables so background profiling can never clobber a
     settings change.

@@ -5,7 +5,7 @@ import { getUserPreferences } from "@/lib/db/user-settings";
 
 export default async function SearchPage() {
   const { userId } = await auth.protect();
-  // Queries reach the same providers as chat: ask for consent there first.
+  // Consent withdrawn: the chat has the line to turn it back on.
   if (!(await getUserPreferences(userId)).sensitiveDataConsent) redirect("/chat");
   return <SearchPageClient />;
 }

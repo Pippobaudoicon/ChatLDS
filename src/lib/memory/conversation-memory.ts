@@ -696,7 +696,7 @@ export async function refreshActiveUsersMemory(options: { userLimit?: number } =
   const candidates = [...new Set(recentConversationOwners.map((row) => row.clerkUserId))].filter(
     (userId) => !isGuestId(userId)
   );
-  // Only users who consented; filtered before the slice so they are not crowded out.
+  // Only users with a recorded consent (so the cron never records one); filtered before the slice so they are not crowded out.
   const consenting = candidates.length
     ? await db
         .select({ clerkUserId: userSettings.clerkUserId })

@@ -109,7 +109,7 @@ export default async function ConversationPage({ params }: Props) {
       }
       initialDefaultResponseStyle={prefs.defaultResponseStyle}
       initialOnboardingStatus={prefs.onboardingStatus}
-      // Guests are not asked: the consent is not tied to an identity.
+      // False only after a withdrawal. Guests have no consent to give.
       initialSensitiveDataConsent={isGuestId(userId) || !!prefs.sensitiveDataConsent}
     />
   );

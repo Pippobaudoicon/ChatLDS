@@ -10,7 +10,7 @@ export default async function NewChatPage() {
     <ChatInterface
       initialDefaultResponseStyle={prefs?.defaultResponseStyle}
       initialOnboardingStatus={prefs?.onboardingStatus}
-      // Guests are not asked: the consent is not tied to an identity.
+      // False only after a withdrawal. Guests have no consent to give.
       initialSensitiveDataConsent={!userId || isGuestId(userId) || !!prefs?.sensitiveDataConsent}
     />
   );

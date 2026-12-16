@@ -133,8 +133,8 @@ export function OnboardingTour() {
     setPrefsOwner({ signedIn, userId });
     if (signedIn) setPrefsLoaded(false);
   }
-  // The tour anchors to the composer, which only exists once the user has given
-  // the sensitive-data consent (ChatInterface shows the consent card instead).
+  // The tour anchors to the composer, which is missing while the sensitive-data
+  // consent is withdrawn.
   const [consented, setConsented] = useState(false);
 
   // Persisted status drives auto-start and whether we write terminal state.

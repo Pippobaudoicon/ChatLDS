@@ -113,9 +113,8 @@ export const userSettings = pgTable("rag_user_settings", {
   onboardingStatus: text("onboarding_status").notNull().default("pending"),
   // Resume point while the tour is still 'pending'.
   onboardingStep: integer("onboarding_step").notNull().default(0),
-  // Explicit consent (GDPR art. 9) to process what chats reveal about religious
-  // beliefs: when it was given and which privacy-policy version it was given
-  // under. Both null = never given or withdrawn. Guests are keyed by their guest id.
+  // Consent (GDPR art. 9) to process what chats reveal about religious beliefs,
+  // recorded on first signed-in use. Withdrawn: no date, version "withdrawn".
   sensitiveDataConsentAt: timestamp("sensitive_data_consent_at"),
   sensitiveDataConsentVersion: text("sensitive_data_consent_version"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

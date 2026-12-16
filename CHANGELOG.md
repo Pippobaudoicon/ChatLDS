@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.135
+
+- **The data consent is silent** (owner decision 2026-12-09, confirmed 2026-12-16).
+  Creating an account or using ChatLDS signed in accepts it: the server records it
+  (date + policy version) on the first read of a signed-in user's settings
+  (`getUserPreferences`), so the consent card is gone and nothing is asked. Guests are
+  unchanged.
+- **Withdrawal still works** and is never undone automatically: it is now stored as
+  version `withdrawn` with no date (no migration). Withdrawn users keep the
+  `403 consent_required` block and see one line in the chat to turn it back on.
+  Withdrawals made before this version were stored as "nothing recorded", so those
+  accounts are recorded again on their next use.
+- **Privacy policy** (Last updated December 16, 2026; `PRIVACY_POLICY_VERSION`
+  `2026-12-16`): describes the automatic record instead of the button, no longer names
+  explicit consent, minimum age **13** (was 14).
+- **Native apps:** released builds read the consent from `GET /api/settings`, which now
+  comes back as given, so their consent sheet stops appearing without an update. See
+  `docs/MOBILE.md`.
+
 ## 0.12.134
 
 - **Short Italian name questions are answered in Italian.** "Chi era Moroni?",

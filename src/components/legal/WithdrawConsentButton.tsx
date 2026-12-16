@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-// Withdraws the sensitive-data consent of whoever is browsing: the signed-in
-// account, or the guest of this browser (guest cookie). The chat then asks
-// again before the next message.
+// Withdraws the sensitive-data consent of the signed-in account. The chat then
+// shows a line to turn it back on.
 export function WithdrawConsentButton() {
   const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
 
@@ -25,8 +24,8 @@ export function WithdrawConsentButton() {
   if (state === "done") {
     return (
       <p role="status" className="text-sm leading-7 text-emerald-300">
-        Your consent has been withdrawn. ChatLDS will ask for it again before you send another
-        message.
+        Your consent has been withdrawn. ChatLDS will not answer you until you turn it back on, from
+        the chat page or in the Android app&apos;s Settings.
       </p>
     );
   }

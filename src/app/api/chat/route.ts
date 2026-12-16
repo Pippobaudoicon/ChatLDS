@@ -521,7 +521,7 @@ export async function POST(req: Request) {
     conversationStyle ?? userPreferences.defaultResponseStyle;
 
   const baseSystemPrompt = buildSystemPrompt(effectiveStyle);
-  // The memory brief only with the art. 9 consent (the Android app does not ask yet).
+  // The memory brief only with the art. 9 consent.
   const systemPrompt = memoryBrief && userPreferences.sensitiveDataConsent
     ? `${baseSystemPrompt}\n\nMemory brief:\n${memoryBrief}`
     : baseSystemPrompt;
@@ -552,7 +552,7 @@ export async function POST(req: Request) {
           writeProgress?.(progress);
         },
       }),
-      // Memory tools only with the art. 9 consent (the Android app does not ask yet).
+      // Memory tools only with the art. 9 consent.
       ...(conversation && !isGuestId(userId) && userPreferences.sensitiveDataConsent
         ? createMemoryTools({
             clerkUserId: userId,

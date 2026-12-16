@@ -64,7 +64,7 @@ import {
   useTabShortcutLearned,
 } from "./interface/useFollowUps";
 import { FollowUpChips, FollowUpTabHint } from "./interface/FollowUpSuggestions";
-import { SensitiveDataConsent } from "./interface/SensitiveDataConsent";
+import { ConsentWithdrawn } from "./interface/ConsentWithdrawn";
 
 interface ChatInterfaceProps {
   conversationId?: string;
@@ -77,7 +77,7 @@ interface ChatInterfaceProps {
   // The user's persistent default style (applied when no override is set).
   initialDefaultResponseStyle?: ResponseStyleId;
   initialOnboardingStatus?: OnboardingStatus;
-  // Explicit GDPR art. 9 consent already stored, or a guest (never asked).
+  // GDPR art. 9 consent recorded, or a guest. False only after a withdrawal.
   initialSensitiveDataConsent?: boolean;
   initialGenerationStatus?: ChatGenerationStatus;
   resumeStreamEnabled?: boolean;
@@ -115,8 +115,8 @@ export function ChatInterface({
   const { billingOverview, refreshBillingOverview } = useBillingOverview();
   const text = uiText(language);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  // Nothing is sent to the server until consent is given (the card replaces
-  // the composer; the guards below cover suggestions, retry and regenerate).
+  // Nothing is sent after a withdrawal (a line replaces the composer; the guards
+  // below cover suggestions, retry and regenerate).
   const [consented, setConsented] = useState(initialSensitiveDataConsent);
   const isEmptyNewChat =
     initialConversationId === undefined && initialMessages.length === 0;
@@ -407,7 +407,7 @@ export function ChatInterface({
         }),
       });
       if (!res.ok) {
-        // 403 is only consent_required (withdrawn elsewhere): show the card again.
+        // 403 is only consent_required (withdrawn elsewhere): show the line.
         if (res.status === 403) setConsented(false);
         throw new Error(`Conversation creation failed with status ${res.status}`);
       }
@@ -887,7 +887,7 @@ export function ChatInterface({
           {consented ? (
             composer
           ) : (
-            <SensitiveDataConsent
+            <ConsentWithdrawn
               text={text}
               onConsent={() => {
                 setConsented(true);
