@@ -295,6 +295,21 @@ export default function PrivacyPolicyPage() {
               Whether an AI provider keeps or uses the data it receives is
               governed by that provider&apos;s terms.
             </p>
+            <h3 className={H3}>Follow-up suggestions: NVIDIA may keep your text</h3>
+            <p className={P}>
+              After each answer to a signed-in user, ChatLDS asks the free
+              version of NVIDIA Nemotron 3.5 Lightning, hosted by{" "}
+              <strong className={B}>NVIDIA</strong> and reached through Vercel AI
+              Gateway, to suggest follow-up questions. It receives your latest
+              question and the beginning of the answer, which may reveal your
+              religious beliefs. Its only purpose for ChatLDS is to offer
+              you suggested next questions. Unlike the other providers, Vercel
+              states that the provider of this free model may retain prompts
+              (your question and the answer) and use them to improve its
+              models, under its own terms; we cannot delete text it has kept.
+              For this reason we treat it as sharing your data with a third
+              party, not only as processing on our behalf.
+            </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for
               advertising.

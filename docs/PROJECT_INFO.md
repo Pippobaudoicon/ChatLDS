@@ -398,8 +398,9 @@ Read this first before deep code exploration.
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
     (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    It sets the minimum age at 13 (under-13 accounts
-    are closed and deleted), and covers Google Play distribution and Play
+    It discloses that the free NVIDIA follow-up model may retain prompts (treated as
+    sharing, matching Play Data safety "shared"), sets the minimum age at 13 (under-13
+    accounts are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
     that answer model.
