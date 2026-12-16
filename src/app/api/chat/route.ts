@@ -304,7 +304,8 @@ export async function POST(req: Request) {
             .orderBy(asc(messages.createdAt), asc(messages.id))
         )
       : Promise.resolve([] as StoredMessage[]),
-    latency.phase("memoryBrief", () => getUserMemoryBrief(userId)),
+    // Guests have no memory: don't query for it.
+      latency.phase("memoryBrief", () => (isGuestId(userId) ? "" : getUserMemoryBrief(userId))),
     latency.phase("prefs", () => getUserPreferences(userId)),
   ]).catch(async (error) => {
     await releasePendingInitialTurn();

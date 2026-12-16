@@ -65,30 +65,31 @@ const CRON_REFRESH_CONVERSATION_LIMIT = getPositiveInt(
 );
 
 // No defaults: a missing key must fail, not become "" or [] (strict providers
-// also require every key). An answer that fills nothing fails too, so it is
-// logged and never written over saved memory.
+// also require every key). No maximums either: an answer a bit too long is
+// clamped on write, not thrown away. An empty summary fails, so it is logged and
+// never written over saved memory.
 export const periodSummarySchema = z.object({
-  summary: z.string().trim().min(1).max(1800),
+  summary: z.string().trim().min(1),
 });
 
-export const feedbackMemorySchema = z
-  .object({
-    profileSummary: z.string().max(1400),
-    preferences: z.array(z.string().trim().min(1).max(160)).max(12),
-    feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12),
-  })
-  .refine(
-    (o) => o.profileSummary.trim() || o.preferences.length || o.feedbackPatterns.length,
-    "empty memory"
-  );
+const memoryItems = z.array(z.string().trim().min(1));
+
+export const feedbackMemorySchema = z.object({
+  profileSummary: z.string(),
+  preferences: memoryItems,
+  feedbackPatterns: memoryItems,
+});
 
 export const conversationMemorySchema = z.object({
-  summary: z.string().trim().min(1).max(1500),
-  topics: z.array(z.string().trim().min(1).max(80)).max(12),
-  preferences: z.array(z.string().trim().min(1).max(160)).max(12),
-  facts: z.array(z.string().trim().min(1).max(160)).max(12),
-  feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12),
+  summary: z.string().trim().min(1),
+  topics: memoryItems,
+  preferences: memoryItems,
+  facts: memoryItems,
+  feedbackPatterns: memoryItems,
 });
+
+type Db = ReturnType<typeof getDb>;
+type Model = Parameters<typeof generateObject>[0]["model"];
 
 function getPositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -100,12 +101,12 @@ function truncate(value: string, maxLength: number): string {
   return `${value.slice(0, maxLength - 1)}…`;
 }
 
-function compactItems(items: string[], maxItems: number): string[] {
+function compactItems(items: string[], maxItems: number, maxLength = 160): string[] {
   const seen = new Set<string>();
   const compacted: string[] = [];
 
   for (const item of items) {
-    const trimmed = item.trim().replace(/\s+/g, " ");
+    const trimmed = truncate(item.trim().replace(/\s+/g, " "), maxLength);
     if (!trimmed) continue;
     const key = trimmed.toLocaleLowerCase();
     if (seen.has(key)) continue;
@@ -152,8 +153,7 @@ function mergeSummary(existing: string | null | undefined, incoming: string, max
   return truncate(`${cleanIncoming}\n${existing}`, maxLength);
 }
 
-async function loadProfile(clerkUserId: string) {
-  const db = getDb();
+async function loadProfile(clerkUserId: string, db = getDb()) {
   return db.query.userMemoryProfiles.findFirst({
     where: eq(userMemoryProfiles.clerkUserId, clerkUserId),
   });
@@ -170,7 +170,7 @@ async function loadConversationMemoryInput({
   limit: number;
   periodStart?: Date;
   periodEnd?: Date;
-  db?: ReturnType<typeof getDb>;
+  db?: Db;
 }) {
   const where = periodStart && periodEnd
     ? and(
@@ -237,7 +237,7 @@ export async function refreshPeriodSummary(
   now: Date,
   options: { force?: boolean } = {},
   db = getDb(),
-  model: Parameters<typeof generateObject>[0]["model"] = gateway(MEMORY_MODEL)
+  model: Model = gateway(MEMORY_MODEL)
 ) {
   if (!MEMORY_ENABLED) return false;
 
@@ -280,7 +280,7 @@ export async function refreshPeriodSummary(
       model,
       schema: periodSummarySchema,
       // The keys are named here too: some hosts never pass the schema to the model.
-      instructions: "You write concise durable memory summaries for personalization. Reply with one JSON object with exactly this key: summary (string).",
+      instructions: "You write concise durable memory summaries for personalization. Reply with one JSON object with exactly this key: summary (string, at most 1800 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
     object = result.object;
@@ -293,6 +293,8 @@ export async function refreshPeriodSummary(
     return false;
   }
 
+  const summary = truncate(object.summary, 1800);
+
   await db
     .insert(userMemoryPeriods)
     .values({
@@ -300,7 +302,7 @@ export async function refreshPeriodSummary(
       cadence,
       periodStart,
       periodEnd,
-      summary: object.summary,
+      summary,
       conversationRefsJson: input.conversationIds,
       refreshedAt: now,
     })
@@ -312,7 +314,7 @@ export async function refreshPeriodSummary(
       set: {
         periodStart,
         periodEnd,
-        summary: object.summary,
+        summary,
         conversationRefsJson: input.conversationIds,
         refreshedAt: now,
         updatedAt: now,
@@ -510,22 +512,27 @@ function isConversationMemoryFresh(
   return trackedAt.getTime() >= conversationUpdatedAt.getTime();
 }
 
-async function refreshRecentConversationMemory({
+// ponytail: db/model are parameters only so the test can pass fakes.
+export async function refreshRecentConversationMemory({
   clerkUserId,
   force,
   conversationLimit,
+  db = getDb(),
+  model = gateway(MEMORY_MODEL),
 }: {
   clerkUserId: string;
   force: boolean;
   conversationLimit: number;
+  db?: Db;
+  model?: Model;
 }): Promise<{ status: ConversationRefreshStatus; conversationsScanned: number }> {
-  const db = getDb();
   const existing = await db.query.conversationMemories.findFirst({
     where: eq(conversationMemories.clerkUserId, clerkUserId),
   });
   const input = await loadConversationMemoryInput({
     clerkUserId,
     limit: conversationLimit,
+    db,
   });
 
   if (!input.latestConversationAt || input.sections.length === 0) {
@@ -550,9 +557,9 @@ async function refreshRecentConversationMemory({
   let object: z.infer<typeof conversationMemorySchema>;
   try {
     const result = await generateObject({
-      model: gateway(MEMORY_MODEL),
+      model,
       schema: conversationMemorySchema,
-      instructions: "You write concise durable memory for personalization. Reply with one JSON object with exactly these keys: summary (string), topics, preferences, facts, feedbackPatterns (arrays of short strings).",
+      instructions: "You write concise durable memory for personalization. Reply with one JSON object with exactly these keys: summary (string, at most 1500 characters), topics (at most 12 strings of at most 80 characters), preferences, facts, feedbackPatterns (each at most 12 strings of at most 160 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
     object = result.object;
@@ -564,16 +571,21 @@ async function refreshRecentConversationMemory({
     return { status: "failed", conversationsScanned: input.conversations.length };
   }
 
-  const profile = await loadProfile(clerkUserId);
+  const summary = truncate(object.summary.replace(/\s+/g, " "), 1500);
+  const topics = compactItems(object.topics, 12, 80);
+  const preferences = compactItems(object.preferences, 12);
+  const facts = compactItems(object.facts, 12);
+  const feedbackPatterns = compactItems(object.feedbackPatterns, 12);
+  const profile = await loadProfile(clerkUserId, db);
   const now = new Date();
 
   await db
     .insert(conversationMemories)
     .values({
       clerkUserId,
-      summary: truncate(object.summary.trim().replace(/\s+/g, " "), 1500),
-      topicsJson: compactItems(object.topics, 16),
-      preferencesJson: compactItems(object.preferences, 16),
+      summary,
+      topicsJson: topics,
+      preferencesJson: preferences,
       messageCount: input.messagesIncluded,
       lastMessageAt: input.latestConversationAt,
       summarizedAt: now,
@@ -581,9 +593,9 @@ async function refreshRecentConversationMemory({
     .onConflictDoUpdate({
       target: conversationMemories.clerkUserId,
       set: {
-        summary: truncate(object.summary.trim().replace(/\s+/g, " "), 1500),
-        topicsJson: compactItems(object.topics, 16),
-        preferencesJson: compactItems(object.preferences, 16),
+        summary,
+        topicsJson: topics,
+        preferencesJson: preferences,
         messageCount: input.messagesIncluded,
         lastMessageAt: input.latestConversationAt,
         summarizedAt: now,
@@ -595,14 +607,14 @@ async function refreshRecentConversationMemory({
     .insert(userMemoryProfiles)
     .values({
       clerkUserId,
-      profileSummary: mergeSummary(profile?.profileSummary, object.summary, 1400),
+      profileSummary: mergeSummary(profile?.profileSummary, summary, 1400),
       preferencesJson: compactItems([
-        ...object.preferences,
+        ...preferences,
         ...(profile?.preferencesJson ?? []),
       ], 24),
-      factsJson: compactItems([...object.facts, ...(profile?.factsJson ?? [])], 24),
+      factsJson: compactItems([...facts, ...(profile?.factsJson ?? [])], 24),
       feedbackPatternsJson: compactItems([
-        ...object.feedbackPatterns,
+        ...feedbackPatterns,
         ...(profile?.feedbackPatternsJson ?? []),
       ], 20),
       lastConversationAt: input.latestConversationAt,
@@ -611,14 +623,14 @@ async function refreshRecentConversationMemory({
     .onConflictDoUpdate({
       target: userMemoryProfiles.clerkUserId,
       set: {
-        profileSummary: mergeSummary(profile?.profileSummary, object.summary, 1400),
+        profileSummary: mergeSummary(profile?.profileSummary, summary, 1400),
         preferencesJson: compactItems([
-          ...object.preferences,
+          ...preferences,
           ...(profile?.preferencesJson ?? []),
         ], 24),
-        factsJson: compactItems([...object.facts, ...(profile?.factsJson ?? [])], 24),
+        factsJson: compactItems([...facts, ...(profile?.factsJson ?? [])], 24),
         feedbackPatternsJson: compactItems([
-          ...object.feedbackPatterns,
+          ...feedbackPatterns,
           ...(profile?.feedbackPatternsJson ?? []),
         ], 20),
         lastConversationAt: input.latestConversationAt,
@@ -863,19 +875,17 @@ export function createMemoryTools({
   };
 }
 
-export async function recordFeedbackMemory({
-  clerkUserId,
-  feedback,
-  comment,
-  question,
-  answerText,
-}: RecordFeedbackMemoryInput): Promise<void> {
+export async function recordFeedbackMemory(
+  { clerkUserId, feedback, comment, question, answerText }: RecordFeedbackMemoryInput,
+  // ponytail: only so the test can pass fakes.
+  fakes: { db?: Db; model?: Model } = {}
+): Promise<void> {
   if (!MEMORY_ENABLED || isGuestId(clerkUserId)) return;
   if (feedback === "up" && !comment?.trim()) return;
 
   try {
-    const db = getDb();
-    const profile = await loadProfile(clerkUserId);
+    const db = fakes.db ?? getDb();
+    const profile = await loadProfile(clerkUserId, db);
     const now = new Date();
 
     const prompt = [
@@ -896,23 +906,29 @@ export async function recordFeedbackMemory({
     ].join("\n\n");
 
     const { object } = await generateObject({
-      model: gateway(MEMORY_MODEL),
+      model: fakes.model ?? gateway(MEMORY_MODEL),
       schema: feedbackMemorySchema,
-      instructions: "You maintain concise durable feedback memory. Reply with one JSON object with exactly these keys: profileSummary (string), preferences, feedbackPatterns (arrays of short strings).",
+      instructions: "You maintain concise durable feedback memory. Reply with one JSON object with exactly these keys: profileSummary (string, at most 1400 characters), preferences, feedbackPatterns (each at most 12 strings of at most 160 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
+
+    const profileSummary = truncate(object.profileSummary.trim(), 1400);
+    const preferences = compactItems(object.preferences, 12);
+    const feedbackPatterns = compactItems(object.feedbackPatterns, 12);
+    // Nothing durable in this feedback is normal: write nothing, log nothing.
+    if (!profileSummary && !preferences.length && !feedbackPatterns.length) return;
 
     await db
       .insert(userMemoryProfiles)
       .values({
         clerkUserId,
-        profileSummary: object.profileSummary,
+        profileSummary,
         preferencesJson: compactItems([
-          ...object.preferences,
+          ...preferences,
           ...(profile?.preferencesJson ?? []),
         ], 24),
         feedbackPatternsJson: compactItems([
-          ...object.feedbackPatterns,
+          ...feedbackPatterns,
           ...(profile?.feedbackPatternsJson ?? []),
         ], 20),
         factsJson: profile?.factsJson ?? [],
@@ -921,13 +937,13 @@ export async function recordFeedbackMemory({
       .onConflictDoUpdate({
         target: userMemoryProfiles.clerkUserId,
         set: {
-          profileSummary: object.profileSummary || profile?.profileSummary || "",
+          profileSummary: profileSummary || profile?.profileSummary || "",
           preferencesJson: compactItems([
-            ...object.preferences,
+            ...preferences,
             ...(profile?.preferencesJson ?? []),
           ], 24),
           feedbackPatternsJson: compactItems([
-            ...object.feedbackPatterns,
+            ...feedbackPatterns,
             ...(profile?.feedbackPatternsJson ?? []),
           ], 20),
           factsJson: profile?.factsJson ?? [],

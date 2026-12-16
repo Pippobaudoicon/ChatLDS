@@ -805,8 +805,10 @@ Notes:
 - `MEMORY_MODEL` (optional; falls back to `CHAT_MODEL`, deployed as `vmc/chatlds-memory-model`:
   DeepSeek V4.1 Flash with Meta Muse Ember 1.1 as backup) — the memory `generateObject`
   calls. Schema keys have no defaults and are also named in the instructions (some hosts
-  never pass the schema; strict providers require every key). An answer that fills
-  nothing is a logged failure and writes nothing (`scripts/test/memory.test.ts`).
+  never pass the schema; strict providers require every key). No maximums in the schemas:
+  over-long answers are clamped on write. An empty summary is a logged failure that writes
+  nothing; feedback with nothing durable writes nothing and logs nothing
+  (`scripts/test/memory.test.ts`). Guests never load the memory brief.
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)

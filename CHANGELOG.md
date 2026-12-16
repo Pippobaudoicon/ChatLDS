@@ -6,7 +6,9 @@
   schema to the model returned its own keys, every field fell back to empty, and the
   weekly or monthly rollup was overwritten with "". Strict providers rejected the request
   instead. The three calls now name their keys, the schemas have no defaults, and an
-  answer that fills nothing is a logged failure that writes nothing.
+  empty summary is a logged failure that writes nothing. An answer over a limit is
+  clamped on write instead of rejected, and feedback with nothing durable to store is
+  silently skipped. Guests no longer query for a memory brief.
 - **Follow-up suggestions use Meta Muse Ember 1.1** (was the free NVIDIA Nemotron),
   `reasoning: "none"`, 500 output tokens. A thin or "not found" answer now gets next
   questions on the topic, never "rephrase" or "repeat".
