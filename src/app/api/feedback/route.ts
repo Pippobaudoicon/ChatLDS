@@ -4,7 +4,6 @@ import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
 import { badRequestFromZod, feedbackRequestSchema } from "@/lib/api/validation";
 import { recordFeedbackMemory } from "@/lib/memory/conversation-memory";
-import { consentRequiredResponse } from "@/lib/db/consent-gate";
 
 export const runtime = "nodejs";
 
@@ -13,9 +12,6 @@ export async function POST(req: Request) {
   if (!userId) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const consentRequired = await consentRequiredResponse(userId);
-  if (consentRequired) return consentRequired;
-
   const parsedBody = feedbackRequestSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsedBody.success) {
     return badRequestFromZod(parsedBody.error);

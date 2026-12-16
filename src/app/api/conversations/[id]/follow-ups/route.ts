@@ -1,10 +1,9 @@
-import { getViewer } from "@/lib/auth/guest";
+import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { uuidSchema } from "@/lib/api/validation";
 import { generateFollowUps } from "@/lib/chat/follow-ups";
-import { getUserPreferences } from "@/lib/db/user-settings";
 
 export const runtime = "nodejs";
 
@@ -56,9 +55,8 @@ export async function POST(_req: Request, { params }: Params) {
     return Response.json({ messageId: answer.id, followUps: stored });
   }
 
-  // No model call without the art. 9 consent: the free follow-up model's
-  // provider may keep prompts.
-  if (!(await getUserPreferences(userId)).sensitiveDataConsent) {
+  // Suggestions are for signed-in users: no model call for guests.
+  if (isGuestId(userId)) {
     return Response.json({ messageId: answer.id, followUps: [] });
   }
 

@@ -16,7 +16,6 @@ import {
   setBillingUsageSnapshot,
 } from "@/lib/billing/usage";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
-import { consentRequiredResponse } from "@/lib/db/consent-gate";
 
 export const runtime = "nodejs";
 
@@ -27,9 +26,6 @@ const CHAT_MODEL = process.env.CHAT_MODEL ?? "deepseek/deepseek-v4.1-flash";
 export async function GET(req: Request) {
   const { userId, has } = await auth();
   if (!userId) return new Response("Unauthorized", { status: 401 });
-  const consentRequired = await consentRequiredResponse(userId);
-  if (consentRequired) return consentRequired;
-
   const { searchParams } = new URL(req.url);
   const parsedParams = searchParamsSchema.safeParse({
     q: searchParams.get("q") ?? "",

@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-04
+Last updated: 2026-12-16
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -356,44 +356,19 @@ Read this first before deep code exploration.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
-    while the conversation is still generating. Without recorded art. 9
-    consent it returns `followUps: []` and makes no model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
+    while the conversation is still generating. Guests get `followUps: []` and no
+    model call. Generated once per answer
+    (small `FOLLOW_UP_MODEL` call, `meta/muse-ember-1.1` by default, minimum reasoning, 500 output tokens, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to simple next questions on the topic (never "rephrase" or "repeat") when the answer is thin or nothing was found, and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
 - `GET /api/settings`
   - Signed-in user or guest (guest cookie). Returns the persistent preferences
-    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`,
-    `sensitiveDataConsent: { version, consentedAt } | null`).
+    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`).
 - `PUT /api/settings`
   - Signed-in user or guest. Updates whichever preferences are present (default
-    response style, onboarding tour state, `sensitiveDataConsent: true|false`);
-    at least one field is required. `true` stores now + `PRIVACY_POLICY_VERSION`
-    (`src/lib/db/user-settings.ts`, the policy's "Last updated" date); `false`
-    clears both (withdrawal).
-- Sensitive-data consent (GDPR art. 9, explicit consent): the web chat
-  (`ChatInterface`) shows `SensitiveDataConsent` (one line + "Accept and continue", policy
-  link; a bottom drawer on mobile) instead of the composer until consent is stored; submit, retry, regenerate
-  and suggestions are no-ops without it, the onboarding tour waits for it
-  (`chat:consent-given` event), and `/search` redirects to `/chat`. Guests
-  are not asked (since 0.12.124; the consent is not tied to an identity), so
-  they get no follow-up suggestions; a guest who signs up is asked. Covers email,
-  Google and One Tap sign-ups, and existing users. Withdrawal: button on
-  `/privacy-policy#consent` (`WithdrawConsentButton`). Server-enforced for
-  signed-in users since 0.12.122 (`src/lib/db/consent-gate.ts`): `POST /api/chat`,
-  `POST /api/conversations`, `POST /api/feedback`, `GET /api/search` and both
-  `/api/realtime/*` routes answer `403 {"error":"consent_required"}` before any
-  model call or message write; the web then shows the card again. Guests are
-  not checked.
-  Memory work is server-gated on it (`hasConsent` in
-  `src/lib/memory/conversation-memory.ts`): the weekly cron only picks
-  consenting users, `refreshUserMemory` (cron and manual `POST /api/memory`,
-  which then returns `result.enabled: false`) and `recordFeedbackMemory` skip
-  users without it, and `/api/chat` only gives the model the memory tools
-  and the memory brief when it is recorded. `POST
-  /api/conversations/[id]/follow-ups` returns `followUps: []` without it (no
-  model call; already stored suggestions are still returned).
+    response style, onboarding tour state); at least one field is required.
+    `sensitiveDataConsent` is still accepted and ignored (released Android builds).
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
@@ -422,11 +397,8 @@ Read this first before deep code exploration.
     Stripe), memory, feedback, voice features, cookies, retention and GDPR
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
-    (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    the legal basis (explicit consent) and the withdrawal button. It says the
-    Android app asks the same consent, discloses that the free NVIDIA follow-up
-    model may retain prompts (treated as sharing, matching Play Data safety
-    "shared"), sets the minimum age at 14 (GDPR art. 8, IT/ES; under-14 accounts
+    (DeepSeek V4.1 Flash, backup Meta Muse Ember 1.1) and follow-ups (Muse Ember 1.1),
+    It sets the minimum age at 13 (under-13 accounts
     are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
@@ -460,9 +432,9 @@ Read this first before deep code exploration.
 - `rag_user_settings`
   - Owner (`clerk_user_id`) primary key, `default_response_style`,
     `onboarding_status` (`pending|completed|skipped`), `onboarding_step`
-    (resume point), `sensitive_data_consent_at` + `sensitive_data_consent_version`
-    (explicit art. 9 consent; null = not given or withdrawn; migration
-    `0011_cuddly_spitfire.sql`), timestamps. Persistent per-user preferences, kept separate
+    (resume point), timestamps. `sensitive_data_consent_at` /
+    `sensitive_data_consent_version` (migration `0011_cuddly_spitfire.sql`) are unused
+    since 0.12.135 and keep their old data. Persistent per-user preferences, kept separate
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
@@ -823,13 +795,20 @@ Notes:
 - `RAG_ROUTING_MODEL` (optional; defaults to `openai/gpt-oss-120b`) — dedicated `/api/search` query routing/translation model (used only when `RAG_LANGUAGE_ROUTING=true`), independent from `CHAT_MODEL` (`reasoningEffort: low`, 600-token ceiling)
 - `RAG_ROUTING_FALLBACK_MODEL` (optional; defaults to `openai/gpt-5.4-mini`) — one-shot fallback used once if the primary routing model returns no structured output
 - `RAG_LANGUAGE_ROUTING` (optional; defaults to `false`) — `GET /api/search` only: set to `true` to translate search queries with the routing model. Chat never routes
-- `FOLLOW_UP_MODEL` (optional; defaults to `nvidia/nemotron-3.5-lightning-free`, pinned independently from `CHAT_MODEL`; deployed as `vmc/chatlds-followup-model`) — small model for the suggested next messages: one call per answer with reasoning disabled (`reasoning: "none"` — the deployed reasoning model otherwise spends the whole budget thinking and returns nothing), plain-text reply of one "- " suggestion per line, questions or requests (no structured output: the gateway model doesn't enforce it), 300-token ceiling, answer trimmed to 2500 characters, 10 s timeout (no suggestions on timeout)
+- `FOLLOW_UP_MODEL` (optional; defaults to `meta/muse-ember-1.1`, pinned independently from `CHAT_MODEL`; deployed as `vmc/chatlds-followup-model`) — small model for the suggested next messages: one call per answer with `reasoning: "none"` (Muse Ember still reasons about 100 tokens; never set its effort through `providerOptions.meta`, which makes it spend the whole budget and return nothing), plain-text reply of one "- " suggestion per line, questions or requests (no structured output: the gateway model doesn't enforce it), 500-token ceiling, answer trimmed to 2500 characters, 10 s timeout (no suggestions on timeout)
 - `RAG_GRAPH_RERANK` (optional; defaults to `true`) — graph-aware rerank kill-switch
 - `RAG_RERANK` (optional; defaults to `false`) — Voyage cross-encoder rerank
 - `RAG_MULTI_QUERY` (optional; defaults to `false`) — multi-query expansion
 - `RAG_MMR` (optional; defaults to `false`) — per-source/per-title diversity caps
 - `RAG_VERSE_TABLE` (optional; defaults to `false`) — exact verse text from the `scripture_verses` tables (preload, `get_verses`, exact verses and cited cross-references in the lookup, exact semantic windows). Turn on only after the verse-table runbook (§11)
 - `RAG_SCRIPTURE_INDEX` (optional; `v1` default, `v2`) — `v2` reads the logical `scriptures` namespace from the verse-window namespace `scriptures_v2` (`physicalNamespace()` in `vector-store.ts`; lds-scraper `chunk-verses`). Flip only after `scriptures_v2` is ingested in the active vector backend
+- `MEMORY_MODEL` (optional; falls back to `CHAT_MODEL`, deployed as `vmc/chatlds-memory-model`:
+  DeepSeek V4.1 Flash with Meta Muse Ember 1.1 as backup) — the memory `generateObject`
+  calls. Schema keys have no defaults and are also named in the instructions (some hosts
+  never pass the schema; strict providers require every key). No maximums in the schemas:
+  over-long answers are clamped on write. An empty summary is a logged failure that writes
+  nothing; feedback with nothing durable writes nothing and logs nothing
+  (`scripts/test/memory.test.ts`). Guests never load the memory brief.
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)

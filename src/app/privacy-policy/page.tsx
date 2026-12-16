@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { UI_TEXT } from "@/components/chat/i18n";
 import { LegalMailLink, LegalPageLayout } from "@/components/legal/LegalPageLayout";
-import { WithdrawConsentButton } from "@/components/legal/WithdrawConsentButton";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | ChatLDS",
@@ -52,7 +51,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 4, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 16, 2026</p>
         </div>
       }
     >
@@ -80,46 +79,14 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className={P}>
               We process this content only to answer you and to provide the
-              features described below (chat history, memory, and feedback). It
+              features described below (chat history, memory, follow-up
+              suggestions, and feedback). It
               is stored with your account and sent to the service providers
               listed in this policy that are needed to produce an answer. Please
               do not share details about yourself or other people that you do
               not want stored. You can delete individual conversations at any
               time, or your whole account and all its data.
             </p>
-          </Section>
-
-          <Section id="consent" title="Your Consent">
-            <p className={P}>
-              We ask for your explicit consent (GDPR Article 9(2)(a)) to process
-              what your messages reveal about your beliefs. On the website,
-              if you are signed in, before you send your first message ChatLDS
-              says that your questions can reveal your religious beliefs, links
-              to this policy and asks for this consent with an &quot;Accept and
-              continue&quot; button; you can chat only after pressing it. This
-              applies however the account was created. We record when you gave
-              consent and which version of this policy it was given under,
-              linked to your account. Guests who are not signed in are not
-              asked; a guest who later creates an account is asked then.
-            </p>
-            <p className={P}>
-              The Android app asks for the same consent before your first
-              message. The consent is recorded on your
-              account, so it applies on the website and in the app. Without
-              this consent recorded ChatLDS does not build, update or use your
-              memory (memory summaries, things the assistant is asked to
-              remember, and memory from your feedback) and does not ask an AI
-              model for follow-up suggestions.
-            </p>
-            <p className={P}>
-              You can withdraw your consent at any time with the button below,
-              in the browser where you use ChatLDS (signed in, it applies to
-              your account), or in the Android app under Settings. Withdrawing does not affect processing that took
-              place before, and ChatLDS will ask again before you send another
-              message. It does not delete what is already stored: to remove it,
-              delete your conversations or your account, or write to us.
-            </p>
-            <WithdrawConsentButton />
           </Section>
 
           <Section id="information-we-collect" title="Information We Collect">
@@ -176,12 +143,7 @@ export default function PrivacyPolicyPage() {
               plans, when you ask for a refresh. A short version is added to the
               instructions the AI model receives with each of your questions,
               and the assistant can read your full memory when it needs more
-              detail. Memory is built, updated and used only if you have given the
-              consent described in{" "}
-              <a href="#consent" className={A}>
-                Your Consent
-              </a>
-              . You can see your memory on the website&apos;s{" "}
+              detail. You can see your memory on the website&apos;s{" "}
               <Link href="/memory" className={A}>
                 Memory page
               </Link>
@@ -192,15 +154,14 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               When you rate an answer with a thumbs up or down, we store the
               rating, any comment you write, and a copy of the question, the
-              answer, and its sources. Feedback from signed-in users who have
-              given that consent also updates their memory.
+              answer, and its sources. Feedback from signed-in users also updates
+              their memory.
             </p>
 
             <h3 className={H3}>Settings</h3>
             <p className={P}>
-              Our database stores your default response style, your progress
-              through the introductory tour, and your consent record (described
-              above). Your interface language, search
+              Our database stores your default response style and your progress
+              through the introductory tour. Your interface language, search
               mode, and selected sources are stored on your device (in the
               browser&apos;s local storage, or in the Android app&apos;s
               private storage) and sent with each request.
@@ -276,13 +237,14 @@ export default function PrivacyPolicyPage() {
                 it for searching, to suggest follow-up questions, and to write
                 memory summaries. The main models we currently use are: Claude Haiku
                 5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
-                by DeepSeek, for memory summaries; and the free version of NVIDIA
-                Nemotron 3.5 Lightning, served by NVIDIA, for follow-up
-                suggestions. Detecting the language of your question and
-                translating it for searching use other models; rephrasing it
-                uses the model that writes answers.
+                by DeepSeek, for memory summaries, with Muse Ember 1.1, made by
+                Meta, as backup; and Muse Ember 1.1 for follow-up suggestions.
+                Detecting the language of your question and translating it for
+                searching use other models; rephrasing it uses the model that
+                writes answers.
                 Vercel AI Gateway chooses which company hosts each
-                request, and we may change models over time. Write to us to know
+                request, we may change models over time, and a backup model can
+                stand in when one is unavailable. Write to us to know
                 which models and providers are currently in use.
               </li>
               <li>
@@ -333,26 +295,6 @@ export default function PrivacyPolicyPage() {
               ChatLDS does not use your conversations to train AI models.
               Whether an AI provider keeps or uses the data it receives is
               governed by that provider&apos;s terms.
-            </p>
-            <h3 className={H3}>Follow-up suggestions: NVIDIA may keep your text</h3>
-            <p className={P}>
-              After each answer, ChatLDS asks the free version of NVIDIA
-              Nemotron 3.5 Lightning, hosted by{" "}
-              <strong className={B}>NVIDIA</strong> and reached through Vercel AI
-              Gateway, to suggest follow-up questions. It receives your latest
-              question and the beginning of the answer, which may reveal your
-              religious beliefs. Its only purpose for ChatLDS is to offer
-              you suggested next questions. Unlike the other providers, Vercel
-              states that the provider of this free model may retain prompts
-              (your question and the answer) and use them to improve its
-              models, under its own terms; we cannot delete text it has kept.
-              For this reason we treat it as sharing your data with a third
-              party, not only as processing on our behalf. It happens only with
-              the consent described in{" "}
-              <a href="#consent" className={A}>
-                Your Consent
-              </a>
-              : without it, no follow-up suggestions are requested.
             </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for
@@ -509,12 +451,8 @@ export default function PrivacyPolicyPage() {
               Depending on where you live, including in the European Economic
               Area, the United Kingdom, and Switzerland, you may have the right
               to access, correct, delete, restrict, or object to the processing
-              of your personal data, to receive a copy of it in a portable
-              format, and to withdraw your consent (see{" "}
-              <a href="#consent" className={A}>
-                Your Consent
-              </a>
-              ). You can also lodge a complaint with your local data
+              of your personal data, and to receive a copy of it in a portable
+              format. You can also lodge a complaint with your local data
               protection authority.
             </p>
             <p className={P}>
@@ -528,27 +466,18 @@ export default function PrivacyPolicyPage() {
 
           <Section id="children" title="Children">
             <p className={P}>
-              You must be at least 14 years old to use ChatLDS, on the website
-              or in the Android app. Under the GDPR (Article 8) and the laws of
-              Italy and Spain, 14 is the age from which a person can consent on
-              their own to an online service and to the processing described
-              in{" "}
-              <a href="#consent" className={A}>
-                Your Consent
-              </a>
-              ; ChatLDS does not collect consent from parents, so users under
-              14 may not use it. If you live in a country that sets a higher
-              age for this consent, you need to have reached that age.
+              You must be at least 13 years old to use ChatLDS, on the website
+              or in the Android app.
             </p>
             <p className={P}>
-              If we learn that an account belongs to someone under 14, for
+              If we learn that an account belongs to someone under 13, for
               example from a report by a parent or guardian, we close the
               account and delete its data as described in{" "}
               <a href="#data-retention" className={A}>
                 Retention and Deletion
               </a>
               , including cancelling any subscription. If you believe a child
-              under 14 is using ChatLDS or has given us personal data, contact
+              under 13 is using ChatLDS or has given us personal data, contact
               us and we will act promptly.
             </p>
           </Section>
