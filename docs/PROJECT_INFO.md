@@ -10,7 +10,7 @@ Read this first before deep code exploration.
 - A Next.js app that provides LDS-focused RAG chat.
 - It is authenticated (Clerk) with a quota-limited guest mode for signed-out
   visitors, stores conversation history (Postgres via Drizzle),
-  retrieves context from Pinecone, and generates responses via AI SDK.
+  retrieves context from Qdrant, and generates responses via AI SDK.
 - It is independent from the Python backend in `hymns/`, but intentionally mirrors
   key behavior (prompting and retrieval conventions) for consistency.
 
@@ -23,7 +23,7 @@ Read this first before deep code exploration.
 - Auth: Clerk.
 - Billing: Clerk Billing (web, Stripe only processes payments) and Google Play Billing (Android).
 - DB: Neon Postgres + Drizzle ORM.
-- Vector DB: Pinecone.
+- Vector DB: Qdrant (Pinecone was the original backend; commented out since 0.12.136 — see the HOWTO in `src/lib/rag/vector-store.ts`).
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
 - Runtime: Node.js 22+ (24 recommended), required by AI SDK 7.
 - LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`).
@@ -39,7 +39,7 @@ Read this first before deep code exploration.
   conversation resumes its Redis-backed stream or reloads the completed result.
 - Search-scope toggle (chat composer, replaces the old per-source toggles):
   - `Standard` — sends `ALL_SOURCES` (scriptures, conference, handbook, study_helps, topics, teachings); the model may narrow *within* this scope.
-  - `Super` — sends `SUPER_SOURCES` (every Pinecone namespace). Persisted to `localStorage` under `chat:search-scope`.
+  - `Super` — sends `SUPER_SOURCES` (every vector namespace). Persisted to `localStorage` under `chat:search-scope`.
   - `/search` uses the same composer-style card: a "Sources" dropdown with per-source checkboxes (`ALL_SOURCES`), the same `SearchScopeToggle` for Super, and a results-count dropdown (6/10/20). Before the first search it is centered like an empty chat (title, box, example cards); results show a one-line summary (count · detected language · sources · translated query when different).
 - Language selector: UI-only language preference. Users can pick only the languages with UI copy: English, Italian, Spanish (`SELECTABLE_UI_LANGUAGES` in `src/components/chat/i18n.ts`, derived from `UI_TEXT`). French, Portuguese, and German remain valid `UiLanguage` values in the types and API schemas (unchanged for clients such as the mobile app) but are hidden from the selector until they have copy; a stored pick of one of them is ignored in favor of the device language. Adding a `locales/<lang>.ts` file and its `UI_TEXT` entry makes a language selectable.
 - Installable PWA: web manifest (`src/app/manifest.ts`), service worker
@@ -540,10 +540,13 @@ Notes:
 
 ## 7) Retrieval and prompting behavior
 
-- Uses Pinecone index `lds-rag-v1` (override via `PINECONE_INDEX`) and per-source
-  namespaces. All index reads go through `src/lib/rag/vector-store.ts`;
-  `VECTOR_BACKEND=qdrant` (temporary bridge, Nov 2026) reads a Qdrant collection with
-  the same ids, vectors and metadata instead (namespace = `namespace` payload field). v1 namespaces: scriptures, conference, handbook, study_helps,
+- Uses Qdrant collection `lds-rag-v1` (override via `QDRANT_COLLECTION`, which
+  defaults to `PINECONE_INDEX`, else `lds-rag-v1`) and per-source
+  namespaces. All index reads go through `src/lib/rag/vector-store.ts`
+  (Qdrant is the only backend since 0.12.136; the Pinecone code is commented out
+  in that file with a bring-back HOWTO). The collection holds the same ids,
+  vectors and metadata as the original Pinecone index (namespace = `namespace`
+  payload field). v1 namespaces: scriptures, conference, handbook, study_helps,
   gospel_topics, gospel_selfreliance, gospel_teachings, gospel_other, gospel_study,
   gospel_history, gospel_youth (plus gospel_music kept as a planned-but-empty
   namespace). Legacy namespaces liahona / gospel_family / gospel_videos /
@@ -577,7 +580,7 @@ Notes:
   After expansion, results are **graph-reranked** (`tools/shared/graph-rerank.ts`):
   a chunk cross-referenced by several others in the retrieved neighborhood is
   central to the topic and gets a small, capped score boost. This is multi-hop
-  (expanded chunks carry their own `related_ids`) and uses only the in-Pinecone
+  (expanded chunks carry their own `related_ids`) and uses only the in-index
   edges — the 60MB `cross_references.jsonl` sidecar is never shipped to the
   runtime. `semantic_search` reranks the whole set; `lookup_scripture_passage`
   pins the requested passage and reranks only the supporting context.
@@ -597,11 +600,11 @@ Notes:
   - **Cross-encoder rerank** (`RAG_RERANK`, `reranker.ts`): the merged candidate
     pool is scored against the query by Voyage `rerank-2.5`. Because a cross-encoder
     scores every candidate directly, its scores ARE comparable across namespaces/
-    languages (unlike raw Pinecone cosine, where a 0.62 in `conference` is not worth
+    languages (unlike raw vector cosine, where a 0.62 in `conference` is not worth
     a 0.62 in `gospel_study`). The relevance score becomes the primary sort key; the
     topic/entity boost and language tiebreak remain small secondary nudges. Fails
     open: on any API error it keeps the input order. This is distinct from the
-    in-Pinecone **graph** rerank above (which runs later, in the tools).
+    in-index **graph** rerank above (which runs later, in the tools).
   - **Diversity caps** (`RAG_MMR`): per-source (max 6) and per-title/talk (max 3)
     caps applied to the sorted top-k so one namespace or talk cannot crowd out
     complementary evidence; over-cap chunks spill to the end and can still backfill.
@@ -616,9 +619,9 @@ Notes:
 - The language selector controls only UI labels. It does not affect search language or final answer language.
 - In chat, the main model emits corpus-language semantic/conference queries as part of its existing tool call and infers answer language directly from the original prompt. Chat has no translation step. Only `GET /api/search` uses `routeQueryLanguage()`: with `RAG_LANGUAGE_ROUTING=true` it translates the query with the routing model; with routing disabled (the default) it sends the original query unchanged.
 - `RAG_INDEX_LANGUAGE` controls the single-language semantic retrieval target. It defaults to English (`eng`) for `lds-rag-v1` (English-main corpus; scriptures also carry Italian chunks). Set to `ita` only to target the legacy `lds-rag` index.
-- Retrieval preserves source-language metadata. Scriptures are bilingual; the main model selects `"ita"` or `"eng"` for every scripture-producing tool. A per-turn lock forces all tools to the same selection, semantic fan-out queries only that scripture language, and post-expansion filtering removes any opposite-language scripture chunk. Production callers disable cross-language scripture fallback: an empty result is returned instead of showing scriptures in the wrong language. Only the `scriptures` namespace has Italian vectors; every other namespace is English-only, so the semantic fan-out (`retrieve`) and `retrieveConferenceCandidates` query them in the index language only (one Pinecone query per namespace per query vector). Because each source is queried in a single language, a turn never holds an English/Italian pair of one passage, so there is no cross-language collapse step. Regression for the scripture-language guards: `pnpm run test:cross-language`.
+- Retrieval preserves source-language metadata. Scriptures are bilingual; the main model selects `"ita"` or `"eng"` for every scripture-producing tool. A per-turn lock forces all tools to the same selection, semantic fan-out queries only that scripture language, and post-expansion filtering removes any opposite-language scripture chunk. Production callers disable cross-language scripture fallback: an empty result is returned instead of showing scriptures in the wrong language. Only the `scriptures` namespace has Italian vectors; every other namespace is English-only, so the semantic fan-out (`retrieve`) and `retrieveConferenceCandidates` query them in the index language only (one vector query per namespace per query vector). Because each source is queried in a single language, a turn never holds an English/Italian pair of one passage, so there is no cross-language collapse step. Regression for the scripture-language guards: `pnpm run test:cross-language`.
 - **Single-language direct-passage contract.** `lookup_scripture_passage` returns one language. The cross-reference graph's `related_ids` are stored as English ids, so `expandRelatedContext` **localizes** scripture cross-refs to the passage language: it rewrites the id's language segment (`scriptures:eng:<slug>:… → scriptures:ita:…`, `localizeScriptureId` — pure slug remap, no LLM) and fetches by id; any ref whose exact verse-range chunk doesn't exist in the target language (the languages chunked the same verses differently) is recovered by `fetchLocalizedScriptureRefs` — list that book+chapter in the target language by id prefix, keep chunks whose verse range overlaps (canonical slug+chapter resolution, still no LLM). `filterRelatedToLanguage` then drops anything still cross-language (e.g. English-only study helps). So an Italian `Giovanni 3:16` returns the Italian passage **plus its Italian cross-reference chunks**, never mixed English. Result is re-capped to `RELATED_CONTEXT_CAP` (exact-id matches first). The requested passage stays pinned first; the eval golden set has permanent `Giovanni 3` / `Giovanni 3:16` / `John 3` / `John 3:16` fixtures asserting first-result book/passage and scripture language (`expectFirstRefAnyOf` + `expectScriptureLanguage`).
-- Structured scripture retrieval (verse + chapter, including bare chapter refs like "Alma 32") filters Pinecone on `language` + `chapter` + `book` (the book's display name in that language: `bookMetadataName()` in `scripture-reference.ts` — the book's name in that language from `scripture_book_names` (`bookName()`), checked against every chunk of the corpus; `book_slug` is in the metadata since 0.12.105 but not used yet, so the lookup does not depend on the metadata update) with topK 40 (a chapter has at most 29 v1 chunks of one book; `scriptures_v2` windows hold 3–5 verses, so a long chapter such as Psalm 119 has more than 40 of them: there the exact verses from the table carry the full text). Without the book filter a chapter number alone matches ~280 chunks across all books: topK 300 doubled the response (160 → 320 KB per query) and a 20-chapter range took 2.5 s / 7.3 MB (measured with `scripts/eval/review/measure_chapter_topk.ts`). The requested book is still re-checked via its **slug** (chunk id 3rd segment `scriptures:<lang>:<bookSlug>:…` / URL path); the match is exact (no display-name/2-letter fallback). Alias matching is longest-first ("1 John" ≠ "John"; "Eter"/"Etere" are Ether), "Book of Mormon"/"Libro di Mormon" is a title and never a whole-book request (whole book only on explicit "intero/whole/entire/tutto il libro"). A reference that carries its own topic — **at least 3 content words besides the reference** (`ScriptureReferenceSelection.residualWords`; filler such as "cosa insegna", "what does", "chapter" and words of ≤3 letters are not counted) — no longer returns early: the structured chunks are pinned on top of the normal semantic search over the selected sources (topK/2 by default; `lookup_scripture_passage` passes `pinnedLimit: Infinity` and `retrieve()` never cuts pinned chunks, so the tool sees the whole passage and itself cuts it at 30, the schema's topK maximum; a range of chapters with more than 30 chunks carries a `truncated` sentence in the tool result, with or without a topic). With 0–2 such words ("Cosa insegna Alma 32?", "Alma 32 e la fede") the answer stays purely structural. Tool chunks reach the model with at most 1200 characters of text (`TEXT_PREVIEW_LIMIT`, `tools/shared/chunk-formatting.ts`; 2000 was tried in 0.12.96 and reverted: +10% cost, no measured gain). Exception (0.12.126): the strictly matched passage of `lookup_scripture_passage` is sent whole (`toToolChunk(..., { fullText })`, `toPassagePayload`), because 75% of v1 scripture chunks exceed 1200 characters and "Zaccaria 9:9-11" lost verse 10's end and verse 11; related context, the semantic fallback and the other tools keep the cut. The result also lists `passageVerses` (each passage chunk's verse range) with a `passageNote` telling the model never to call a verse inside those ranges unavailable. Cache key `v: 8`. Since 0.12.127 exact-verse chunks (id suffix `:verses`, below) are never cut either, and when they are present the passage chunks go back to the usual cut (the verses already carry the text).
+- Structured scripture retrieval (verse + chapter, including bare chapter refs like "Alma 32") filters the index on `language` + `chapter` + `book` (the book's display name in that language: `bookMetadataName()` in `scripture-reference.ts` — the book's name in that language from `scripture_book_names` (`bookName()`), checked against every chunk of the corpus; `book_slug` is in the metadata since 0.12.105 but not used yet, so the lookup does not depend on the metadata update) with topK 40 (a chapter has at most 29 v1 chunks of one book; `scriptures_v2` windows hold 3–5 verses, so a long chapter such as Psalm 119 has more than 40 of them: there the exact verses from the table carry the full text). Without the book filter a chapter number alone matches ~280 chunks across all books: topK 300 doubled the response (160 → 320 KB per query) and a 20-chapter range took 2.5 s / 7.3 MB (measured with `scripts/eval/review/measure_chapter_topk.ts`, commented out since 0.12.136 — see its header). The requested book is still re-checked via its **slug** (chunk id 3rd segment `scriptures:<lang>:<bookSlug>:…` / URL path); the match is exact (no display-name/2-letter fallback). Alias matching is longest-first ("1 John" ≠ "John"; "Eter"/"Etere" are Ether), "Book of Mormon"/"Libro di Mormon" is a title and never a whole-book request (whole book only on explicit "intero/whole/entire/tutto il libro"). A reference that carries its own topic — **at least 3 content words besides the reference** (`ScriptureReferenceSelection.residualWords`; filler such as "cosa insegna", "what does", "chapter" and words of ≤3 letters are not counted) — no longer returns early: the structured chunks are pinned on top of the normal semantic search over the selected sources (topK/2 by default; `lookup_scripture_passage` passes `pinnedLimit: Infinity` and `retrieve()` never cuts pinned chunks, so the tool sees the whole passage and itself cuts it at 30, the schema's topK maximum; a range of chapters with more than 30 chunks carries a `truncated` sentence in the tool result, with or without a topic). With 0–2 such words ("Cosa insegna Alma 32?", "Alma 32 e la fede") the answer stays purely structural. Tool chunks reach the model with at most 1200 characters of text (`TEXT_PREVIEW_LIMIT`, `tools/shared/chunk-formatting.ts`; 2000 was tried in 0.12.96 and reverted: +10% cost, no measured gain). Exception (0.12.126): the strictly matched passage of `lookup_scripture_passage` is sent whole (`toToolChunk(..., { fullText })`, `toPassagePayload`), because 75% of v1 scripture chunks exceed 1200 characters and "Zaccaria 9:9-11" lost verse 10's end and verse 11; related context, the semantic fallback and the other tools keep the cut. The result also lists `passageVerses` (each passage chunk's verse range) with a `passageNote` telling the model never to call a verse inside those ranges unavailable. Cache key `v: 8`. Since 0.12.127 exact-verse chunks (id suffix `:verses`, below) are never cut either, and when they are present the passage chunks go back to the usual cut (the verses already carry the text).
 - **Exact verses (0.12.127).** Vector chunks cannot carry a requested passage reliably (v1 scripture chunks have no verse numbers and 75% exceed the 1200-character cut: "Zaccaria 9:9-11" lost verse 11). The verse text now comes from the `scripture_verses` table (§6) through `src/lib/scripture/`:
   - **Switch:** everything in this list runs only with `RAG_VERSE_TABLE=true` (default off = the 0.12.126 behavior: no preload, no `get_verses`, vector chunks only). Turn it on only after the runbook in §11; turning it off is the kill-switch.
   - `references.ts` — multi-reference parser over the book names of every language in `scripture_book_names` (bundled `scripture_book_names.json`: 88 books × eng/ita, Italian Church/CEI + English names and abbreviations; strict aliases such as "Is", "Col", "Mal", "At" count only capitalized and with chapter:verse, so "at 5:30" is not Acts). `aliasLanguage` is the language whose name the user typed. Normalization is length-preserving and keeps `: , . ; -`, so "Zac 9,9-11", "Zaccaria 9.9-11", "Alma 32:21,27", "Alma 32:21-33:5", "Mosia 2:17; Giacomo 1:5", "JS—S 1:15-17", "DeA 4:2" all resolve exactly. `resolveFollowUpReference` turns "dal 9 all'11" / "versetti 9-11" / "versetti 9 e 11" (a list) / "verse 12" / "capitolo 10" into a reference on the last book+chapter; "da/from N a/to M" needs a verse word or a message made only of the range, so "da 1 a 3 volte al giorno", "from 2 to 5 years", "verse 3 of the hymn" and dates are not verses. `parseScriptureSelection` delegates to it for any reference with verses; chapters, whole books and free-form requests keep the legacy matcher.
@@ -787,9 +790,10 @@ Notes:
   us-east-1, next to the iad1 functions. The unprefixed `KV_REST_API_*`
   fallback was removed in 0.12.77.
 - `VOYAGE_API_KEY`
-- `PINECONE_API_KEY`
-- `PINECONE_INDEX` (optional; defaults to `lds-rag-v1`; set to `lds-rag` for the legacy index)
-- `VECTOR_BACKEND` (optional; `qdrant` reads the index from Qdrant instead of Pinecone — temporary bridge) with `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION` (optional; defaults to `PINECONE_INDEX`)
+- `QDRANT_URL`, `QDRANT_API_KEY` (the vector backend; required in every environment)
+- `QDRANT_COLLECTION` (optional; defaults to `PINECONE_INDEX`, else `lds-rag-v1` — `QDRANT_COLLECTION` is unset in Vercel, so the default chain must stay intact)
+- `PINECONE_INDEX` (optional; kept ONLY as the `QDRANT_COLLECTION` default above; defaults to `lds-rag-v1`; set to `lds-rag` for the legacy index)
+- Pinecone (`PINECONE_API_KEY`, `VECTOR_BACKEND`) is off since 0.12.136: no active code reads those variables. Bring-back steps are in `src/lib/rag/vector-store.ts`.
 - `RAG_INDEX_LANGUAGE` (optional; defaults to `eng` for `lds-rag-v1`; set to `ita` for the legacy index)
 - `CHAT_MODEL` (optional; defaults to `deepseek/deepseek-v4.1-flash`)
 - `RAG_ROUTING_MODEL` (optional; defaults to `openai/gpt-oss-120b`) — dedicated `/api/search` query routing/translation model (used only when `RAG_LANGUAGE_ROUTING=true`), independent from `CHAT_MODEL` (`reasoningEffort: low`, 600-token ceiling)
@@ -1053,7 +1057,7 @@ Reference template: `.env.example`.
   the hosted backend boundary.
 - Embedding model must remain compatible with index dimensions.
 - Chat route uses a limited recent history window for context size control.
-- Pinecone search language defaults to English (`lds-rag-v1`). Scriptures retrieve in both English and Italian; all other namespaces are English-only.
+- Vector search language defaults to English (`lds-rag-v1`). Scriptures retrieve in both English and Italian; all other namespaces are English-only.
 
 ## 11) Operations quick start
 
@@ -1097,7 +1101,7 @@ Reference template: `.env.example`.
   off→on isolates `RAG_RERANK` regardless of the env value (graph rerank is held
   constant across both arms; multi-query/diversity follow their env flags and apply
   to both arms — toggle their env and re-run to measure those). Two retrieval calls
-  per case. Hits live Pinecone + Voyage. Add a filter: `pnpm run eval -- faith`.
+  per case. Hits live Qdrant + Voyage. Add a filter: `pnpm run eval -- faith`.
 - Answer-level A/B eval: `pnpm exec dotenv -o -e .env -e .env.local -- tsx
   scripts/eval/answers.ts [idFilter]` runs 8 Italian questions through the real
   tool loop over the AI Gateway (no Redis/DB) in two variants — `base` and

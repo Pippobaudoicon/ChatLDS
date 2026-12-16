@@ -70,7 +70,7 @@ function toChunk(
   };
 }
 
-// Pinecone metadata is flat: per-verse lists are stored as strings "4: James 1:5; Moroni 7:9" (verse_notes,
+// Vector metadata is flat: per-verse lists are stored as strings "4: James 1:5; Moroni 7:9" (verse_notes,
 // one per verse) or "11 | Title | Speaker | 2015-10" (cited_in_talks, one per talk). Back to { verse: [...] }.
 export function byVerse(lines: unknown, sep: string, itemSep?: string): Record<string, string[]> | undefined {
   if (!Array.isArray(lines) || lines.length === 0) return undefined;
@@ -241,7 +241,7 @@ function maybeScripturePath(url: string | undefined): string {
 // Exact book match only: the chunk id encodes the language-invariant book slug as its
 // 3rd segment (`scriptures:<lang>:<bookSlug>:<chapter>:…`), the same slug
 // parseScriptureSelection yields; the URL path is the fallback. (Chapter is already
-// constrained by the Pinecone metadata filter at every call site.) There is deliberately
+// constrained by the vector metadata filter at every call site.) There is deliberately
 // no display-name fallback: comparing 2-letter prefixes made "Marco" match "Malachia".
 export function isRequestedScriptureChunk(
   chunk: SourceChunk,
@@ -278,7 +278,7 @@ async function retrieveWholeChapterChunks(
       const [vector] = await Promise.all([embedQuery(`${query} ${chapter}`)]);
 
       // Filter by language + chapter + the book's name in that language (`book` metadata,
-      // see bookMetadataName), so Pinecone returns only this book's chunks (at most 29 per
+      // see bookMetadataName), so the index returns only this book's chunks (at most 29 per
       // chapter) instead of the ~280 chunks that share a chapter number across all books.
       // The slug post-filter below stays as a safety net.
       const chapterMatches = await queryVectors("scriptures", vector, 40, {

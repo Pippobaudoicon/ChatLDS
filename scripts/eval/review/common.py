@@ -101,7 +101,7 @@ def _index_scriptures():
 
 
 def load_chunks(namespace, langs=("eng",)):
-    """Local chunk files, same data as Pinecone."""
+    """Local chunk files, same data as the vector index."""
     for lang in langs:
         for line in open(CHUNKS / namespace / lang / f"{namespace}_{lang}.jsonl"):
             yield json.loads(line)

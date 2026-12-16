@@ -253,8 +253,7 @@ export default function PrivacyPolicyPage() {
                 (embeddings) and to rank the passages found by relevance.
               </li>
               <li>
-                <strong className={B}>Vector database</strong> (Qdrant or
-                Pinecone) receives those numeric representations and search
+                <strong className={B}>Vector database</strong> (Qdrant) receives those numeric representations and search
                 filters taken from your question, such as a scripture book and
                 chapter or a conference speaker and year, but not the text of
                 your question, and returns matching passages.

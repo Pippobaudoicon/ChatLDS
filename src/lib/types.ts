@@ -58,7 +58,7 @@ export const DEFAULT_SOURCES: SourceType[] = [
   "gospel_teachings",
 ];
 
-/** Every Pinecone namespace — used by the "Super" toggle.
+/** Every vector namespace — used by the "Super" toggle.
  * gospel_music is kept as a planned-but-empty namespace (not yet scraped). */
 export const SUPER_SOURCES: SourceType[] = [
   "scriptures",

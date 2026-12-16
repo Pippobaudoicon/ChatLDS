@@ -1,7 +1,7 @@
 /**
  * Step 2 (metadata + links) retrieval probe: calls the real tools with the inputs the model sends for the
  * targeted questions and measures the payload the model would see. No LLM, ~$0 (query embeddings + rerank).
- * Gold comes from the local lds-scraper files (same data as Pinecone): chunks per chapter, graph footnotes per verse.
+ * Gold comes from the local lds-scraper files (same data as the vector index): chunks per chapter, graph footnotes per verse.
  *   npx dotenv -o -e .env -e .env.local -- tsx --tsconfig tsconfig.json scripts/eval/review/probe_step2.ts <outfile>
  */
 import { readFileSync, writeFileSync } from "node:fs";
