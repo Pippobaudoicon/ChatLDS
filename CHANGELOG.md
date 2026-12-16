@@ -14,7 +14,8 @@
   those who never consented or had withdrawn.
 - **Guests still get no follow-up suggestions** (now an explicit check).
 - **Privacy policy** (Last updated December 16, 2026): the "Your Consent" and
-  "NVIDIA may keep your text" sections are gone, memory and follow-ups name Meta;
+  "NVIDIA may keep your text" sections are gone, follow-ups name Meta Muse Ember 1.1 and
+  memory DeepSeek V4.1 Flash with Muse Ember as backup;
   minimum age **13** (was 14).
 - **Native apps:** `GET /api/settings` no longer returns `sensitiveDataConsent`, which
   released Android builds read as "this server has no consent" and ask nothing. `PUT`

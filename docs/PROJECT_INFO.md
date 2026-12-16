@@ -397,7 +397,7 @@ Read this first before deep code exploration.
     Stripe), memory, feedback, voice features, cookies, retention and GDPR
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
-    and follow-ups (both Meta Muse Ember 1.1),
+    (DeepSeek V4.1 Flash, backup Meta Muse Ember 1.1) and follow-ups (Muse Ember 1.1),
     It sets the minimum age at 13 (under-13 accounts
     are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).

@@ -236,11 +236,12 @@ export default function PrivacyPolicyPage() {
                 conversation to detect its language and translate or rephrase
                 it for searching, to suggest follow-up questions, and to write
                 memory summaries. The main models we currently use are: Claude Haiku
-                5.5, made by Anthropic, for answers; and Muse Ember 1.1, made by
-                Meta, for memory summaries and follow-up suggestions. Detecting
-                the language of your question and translating it for searching
-                use other models; rephrasing it uses the model that writes
-                answers.
+                5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
+                by DeepSeek, for memory summaries, with Muse Ember 1.1, made by
+                Meta, as backup; and Muse Ember 1.1 for follow-up suggestions.
+                Detecting the language of your question and translating it for
+                searching use other models; rephrasing it uses the model that
+                writes answers.
                 Vercel AI Gateway chooses which company hosts each
                 request, we may change models over time, and a backup model can
                 stand in when one is unavailable. Write to us to know
