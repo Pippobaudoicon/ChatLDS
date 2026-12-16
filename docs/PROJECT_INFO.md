@@ -358,7 +358,7 @@ Read this first before deep code exploration.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
     while the conversation is still generating. Guests get `followUps: []` and no
     model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
+    (small `FOLLOW_UP_MODEL` call, `meta/muse-ember-1.1` by default, minimum reasoning, 500 output tokens, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to simple next questions on the topic (never "rephrase" or "repeat") when the answer is thin or nothing was found, and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
@@ -397,10 +397,9 @@ Read this first before deep code exploration.
     Stripe), memory, feedback, voice features, cookies, retention and GDPR
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
-    (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    It discloses that the free NVIDIA follow-up model may retain prompts (treated as
-    sharing, matching Play Data safety "shared"), sets the minimum age at 13 (under-13
-    accounts are closed and deleted), and covers Google Play distribution and Play
+    and follow-ups (both Meta Muse Ember 1.1),
+    It sets the minimum age at 13 (under-13 accounts
+    are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
     that answer model.
@@ -796,7 +795,7 @@ Notes:
 - `RAG_ROUTING_MODEL` (optional; defaults to `openai/gpt-oss-120b`) — dedicated `/api/search` query routing/translation model (used only when `RAG_LANGUAGE_ROUTING=true`), independent from `CHAT_MODEL` (`reasoningEffort: low`, 600-token ceiling)
 - `RAG_ROUTING_FALLBACK_MODEL` (optional; defaults to `openai/gpt-5.4-mini`) — one-shot fallback used once if the primary routing model returns no structured output
 - `RAG_LANGUAGE_ROUTING` (optional; defaults to `false`) — `GET /api/search` only: set to `true` to translate search queries with the routing model. Chat never routes
-- `FOLLOW_UP_MODEL` (optional; defaults to `nvidia/nemotron-3.5-lightning-free`, pinned independently from `CHAT_MODEL`; deployed as `vmc/chatlds-followup-model`) — small model for the suggested next messages: one call per answer with reasoning disabled (`reasoning: "none"` — the deployed reasoning model otherwise spends the whole budget thinking and returns nothing), plain-text reply of one "- " suggestion per line, questions or requests (no structured output: the gateway model doesn't enforce it), 300-token ceiling, answer trimmed to 2500 characters, 10 s timeout (no suggestions on timeout)
+- `FOLLOW_UP_MODEL` (optional; defaults to `meta/muse-ember-1.1`, pinned independently from `CHAT_MODEL`; deployed as `vmc/chatlds-followup-model`) — small model for the suggested next messages: one call per answer with `reasoning: "none"` (Muse Ember still reasons about 100 tokens; never set its effort through `providerOptions.meta`, which makes it spend the whole budget and return nothing), plain-text reply of one "- " suggestion per line, questions or requests (no structured output: the gateway model doesn't enforce it), 500-token ceiling, answer trimmed to 2500 characters, 10 s timeout (no suggestions on timeout)
 - `RAG_GRAPH_RERANK` (optional; defaults to `true`) — graph-aware rerank kill-switch
 - `RAG_RERANK` (optional; defaults to `false`) — Voyage cross-encoder rerank
 - `RAG_MULTI_QUERY` (optional; defaults to `false`) — multi-query expansion

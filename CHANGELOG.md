@@ -2,6 +2,9 @@
 
 ## 0.12.135
 
+- **Follow-up suggestions use Meta Muse Ember 1.1** (was the free NVIDIA Nemotron),
+  `reasoning: "none"`, 500 output tokens. A thin or "not found" answer now gets next
+  questions on the topic, never "rephrase" or "repeat".
 - **The religious-data consent is removed** (owner decision 2026-12-16): no card, no
   withdrawal button, no `403 consent_required`, no record. Chat, search, voice,
   feedback, memory and follow-up suggestions no longer depend on it. The two
@@ -10,8 +13,9 @@
 - **Memory** now covers every signed-in user with recent conversations, including
   those who never consented or had withdrawn.
 - **Guests still get no follow-up suggestions** (now an explicit check).
-- **Privacy policy** (Last updated December 16, 2026): the "Your Consent" section is
-  gone; minimum age **13** (was 14).
+- **Privacy policy** (Last updated December 16, 2026): the "Your Consent" and
+  "NVIDIA may keep your text" sections are gone, memory and follow-ups name Meta;
+  minimum age **13** (was 14).
 - **Native apps:** `GET /api/settings` no longer returns `sensitiveDataConsent`, which
   released Android builds read as "this server has no consent" and ask nothing. `PUT`
   still accepts the field and ignores it. See `docs/MOBILE.md`.

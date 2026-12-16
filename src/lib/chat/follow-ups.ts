@@ -8,11 +8,8 @@ import type { SourceChunk } from "@/lib/types";
 
 // A small, fast multilingual model: three short suggestions need no more.
 // Pinned here rather than read from CHAT_MODEL, so a pricier chat model
-// doesn't raise this cost. The deployed alias (nvidia/nemotron-3.5 via
-// `vmc/chatlds-followup-model`) is a reasoning model, so reasoning is
-// disabled below — at the default it spent the whole token budget thinking
-// and returned no text.
-const DEFAULT_FOLLOW_UP_MODEL = "nvidia/nemotron-3.5-lightning-free";
+// doesn't raise this cost. Deployed as `vmc/chatlds-followup-model`.
+const DEFAULT_FOLLOW_UP_MODEL = "meta/muse-ember-1.1";
 const FOLLOW_UP_MODEL = process.env.FOLLOW_UP_MODEL?.trim() || DEFAULT_FOLLOW_UP_MODEL;
 // Suggestions arriving later than this are no longer useful; give up instead.
 const FOLLOW_UP_TIMEOUT_MS = 10_000;
@@ -147,7 +144,7 @@ const FOLLOW_UP_INSTRUCTIONS = [
   "Every suggestion must be about something actually said in the answer or in its sources: a point, person, scripture or idea named there, referred to by name (not as \"the source\" or \"the context\").",
   "Do not introduce people, events, scriptures, doctrines or topics that do not appear in the conversation, the answer or the sources.",
   "Prefer plain, safe follow-ups over creative ones: ask to explain a point of the answer more clearly, to go deeper on it, for the scripture or source behind it, or how to apply it.",
-  "If the answer is short, vague or says it could not find information, suggest only generic, safe messages such as asking to clarify or rephrase the topic.",
+  "If the answer is short, vague or says it could not find information, suggest only simple questions the user could really ask next about the same topic; never ask to rephrase the question, to repeat information or to explain why nothing was found.",
   "Keep a neutral, respectful tone. No opinions, no controversy, no speculation.",
   "Requests are fine (e.g. \"Explain the first point more simply\"); end with a question mark only real questions.",
   "Write all of them in the language of the latest user message (if it is too short to tell, the language of the conversation), even though these instructions are in English.",
@@ -157,9 +154,8 @@ const FOLLOW_UP_INSTRUCTIONS = [
 
 /** Suggest next messages for a finished turn. Returns `[]` on any error. */
 export async function generateFollowUps(input: FollowUpInput): Promise<string[]> {
-  // The free deployed model is inconsistent (it occasionally echoes the
-  // instructions or rambles instead of answering), so one empty parse is
-  // retried once before giving up.
+  // A reply can parse to nothing (echoed instructions, rambling), so one empty
+  // parse is retried once before giving up.
   const prompt = buildFollowUpPrompt(input);
   for (let attempt = 0; attempt < 2; attempt++) {
     const followUps = await generateOnce(prompt, input.question);
@@ -172,14 +168,16 @@ async function generateOnce(prompt: string, question: string): Promise<string[]>
   try {
     const result = await generateText({
       model: gateway(FOLLOW_UP_MODEL),
-      // This task needs no reasoning; the deployed model reasons by default
-      // and would spend the whole budget before writing anything.
+      // The least reasoning the model allows. Set it only here: Muse Ember
+      // ignores `providerOptions.meta` and then spends the whole budget thinking.
       reasoning: "none",
-      // Low temperature: plain on-topic suggestions, not creative tangents.
+      // Low temperature: plain on-topic suggestions, not creative tangents
+      // (Muse Ember drops it).
       temperature: 0.2,
       instructions: FOLLOW_UP_INSTRUCTIONS,
       prompt,
-      maxOutputTokens: 300,
+      // Muse Ember still reasons (about 100 tokens, 225 at most when measured).
+      maxOutputTokens: 500,
       abortSignal: AbortSignal.timeout(FOLLOW_UP_TIMEOUT_MS),
     });
     return parseFollowUpText(result.text, question);

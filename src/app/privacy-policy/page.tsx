@@ -236,14 +236,14 @@ export default function PrivacyPolicyPage() {
                 conversation to detect its language and translate or rephrase
                 it for searching, to suggest follow-up questions, and to write
                 memory summaries. The main models we currently use are: Claude Haiku
-                5.5, made by Anthropic, for answers; DeepSeek V4.1 Flash, made
-                by DeepSeek, for memory summaries; and the free version of NVIDIA
-                Nemotron 3.5 Lightning, served by NVIDIA, for follow-up
-                suggestions. Detecting the language of your question and
-                translating it for searching use other models; rephrasing it
-                uses the model that writes answers.
+                5.5, made by Anthropic, for answers; and Muse Ember 1.1, made by
+                Meta, for memory summaries and follow-up suggestions. Detecting
+                the language of your question and translating it for searching
+                use other models; rephrasing it uses the model that writes
+                answers.
                 Vercel AI Gateway chooses which company hosts each
-                request, and we may change models over time. Write to us to know
+                request, we may change models over time, and a backup model can
+                stand in when one is unavailable. Write to us to know
                 which models and providers are currently in use.
               </li>
               <li>
@@ -294,21 +294,6 @@ export default function PrivacyPolicyPage() {
               ChatLDS does not use your conversations to train AI models.
               Whether an AI provider keeps or uses the data it receives is
               governed by that provider&apos;s terms.
-            </p>
-            <h3 className={H3}>Follow-up suggestions: NVIDIA may keep your text</h3>
-            <p className={P}>
-              After each answer to a signed-in user, ChatLDS asks the free
-              version of NVIDIA Nemotron 3.5 Lightning, hosted by{" "}
-              <strong className={B}>NVIDIA</strong> and reached through Vercel AI
-              Gateway, to suggest follow-up questions. It receives your latest
-              question and the beginning of the answer, which may reveal your
-              religious beliefs. Its only purpose for ChatLDS is to offer
-              you suggested next questions. Unlike the other providers, Vercel
-              states that the provider of this free model may retain prompts
-              (your question and the answer) and use them to improve its
-              models, under its own terms; we cannot delete text it has kept.
-              For this reason we treat it as sharing your data with a third
-              party, not only as processing on our behalf.
             </p>
             <p className={P}>
               We do not sell your personal data, and we do not use it for
