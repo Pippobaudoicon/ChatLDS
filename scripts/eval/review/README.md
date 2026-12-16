@@ -19,7 +19,7 @@ Requirements: Node 24; `.env.local` with a fresh `VERCEL_OIDC_TOKEN` (`vercel en
 | file | what |
 |---|---|
 | `eval_set.json` | questions: `gold` (reference / talk / id prefix / content / talkcites / chapter), `expect` (answer / not_found / no_official_position / invite_revelation / no_invitation), `facts` (ground truth for the judge), `anchors` (strings that must exist in the gold chunks, checked by `validate_set.py`), `requires_super` (gold only in Super-only namespaces: skipped for the Standard plan) |
-| `run.ts` | generation. **Costs real money** (AI Gateway, ~$0.3 per plan). Upstash is disabled; reads Pinecone only |
+| `run.ts` | generation. **Costs real money** (AI Gateway, ~$0.3 per plan). Upstash is disabled; reads Qdrant only |
 | `score.py` | deterministic: gold in context / rank, `[N]` range, scripture refs valid/grounded/matching their `[N]`, quotes |
 | `judge.py` | claim-level LLM judge through a **subscription CLI** (`codex exec --model gpt-6-luna`, fallback `muse exec --model muse-spark-1.3`; `JUDGE=muse` to flip). Validates the JSON and re-asks on malformed output. Sees what the model saw, including each source's `references` metadata |
 | `report.py` | per plan x language table: gold in context / top 5, claims supported, wrong references, swapped `[N]`, expected behavior, cost and latency p50/p90 |

@@ -37,14 +37,14 @@ or sharing an answer.
 | Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Authentication and subscriptions | Clerk and Clerk Billing |
 | Conversation storage | Neon Postgres and Drizzle ORM |
-| Retrieval | Pinecone and Voyage AI embeddings |
+| Retrieval | Qdrant and Voyage AI embeddings |
 | Answer generation | Vercel AI SDK through AI Gateway |
 | Caching, quotas, stream resume | Upstash Redis |
 
 ## Run locally
 
 Use Node.js 22 or newer (24 recommended; required by AI SDK 7) and the pnpm version pinned in `package.json`.
-You need your own service credentials and a populated Pinecone index compatible
+You need your own service credentials and a populated Qdrant collection compatible
 with the [corpus contract](docs/PROJECT_INFO.md). This repository is the web app
 and API; it does not provision or ingest the source corpus.
 
@@ -62,7 +62,7 @@ Configure `.env.local` using [.env.example](.env.example):
 | --- | --- |
 | Clerk | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
 | Neon | `DATABASE_URL` |
-| Pinecone | `PINECONE_API_KEY`, `PINECONE_INDEX` |
+| Qdrant | `QDRANT_URL`, `QDRANT_API_KEY` (collection defaults to `PINECONE_INDEX`, else `lds-rag-v1`) |
 | Voyage AI | `VOYAGE_API_KEY` |
 | Upstash (optional) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
 | AI Gateway | Gateway authentication for your local/Vercel environment |
@@ -71,8 +71,8 @@ For a linked Vercel project, `vercel env pull .env.local` can supply configured
 environment values. Keep that file private. See the environment section of
 [PROJECT_INFO.md](docs/PROJECT_INFO.md) for the full configuration reference.
 
-The default Pinecone index is `lds-rag-v1`, using `voyage-4-large` embeddings
-with 1024 dimensions. An empty or incompatible index will not provide usable
+The default Qdrant collection is `lds-rag-v1`, using `voyage-4-large` embeddings
+with 1024 dimensions. An empty or incompatible collection will not provide usable
 retrieval. Upstash enables retrieval caching, rate limits, and token-level stream
 resume; without it, clients fall back to polling persisted generation status.
 
@@ -97,7 +97,7 @@ and Clerk instance for local work.
 | `pnpm run start` | Serve the production build |
 | `pnpm run db:generate` | Generate a migration after schema changes |
 | `pnpm run db:migrate` | Apply migrations to the configured database |
-| `pnpm run eval` | Evaluate retrieval against live Pinecone and Voyage services |
+| `pnpm run eval` | Evaluate retrieval against live Qdrant and Voyage services |
 
 Evaluations make external API calls and may incur service charges. Vercel runs
 `pnpm run check && pnpm run build` before deploying. Authenticated browser/UI

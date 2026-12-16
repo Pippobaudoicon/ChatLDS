@@ -24,7 +24,7 @@ Also keep the Obsidian project wiki updated in
 `/Users/lopiparo/Documents/Work/LDS/chatlds-wiki`. Treat it as the main narrative
 and operational source of truth for `rag-chat`, `lds-scraper`, corpus contracts,
 runbooks, decisions, and agent context. When behavior, architecture, APIs,
-integrations, environment variables, source namespaces, corpus schemas, Pinecone
+integrations, environment variables, source namespaces, corpus schemas, vector-index
 contracts, validation commands, or major workflows change, update the relevant
 wiki note in the same change and keep links to implementation evidence current.
 
