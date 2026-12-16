@@ -318,7 +318,7 @@ export async function routeQueryLanguage(
   const fallbackModel = options.fallbackModel ?? getRoutingFallbackModel();
   const system = [
     "You detect the language of LDS search prompts and translate them for retrieval.",
-    `The Pinecone index language is ${indexLanguageName}.`,
+    `The vector index language is ${indexLanguageName}.`,
     "Return only structured data. Do not answer the question.",
     "Preserve scripture references, names, titles, speakers, and years.",
     "When a scripture book has a standard name in the index language, use that name.",

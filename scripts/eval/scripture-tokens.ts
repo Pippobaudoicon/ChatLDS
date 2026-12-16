@@ -10,7 +10,7 @@
  *          cite (fetchCrossRefChunks caps); non-scripture related chunks are the
  *          same on both sides and English-only, so they are left out of both.
  * Tokens ≈ JSON characters / 4. Per-verse notes/talks metadata live only in
- * Pinecone and are equal on both sides, so they are not counted.
+ * the vector index and are equal on both sides, so they are not counted.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

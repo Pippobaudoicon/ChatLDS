@@ -108,7 +108,7 @@ flowchart LR
   end
   subgraph server [rag-chat · unchanged]
     MW["proxy.ts · clerkMiddleware"] --> API["Route Handlers\n/api/conversations, /api/chat, …"]
-    API --> RAG["RAG · Pinecone · Voyage · AI Gateway"]
+    API --> RAG["RAG · Qdrant · Voyage · AI Gateway"]
     API --> DB["Neon · Redis"]
   end
   T -->|"Bearer token"| MW

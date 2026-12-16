@@ -21,7 +21,7 @@
  *   pnpm run eval -- faith      # only cases whose id/query contains "faith"
  *   RAG_MULTI_QUERY=on pnpm run eval   # measure multi-query expansion vs a plain run
  *
- * Requires the same env as the app (PINECONE_*, VOYAGE_*, RAG_INDEX_LANGUAGE).
+ * Requires the same env as the app (QDRANT_*, VOYAGE_*, RAG_INDEX_LANGUAGE).
  * The pnpm script injects .env / .env.local. NOTE: the off→on arms issue two
  * retrieval calls per case, so reranker A/B costs two embeds per case.
  */

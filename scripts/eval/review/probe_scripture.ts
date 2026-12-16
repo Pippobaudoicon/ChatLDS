@@ -1,7 +1,7 @@
 /**
  * Deterministic probe of scripture-by-reference retrieval (no LLM, ~$0: only query embeddings).
  * Calls retrieve() exactly as lookup_scripture_passage does and checks, against the local lds-scraper chunk
- * files (same data as Pinecone): chapter refs -> fraction of the chapter's chunks returned; verse refs -> is the
+ * files (same data as the vector index): chapter refs -> fraction of the chapter's chunks returned; verse refs -> is the
  * chunk containing the verse returned first? Also the reference-parsing traps (1 John vs John, Book of Mormon...).
  *   dotenv -o -e .env -e .env.local -- tsx --tsconfig tsconfig.json scripts/eval/review/probe_scripture.ts [outfile]
  */

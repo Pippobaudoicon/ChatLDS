@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.12.136
+
+- **Qdrant is now the only vector backend (owner decision, December 2026).**
+  Pinecone was the original store; its monthly read quota ran out in November
+  2026 and took production down, and Qdrant took over through `VECTOR_BACKEND=qdrant`.
+  `src/lib/rag/vector-store.ts` no longer reads `VECTOR_BACKEND`, no longer loads
+  the Pinecone package (removed from `package.json` and the lockfile), and every
+  read goes to Qdrant. The collection name resolves exactly as before
+  (`QDRANT_COLLECTION`, else `PINECONE_INDEX`, else `lds-rag-v1` — `QDRANT_COLLECTION`
+  is unset in Vercel, so that default chain stays intact).
+- **Pinecone is commented out, not deleted, for an easy return.** One contiguous
+  commented block in `vector-store.ts` (import, client, fetch helper, and the three
+  replaced call arms) carries a header with why it is off and the exact steps to
+  bring it back (reinstall `@pinecone-database/pinecone@^7.1.0`, uncomment the
+  block, restore the backend switch, which env vars it needs). The Pinecone index
+  stopped receiving updates at the switch and missed the December metadata backfill,
+  so it must be reloaded from lds-scraper before trusting it again.
+  `scripts/eval/review/measure_chapter_topk.ts` (queried Pinecone directly) is
+  commented out the same way; its finding is already recorded in the docs.
+- **Vercel env findings (names only, nothing changed):** `QDRANT_URL` and
+  `QDRANT_API_KEY` exist for production, preview and development; `VECTOR_BACKEND`
+  is set in all three (no longer read — cleanup candidate); `PINECONE_API_KEY`
+  exists only for preview and production (not development); `QDRANT_COLLECTION` is
+  unset everywhere (the default chain above covers it); `PINECONE_INDEX` is set in
+  all three (kept as the collection-name default). `PINECONE_API_KEY` is a later
+  cleanup candidate once nothing references Pinecone again.
+- **Docs:** `docs/PROJECT_INFO.md`, `README.md`, `docs/MOBILE_APP_PLAN.md`,
+  `.env.example` and the privacy policy now name Qdrant as the vector database;
+  the "temporary bridge" wording is gone.
+
 ## 0.12.135
 
 - **Memory no longer loses or silently drops summaries.** A host that did not pass the
