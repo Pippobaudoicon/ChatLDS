@@ -802,6 +802,11 @@ Notes:
 - `RAG_MMR` (optional; defaults to `false`) — per-source/per-title diversity caps
 - `RAG_VERSE_TABLE` (optional; defaults to `false`) — exact verse text from the `scripture_verses` tables (preload, `get_verses`, exact verses and cited cross-references in the lookup, exact semantic windows). Turn on only after the verse-table runbook (§11)
 - `RAG_SCRIPTURE_INDEX` (optional; `v1` default, `v2`) — `v2` reads the logical `scriptures` namespace from the verse-window namespace `scriptures_v2` (`physicalNamespace()` in `vector-store.ts`; lds-scraper `chunk-verses`). Flip only after `scriptures_v2` is ingested in the active vector backend
+- `MEMORY_MODEL` (optional; falls back to `CHAT_MODEL`, deployed as `vmc/chatlds-memory-model`:
+  DeepSeek V4.1 Flash with Meta Muse Ember 1.1 as backup) — the memory `generateObject`
+  calls. Schema keys have no defaults and are also named in the instructions (some hosts
+  never pass the schema; strict providers require every key). An answer that fills
+  nothing is a logged failure and writes nothing (`scripts/test/memory.test.ts`).
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)

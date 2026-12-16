@@ -64,22 +64,30 @@ const CRON_REFRESH_CONVERSATION_LIMIT = getPositiveInt(
   2
 );
 
-const periodSummarySchema = z.object({
-  summary: z.string().max(1800).default(""),
+// No defaults: a missing key must fail, not become "" or [] (strict providers
+// also require every key). An answer that fills nothing fails too, so it is
+// logged and never written over saved memory.
+export const periodSummarySchema = z.object({
+  summary: z.string().trim().min(1).max(1800),
 });
 
-const feedbackMemorySchema = z.object({
-  profileSummary: z.string().max(1400).default(""),
-  preferences: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
-  feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
-});
+export const feedbackMemorySchema = z
+  .object({
+    profileSummary: z.string().max(1400),
+    preferences: z.array(z.string().trim().min(1).max(160)).max(12),
+    feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12),
+  })
+  .refine(
+    (o) => o.profileSummary.trim() || o.preferences.length || o.feedbackPatterns.length,
+    "empty memory"
+  );
 
-const conversationMemorySchema = z.object({
-  summary: z.string().max(1500).default(""),
-  topics: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
-  preferences: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
-  facts: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
-  feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12).default([]),
+export const conversationMemorySchema = z.object({
+  summary: z.string().trim().min(1).max(1500),
+  topics: z.array(z.string().trim().min(1).max(80)).max(12),
+  preferences: z.array(z.string().trim().min(1).max(160)).max(12),
+  facts: z.array(z.string().trim().min(1).max(160)).max(12),
+  feedbackPatterns: z.array(z.string().trim().min(1).max(160)).max(12),
 });
 
 function getPositiveInt(value: string | undefined, fallback: number): number {
@@ -156,13 +164,14 @@ async function loadConversationMemoryInput({
   limit,
   periodStart,
   periodEnd,
+  db = getDb(),
 }: {
   clerkUserId: string;
   limit: number;
   periodStart?: Date;
   periodEnd?: Date;
+  db?: ReturnType<typeof getDb>;
 }) {
-  const db = getDb();
   const where = periodStart && periodEnd
     ? and(
         eq(conversations.clerkUserId, clerkUserId),
@@ -221,15 +230,17 @@ async function loadConversationMemoryInput({
   };
 }
 
-async function refreshPeriodSummary(
+// ponytail: db/model are parameters only so the test can pass fakes.
+export async function refreshPeriodSummary(
   clerkUserId: string,
   cadence: MemoryCadence,
   now: Date,
-  options: { force?: boolean } = {}
+  options: { force?: boolean } = {},
+  db = getDb(),
+  model: Parameters<typeof generateObject>[0]["model"] = gateway(MEMORY_MODEL)
 ) {
   if (!MEMORY_ENABLED) return false;
 
-  const db = getDb();
   const { periodStart, periodEnd } = getPeriodBounds(now, cadence);
   const existing = await db.query.userMemoryPeriods.findFirst({
     where: and(
@@ -247,6 +258,7 @@ async function refreshPeriodSummary(
     limit: 50,
     periodStart,
     periodEnd,
+    db,
   });
 
   if (input.sections.length === 0) return false;
@@ -265,9 +277,10 @@ async function refreshPeriodSummary(
   let object: z.infer<typeof periodSummarySchema>;
   try {
     const result = await generateObject({
-      model: gateway(MEMORY_MODEL),
+      model,
       schema: periodSummarySchema,
-      instructions: "You write concise durable memory summaries for personalization. Return only fields matching the schema.",
+      // The keys are named here too: some hosts never pass the schema to the model.
+      instructions: "You write concise durable memory summaries for personalization. Reply with one JSON object with exactly this key: summary (string).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
     object = result.object;
@@ -539,7 +552,7 @@ async function refreshRecentConversationMemory({
     const result = await generateObject({
       model: gateway(MEMORY_MODEL),
       schema: conversationMemorySchema,
-      instructions: "You write concise durable memory for personalization. Return only fields matching the schema.",
+      instructions: "You write concise durable memory for personalization. Reply with one JSON object with exactly these keys: summary (string), topics, preferences, facts, feedbackPatterns (arrays of short strings).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
     object = result.object;
@@ -549,10 +562,6 @@ async function refreshRecentConversationMemory({
       error,
     });
     return { status: "failed", conversationsScanned: input.conversations.length };
-  }
-
-  if (!object.summary.trim()) {
-    return { status: "empty", conversationsScanned: input.conversations.length };
   }
 
   const profile = await loadProfile(clerkUserId);
@@ -889,7 +898,7 @@ export async function recordFeedbackMemory({
     const { object } = await generateObject({
       model: gateway(MEMORY_MODEL),
       schema: feedbackMemorySchema,
-      instructions: "You maintain concise durable feedback memory. Return only fields matching the schema.",
+      instructions: "You maintain concise durable feedback memory. Reply with one JSON object with exactly these keys: profileSummary (string), preferences, feedbackPatterns (arrays of short strings).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
 
