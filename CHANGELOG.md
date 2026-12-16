@@ -2,22 +2,20 @@
 
 ## 0.12.135
 
-- **The data consent is silent** (owner decision 2026-12-09, confirmed 2026-12-16).
-  Creating an account or using ChatLDS signed in accepts it: the server records it
-  (date + policy version) on the first read of a signed-in user's settings
-  (`getUserPreferences`), so the consent card is gone and nothing is asked. Guests are
-  unchanged.
-- **Withdrawal still works** and is never undone automatically: it is now stored as
-  version `withdrawn` with no date (no migration). Withdrawn users keep the
-  `403 consent_required` block and see one line in the chat to turn it back on.
-  Withdrawals made before this version were stored as "nothing recorded", so those
-  accounts are recorded again on their next use.
-- **Privacy policy** (Last updated December 16, 2026; `PRIVACY_POLICY_VERSION`
-  `2026-12-16`): describes the automatic record instead of the button, no longer names
-  explicit consent, minimum age **13** (was 14).
-- **Native apps:** released builds read the consent from `GET /api/settings`, which now
-  comes back as given, so their consent sheet stops appearing without an update. See
-  `docs/MOBILE.md`.
+- **The religious-data consent is removed** (owner decision 2026-12-16): no card, no
+  withdrawal button, no `403 consent_required`, no record. Chat, search, voice,
+  feedback, memory and follow-up suggestions no longer depend on it. The two
+  `rag_user_settings.sensitive_data_consent_*` columns and their data stay, unused (no
+  migration).
+- **Memory** now covers every signed-in user with recent conversations, including
+  those who never consented or had withdrawn.
+- **Guests still get no follow-up suggestions** (now an explicit check).
+- **NVIDIA Nemotron is dropped** as the follow-up model.
+- **Privacy policy** (Last updated December 16, 2026): the "Your Consent" and
+  "NVIDIA may keep your text" sections are gone; minimum age **13** (was 14).
+- **Native apps:** `GET /api/settings` no longer returns `sensitiveDataConsent`, which
+  released Android builds read as "this server has no consent" and ask nothing. `PUT`
+  still accepts the field and ignores it. See `docs/MOBILE.md`.
 
 ## 0.12.134
 

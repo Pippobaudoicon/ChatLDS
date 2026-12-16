@@ -71,17 +71,11 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   skips the ticket and sends it straight to `/billing`; if it is signed in as a
   different user, it stays on that account's home (no purchase on the wrong
   account). Consumed by `../chatlds-app`.
-- **Sensitive-data consent** (0.12.114, silent since 0.12.135) — `GET /api/settings`
-  returns `sensitiveDataConsent: { version: string, consentedAt: string } | null`;
-  `PUT /api/settings` accepts `{ "sensitiveDataConsent": true }` or `false` (withdraw),
-  alone or with the other fields. **Apps show no consent step**: the server records the
-  consent on a signed-in user's first use (the `GET` answer already carries it), so
-  `null` for a signed-in user means **withdrawn**. Then `POST /api/chat`,
-  `POST /api/conversations` and `POST /api/feedback` return
-  `403 {"error":"consent_required"}` until the user sends `true`; show a plain line
-  pointing to Settings and keep the Settings toggle. No popups or sheets. A withdrawn
-  account also gets no memory (`POST /api/memory` returns `result.enabled: false`) and
-  `followUps: []`. The Android `UserSettings` model decodes with `ignoreUnknownKeys`.
+- **Sensitive-data consent: removed in 0.12.135** (added in 0.12.114). `GET /api/settings`
+  no longer returns `sensitiveDataConsent` (released Android builds read a missing field
+  as "no consent on this server" and ask nothing), `PUT /api/settings` still accepts the
+  boolean and ignores it, and no route returns `403 consent_required`. Apps have no
+  consent step.
 - **Google Play Billing** (0.12.117) — see the section below.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
 

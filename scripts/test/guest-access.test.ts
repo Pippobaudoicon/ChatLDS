@@ -28,7 +28,7 @@ check("missing remember cookie → null", rememberedUserId(undefined) === null);
 check("remember cookie without secret → null", rememberedUserId(uuid) === null);
 check("remember cookie without user → null", rememberedUserId(`:${uuid}`) === null);
 
-// PUT /api/settings (guests too): sensitive-data consent, and old app bodies still valid.
+// PUT /api/settings: released Android builds may still send the removed consent field.
 check("consent true accepted", userSettingsSchema.safeParse({ sensitiveDataConsent: true }).success);
 check("consent withdraw accepted", userSettingsSchema.safeParse({ sensitiveDataConsent: false }).success);
 check("consent must be boolean", !userSettingsSchema.safeParse({ sensitiveDataConsent: "yes" }).success);

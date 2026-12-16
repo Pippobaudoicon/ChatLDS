@@ -356,43 +356,19 @@ Read this first before deep code exploration.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
-    while the conversation is still generating. Without recorded art. 9
-    consent it returns `followUps: []` and makes no model call. Generated once per answer
+    while the conversation is still generating. Guests get `followUps: []` and no
+    model call. Generated once per answer
     (small `FOLLOW_UP_MODEL` call, `nvidia/nemotron-3.5-lightning-free` by default, reasoning disabled, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to generic "clarify / go deeper" messages when the answer is thin and
     merged into that message's `details_json.followUps`; later calls return the
     stored list, so model cost is bounded by the chat quota. Not written if the
     answer was regenerated during the call.
 - `GET /api/settings`
   - Signed-in user or guest (guest cookie). Returns the persistent preferences
-    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`,
-    `sensitiveDataConsent: { version, consentedAt } | null`).
+    (`defaultResponseStyle`, `onboardingStatus`, `onboardingStep`).
 - `PUT /api/settings`
   - Signed-in user or guest. Updates whichever preferences are present (default
-    response style, onboarding tour state, `sensitiveDataConsent: true|false`);
-    at least one field is required. `true` stores now + `PRIVACY_POLICY_VERSION`
-    (`src/lib/db/user-settings.ts`, the policy's "Last updated" date); `false`
-    stores version `withdrawn` with no date (withdrawal).
-- Sensitive-data consent (GDPR art. 9), silent since 0.12.135: creating an account
-  or using ChatLDS signed in accepts it, and `getUserPreferences`
-  (`src/lib/db/user-settings.ts`), which every consent read goes through, records it
-  on first use. Guests are never recorded or checked (so they get no follow-up
-  suggestions). There is no consent card. Withdrawal: button on
-  `/privacy-policy#consent` (`WithdrawConsentButton`) or the toggle in the Android
-  app's Settings; it is stored as version `withdrawn` with no date and is only undone
-  by the user. While withdrawn, the web chat shows one line (`ConsentWithdrawn`)
-  instead of the composer (submit, retry, regenerate and suggestions are no-ops),
-  `/search` redirects to `/chat`, and `POST /api/chat`, `POST /api/conversations`,
-  `POST /api/feedback`, `GET /api/search` and both `/api/realtime/*` routes answer
-  `403 {"error":"consent_required"}` before any model call or message write
-  (`src/lib/db/consent-gate.ts`, since 0.12.122).
-  Memory work is server-gated on it (`hasConsent` in
-  `src/lib/memory/conversation-memory.ts`): the weekly cron only picks users with a
-  recorded consent (it never records one), `refreshUserMemory` (cron and manual
-  `POST /api/memory`, which then returns `result.enabled: false`) and
-  `recordFeedbackMemory` skip withdrawn users, and `/api/chat` only gives the model
-  the memory tools and the memory brief when it is recorded.
-  `POST /api/conversations/[id]/follow-ups` returns `followUps: []` without it (no
-  model call; already stored suggestions are still returned).
+    response style, onboarding tour state); at least one field is required.
+    `sensitiveDataConsent` is still accepted and ignored (released Android builds).
 - `DELETE /api/account`
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
@@ -422,10 +398,7 @@ Read this first before deep code exploration.
     rights. It names the data controller and the model currently behind the
     answer step (Claude Haiku 5.5 via a Vercel AI Gateway virtual model), memory
     (DeepSeek V4.1 Flash) and follow-ups (NVIDIA Nemotron 3.5 Lightning, free),
-    how the consent is accepted (recorded automatically, no question) and the
-    withdrawal button. It discloses that the free NVIDIA follow-up
-    model may retain prompts (treated as sharing, matching Play Data safety
-    "shared"), sets the minimum age at 13 (under-13 accounts
+    It sets the minimum age at 13 (under-13 accounts
     are closed and deleted), and covers Google Play distribution and Play
     Billing subscriptions (cancel in Google Play).
     Update it in the same PR as any change to collected data, processors or
@@ -459,10 +432,9 @@ Read this first before deep code exploration.
 - `rag_user_settings`
   - Owner (`clerk_user_id`) primary key, `default_response_style`,
     `onboarding_status` (`pending|completed|skipped`), `onboarding_step`
-    (resume point), `sensitive_data_consent_at` + `sensitive_data_consent_version`
-    (art. 9 consent, recorded on first signed-in use; withdrawn = null date with
-    version `withdrawn`; migration
-    `0011_cuddly_spitfire.sql`), timestamps. Persistent per-user preferences, kept separate
+    (resume point), timestamps. `sensitive_data_consent_at` /
+    `sensitive_data_consent_version` (migration `0011_cuddly_spitfire.sql`) are unused
+    since 0.12.135 and keep their old data. Persistent per-user preferences, kept separate
     from the memory-profile tables so background profiling can never clobber a
     settings change.
 
