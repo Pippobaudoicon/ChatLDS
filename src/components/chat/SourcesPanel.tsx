@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { SourceCard } from "./SourceCard";
 import type { SourceChunk, UiLanguage } from "@/lib/types";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { uiText } from "./i18n";
+import { splitCitedSources } from "@/lib/rag/citation-markers";
 
 interface SourcesPanelProps {
   chunks: SourceChunk[];
+  /** Finished answer text; leave out while it streams to show every source. */
+  answer?: string;
   language?: UiLanguage;
   showScriptureCoverage?: boolean;
 }
@@ -87,6 +90,7 @@ function getScriptureCoverageLabels(
 
 export function SourcesPanel({
   chunks,
+  answer = "",
   language = "ita",
   showScriptureCoverage = true,
 }: SourcesPanelProps) {
@@ -97,7 +101,8 @@ export function SourcesPanel({
   const railRef = useRef<HTMLDivElement | null>(null);
   const text = uiText(language);
 
-  const shown = expanded ? chunks : chunks.slice(0, 3);
+  const { ordered, cited } = splitCitedSources(chunks, answer);
+  const shown = expanded ? ordered : ordered.slice(0, 3);
   const label = text.sources.countLabel;
   const scriptureCoverage = showScriptureCoverage
     ? getScriptureCoverageLabels(chunks, language)
@@ -156,7 +161,7 @@ export function SourcesPanel({
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
-        {chunks.length} {label}
+        {cited || chunks.length} {label}
       </button>
 
       {scriptureCoverage && (
@@ -212,10 +217,17 @@ export function SourcesPanel({
               ref={railRef}
               className="flex snap-x gap-2 overflow-x-auto px-8 pb-1"
             >
-              {shown.map((chunk, i) => (
-                <div key={chunk.id} className="w-[220px] shrink-0 snap-start">
-                  <SourceCard chunk={chunk} index={i} language={language} />
-                </div>
+              {shown.map(({ chunk, index }, i) => (
+                <Fragment key={chunk.id}>
+                  {cited > 0 && i === cited && (
+                    <span className="w-[120px] shrink-0 self-center text-[11px] text-muted-foreground">
+                      {text.sources.otherFound}
+                    </span>
+                  )}
+                  <div className="w-[220px] shrink-0 snap-start">
+                    <SourceCard chunk={chunk} index={index} language={language} />
+                  </div>
+                </Fragment>
               ))}
             </div>
           </div>

@@ -447,6 +447,7 @@ export function ChatMessage({
         {message.role === "assistant" && hasText && displayedSources && displayedSources.length > 0 && (
           <SourcesPanel
             chunks={displayedSources}
+            answer={isAssistantActive ? undefined : displayedText}
             language={language}
             showScriptureCoverage={shouldShowScriptureCoverage}
           />
