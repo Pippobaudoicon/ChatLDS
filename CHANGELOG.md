@@ -16,8 +16,11 @@
   second retrieval round is refused by the tools, and only the last step sends
   `toolChoice: "none"`), the memory brief moved to the last message, and the 20-message
   window that slid on every turn is gone. The conversation id is sent to AI Gateway as
-  session id. History is capped at 100,000 characters (about 42K tokens) and trimmed to half
-  in one step, oldest sources first.
+  session id. History is capped at 80,000 characters (about 33K tokens) and trimmed to half
+  in one step, oldest sources first. Regenerate sends at most 120,000 characters of sources.
+- **A blank answer is a failed turn**, not a saved one, and a blank answer already stored is
+  left out of the history: Anthropic rejects empty messages.
+- **`fixedChunks` and feedback sources:** each `text` is at most 40,000 characters.
 - **Native apps:** no change needed; `message-metadata` `{sources}` can arrive again during
   the text (see `docs/MOBILE.md`).
 

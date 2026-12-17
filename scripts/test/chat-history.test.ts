@@ -8,8 +8,9 @@
 import { isStepCount, simulateReadableStream, smoothStream, streamText, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
-import { buildChatHistory, createAnswerSources, MAX_HISTORY_CHARS } from "@/lib/chat/history";
+import { buildChatHistory, createAnswerSources, fitFixedChunks, MAX_FIXED_CHUNKS_CHARS, MAX_HISTORY_CHARS } from "@/lib/chat/history";
 import { linkifyInlineCitations } from "@/lib/rag/citation-links";
+import { formatContext } from "@/lib/rag/system-prompt";
 import { MAX_CHAT_STEPS, prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { createRagTools } from "@/lib/rag/tools";
 import type { SourceChunk } from "@/lib/types";
@@ -40,6 +41,17 @@ check("a repeated source is not sent twice", history.messages[4].content.include
 check("labels resolve to the stored chunks", history.sources.get("2.2")?.id === "c" && history.sources.get("2.1")?.id === "b" && history.turn === 3);
 check("no history: first answer", same(buildChatHistory([]).messages, []) && buildChatHistory([]).turn === 1);
 
+// A blank stored answer: not sent, sources not citable, but still counted.
+for (const blank of ["", " \n", "[9]"]) {
+  const { messages, sources, turn } = buildChatHistory([user("q1"), answer(blank, a), user("q2"), answer("A [1].", a)]);
+  check(
+    `blank answer ${JSON.stringify(blank)} is skipped with its sources`,
+    same(messages.map((m) => m.role), ["user", "user", "user", "assistant"]) && messages[2].content.includes("text of a") && messages.every((m) => m.content.trim() !== ""),
+    messages
+  );
+  check("the next answers keep their numbers", messages[3].content === "A [2.1]." && same([...sources.keys()], ["2.1"]) && turn === 3);
+}
+
 // Byte-stable: each turn's history starts with the previous one's, also when
 // Postgres jsonb returns the keys of a chunk in another order.
 const reordered = stored.map((m) => ({ ...m, sourcesJson: m.sourcesJson?.map((s) => Object.fromEntries(Object.entries(s).reverse()) as unknown as SourceChunk) ?? null }));
@@ -64,6 +76,16 @@ const trimmed = buildChatHistory(long);
 check("the latest sources survive, the oldest go", trimmed.sources.has("40.1") && !trimmed.sources.has("1.1"));
 check("a trimmed answer keeps its text without markers", trimmed.messages[0].role === "user" && trimmed.messages.some((m) => /^answer \d+ $/.test(m.content)));
 check("one answer with too many sources cannot pass the cap", buildChatHistory([user("q"), answer("a [1]", chunk("huge", "x".repeat(MAX_HISTORY_CHARS)))]).sources.size === 0);
+
+// Under 100K input tokens (2.4 characters each) with a full history: 7.5K of
+// prompt and tools, plus one full search (50K measured) or regenerate's chunks.
+const tokens = (chars: number) => chars / 2.4;
+check("history + a full search stay under 100K tokens", tokens(MAX_HISTORY_CHARS) + 57_500 < 95_000);
+check("history + regenerate's chunks stay under 100K tokens", tokens(MAX_HISTORY_CHARS + MAX_FIXED_CHUNKS_CHARS) + 7_500 < 95_000);
+const whole = Array.from({ length: 50 }, (_, i) => chunk(`w${i}`, "x".repeat(4_900)));
+const fitted = fitFixedChunks(whole);
+check("too many fixed chunks: the first ones that fit", fitted.length > 20 && same(fitted, whole.slice(0, fitted.length)) && formatContext(fitted).length <= MAX_FIXED_CHUNKS_CHARS, fitted.length);
+check("real fixed chunks are all kept", fitFixedChunks(whole.map((w) => ({ ...w, text: w.text.slice(0, 1_700) }))).length === 50);
 
 // ── Citations ───────────────────────────────────────────────────────────────
 /** Streams `deltas` as the model's answer through the route's transforms. */

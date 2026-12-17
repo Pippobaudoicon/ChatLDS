@@ -13,12 +13,14 @@ import type { SourceChunk } from "@/lib/types";
 type StoredMessage = { role: string; content: string; sourcesJson: SourceChunk[] | null };
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
-// Characters, about 2.4 per token (measured), so 42K tokens at most. Claude Haiku
+// Characters, about 2.4 per token (measured), so 33K tokens at most. Claude Haiku
 // 5.5 costs 5x above 100K input tokens, and prompt, tools and one full search take
-// up to 57K. Over the maximum, history drops to half in one step: every trim
+// up to 57K (measured). Over the maximum, history drops to half in one step: every trim
 // misses the prompt cache once.
-export const MAX_HISTORY_CHARS = 100_000;
+export const MAX_HISTORY_CHARS = 80_000;
 const KEPT_HISTORY_CHARS = MAX_HISTORY_CHARS / 2;
+/** Regenerate sends its sources whole: 50K tokens at most, like one full search. */
+export const MAX_FIXED_CHUNKS_CHARS = 120_000;
 
 const LABEL = String.raw`\d{1,3}(?:\.\d{1,3})?`;
 const MARKER = new RegExp(String.raw`\[(?:source\s+)?(${LABEL}(?:\s*[,;]\s*${LABEL})*)\]`, "gi");
@@ -30,11 +32,27 @@ const replaceMarkers = (text: string, replace: (label: string) => string) =>
 
 type Turn = { message: StoredMessage; number: number; sources: SourceChunk[]; sourceChars: number };
 
+/** Characters of sources as sent. 40: the label and the separator between sources. */
+const sourcesChars = (chunks: SourceChunk[]) => chunks.reduce((sum, chunk) => sum + formatSource(chunk, "").length + 40, 0);
+
+/** The first sources that fit in `MAX_FIXED_CHUNKS_CHARS`, in order, so `[n]` keeps its meaning. */
+export function fitFixedChunks(chunks: SourceChunk[]): SourceChunk[] {
+  const tooMany = chunks.findIndex((_, i) => sourcesChars(chunks.slice(0, i + 1)) > MAX_FIXED_CHUNKS_CHARS);
+  return tooMany < 0 ? chunks : chunks.slice(0, tooMany);
+}
+
+const answerText = ({ message, number, sources }: Omit<Turn, "sourceChars">) =>
+  replaceMarkers(message.content, (n) => (sources[Number(n) - 1] ? `[${number}.${n}]` : ""));
+
 /** A turn as the model reads it: an answer follows the sources it was based on. */
 function renderTurns(turns: Turn[]): ChatMessage[] {
   const shown = new Map<string, string>();
-  return turns.flatMap(({ message, number, sources }): ChatMessage[] => {
+  return turns.flatMap((turn): ChatMessage[] => {
+    const { message, number, sources } = turn;
     if (message.role !== "assistant") return [{ role: "user", content: message.content }];
+    // Anthropic rejects an empty text block, which would fail every later turn.
+    const content = answerText(turn);
+    if (!content.trim()) return [];
     const blocks = sources.map((chunk, i) => {
       const label = `${number}.${i + 1}`;
       const first = shown.get(chunk.id);
@@ -42,7 +60,6 @@ function renderTurns(turns: Turn[]): ChatMessage[] {
       shown.set(chunk.id, label);
       return formatSource(chunk, label);
     });
-    const content = replaceMarkers(message.content, (n) => (sources[Number(n) - 1] ? `[${number}.${n}]` : ""));
     return [
       ...(blocks.length ? [{ role: "user" as const, content: `Sources of the next answer:\n\n${blocks.join("\n\n---\n\n")}` }] : []),
       { role: "assistant", content },
@@ -64,11 +81,11 @@ export function buildChatHistory(stored: readonly StoredMessage[]) {
   const turns: Turn[] = [];
   // Replayed from the first message, so every later request trims at the same points.
   for (const message of stored) {
-    const sources = (message.role === "assistant" && message.sourcesJson) || [];
     if (message.role === "assistant") answers += 1;
-    // 40: the label and the separator between sources.
-    const sourceChars = sources.reduce((sum, chunk) => sum + formatSource(chunk, "").length + 40, 0);
-    turns.push({ message, number: answers, sources, sourceChars });
+    let sources = (message.role === "assistant" && message.sourcesJson) || [];
+    // A blank answer is not sent: it keeps its number, but its sources cannot be cited.
+    if (!answerText({ message, number: answers, sources }).trim()) sources = [];
+    turns.push({ message, number: answers, sources, sourceChars: sourcesChars(sources) });
     if (allChars(turns) <= MAX_HISTORY_CHARS) continue;
 
     while (turns.length > 1 && (textChars(turns) > KEPT_HISTORY_CHARS / 2 || turns[0].message.role !== "user")) turns.shift();

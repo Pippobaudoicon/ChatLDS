@@ -215,9 +215,12 @@ Read this first before deep code exploration.
    as `[Source T.N]` (T = number of the answer in the chat, N = its position in that answer's
    `sources_json`), and the `[N]` in the answer text becomes `[T.N]`. A source repeated later
    is only referred to. The result depends only on the stored rows, so it is the same bytes
-   on every turn. Cap: 100,000 characters (about 42K tokens; Claude Haiku 5.5 costs 5x above
+   on every turn. Cap: 80,000 characters (about 33K tokens; Claude Haiku 5.5 costs 5x above
    100K input tokens). Over it, history drops to half in one step: oldest sources first, and
-   texts beyond 25,000 characters. An answer whose sources were dropped loses its markers.
+   texts beyond 20,000 characters. An answer whose sources were dropped loses its markers.
+   A blank stored answer is skipped with its sources, but keeps its number. Regenerate with
+   fixed chunks sends the first ones that fit in 120,000 characters (about 50K tokens); each
+   chunk text is at most 40,000 characters (`src/lib/api/validation.ts`).
 6. Server constructs an AI SDK `streamText` call with the RAG tool set and lets the model decide how to retrieve.
 8. The model calls retrieval tools and supplies corpus-ready arguments in the same step:
    - `semantic_search` for general topical queries (caches via Upstash Redis).
@@ -258,7 +261,8 @@ Read this first before deep code exploration.
    The full saved
    memory is available only through the `read_personal_memory` tool when the
    model decides the current turn needs it.
-16. Assistant text + its sources + tool names used during the turn are
+16. A blank answer is not saved: the turn becomes `error` (a regenerate keeps the old answer).
+   Otherwise assistant text + its sources + tool names used during the turn are
    persisted to DB and returned as metadata. The owning turn changes generation
    status to `complete` (or `error`) and clears the active ids/timestamp.
 17. UI renders message, inline citations, and source cards. Conversation-level

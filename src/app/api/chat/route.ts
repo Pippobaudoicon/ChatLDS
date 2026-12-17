@@ -37,7 +37,7 @@ import {
   recordBillingUsage,
   setBillingUsageSnapshot,
 } from "@/lib/billing/usage";
-import { buildChatHistory, createAnswerSources } from "@/lib/chat/history";
+import { buildChatHistory, createAnswerSources, fitFixedChunks } from "@/lib/chat/history";
 import {
   isChatGenerationActive,
   isChatGenerationStale,
@@ -217,7 +217,7 @@ export async function POST(req: Request) {
   const hasFixedChunks =
     Array.isArray(fixedChunks) && fixedChunks.length > 0;
   const validatedFixedChunks: SourceChunk[] = hasFixedChunks
-    ? fixedChunks.slice(0, maxResponseSources)
+    ? fitFixedChunks(fixedChunks.slice(0, maxResponseSources))
     : [];
 
   // Chunks injected into the user message: only the fixed-chunks regenerate
@@ -639,6 +639,11 @@ export async function POST(req: Request) {
           turnId
         )
       ) {
+        return;
+      }
+      // A blank answer is a failed turn: nothing is saved, and a regenerate keeps the old answer.
+      if (!text.trim()) {
+        await markGenerationErrorSafely();
         return;
       }
 

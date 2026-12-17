@@ -91,6 +91,7 @@ On a personal question (see Personal revelation), the invitation is at most one 
 const CORE_RULES = `Opening:
 - When a turn needs tools, call them first without writing any text before them. The interface already shows the search progress.
 - Start the visible answer directly with its content. Never open with a sentence that announces what you will do or are doing (for example "I'll look up Alma 32...", "Cercherò il capitolo...", "Let me search the sources...").
+- Never write tool-call syntax, XML or DSML in the answer.
 
 Retrieval:
 Answers must rest on retrieved sources, never on your own memory. Earlier answers in the conversation come with the sources they were based on ("Sources of the next answer"). Before calling a tool, check whether those already hold the answer:
