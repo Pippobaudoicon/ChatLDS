@@ -1,10 +1,11 @@
+import type { ToolExecutionOptions } from "ai";
 import type { ChatProgressData, Language, SourceChunk, SourceType } from "@/lib/types";
 import { isVerseTableEnabled } from "@/lib/rag/flags";
 import { createGetVersesTool } from "./get-verses/tool";
 import { createLookupScripturePassageTool } from "./lookup-scripture-passage/tool";
 import { createSearchConferenceTalksTool } from "./search-conference-talks/tool";
 import { createSemanticSearchTool } from "./semantic-search/tool";
-import { withToolCallBudget } from "./shared/tool-call-budget";
+import { RETRIEVAL_LIMIT_REACHED, withToolCallBudget } from "./shared/tool-call-budget";
 import {
   createRagToolContext,
   type ToolSourceListener,
@@ -70,9 +71,17 @@ export function createRagTools(options: CreateRagToolsOptions) {
   // waits for every tool anyway, so this adds no latency. ponytail: only calls
   // already started are awaited; a call emitted after the others claimed gets
   // what is left (tool calls stream in milliseconds apart, retrieval takes ~1 s).
+  // Only one round: history carries no tool messages, so a retrieval result among
+  // the step's messages means this turn has already retrieved.
   const tracked = <T extends { execute?: unknown }>(toolDef: T): T => {
-    const execute = toolDef.execute as (...args: unknown[]) => Promise<unknown>;
-    return { ...toolDef, execute: (...args: unknown[]) => context.trackCall(() => execute(...args)) };
+    const execute = toolDef.execute as (input: unknown, options: ToolExecutionOptions<unknown>) => Promise<unknown>;
+    return {
+      ...toolDef,
+      execute: async (input: unknown, options: ToolExecutionOptions<unknown>) =>
+        options.messages.some((m) => m.role === "tool" && m.content.some((part) => part.type === "tool-result" && part.toolName in tools))
+          ? RETRIEVAL_LIMIT_REACHED
+          : context.trackCall(() => execute(input, options)),
+    };
   };
 
   const tools = {

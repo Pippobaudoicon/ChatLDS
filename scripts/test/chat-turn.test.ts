@@ -8,11 +8,9 @@ import {
   gatewayDetails,
   getToolNames,
   toRetrievalToolEvent,
-  uniqueSources,
   usageDetails,
   userTurnIndexBefore,
 } from "@/lib/chat/turn";
-import type { SourceChunk } from "@/lib/types";
 
 let failures = 0;
 let total = 0;
@@ -37,17 +35,6 @@ check(
 check(
   "tool names skip malformed calls and blank names",
   same(getToolNames([{ toolCalls: [null, "x", { toolName: "  " }, { toolName: 3 }] }, {}]), [])
-);
-
-// uniqueSources
-const chunk = (id: string) => ({ id }) as SourceChunk;
-check(
-  "sources keep the first occurrence of each id",
-  same(uniqueSources([chunk("a"), chunk("b"), chunk("a"), chunk("c")], 10).map((c) => c.id), ["a", "b", "c"])
-);
-check(
-  "sources are capped after de-duplication",
-  same(uniqueSources([chunk("a"), chunk("a"), chunk("b"), chunk("c")], 2).map((c) => c.id), ["a", "b"])
 );
 
 // findRegenerateTarget / userTurnIndexBefore

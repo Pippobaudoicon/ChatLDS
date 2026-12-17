@@ -1,0 +1,152 @@
+/**
+ * Pure tests for the conversation context of POST /api/chat: earlier turns with
+ * their sources, citation numbering across turns, and the one-round tool loop.
+ * The model is a mock: no network.
+ *
+ * Run: `pnpm run test:chat-history`
+ */
+import { isStepCount, simulateReadableStream, smoothStream, streamText, tool } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { z } from "zod";
+import { buildChatHistory, createAnswerSources, MAX_HISTORY_CHARS } from "@/lib/chat/history";
+import { linkifyInlineCitations } from "@/lib/rag/citation-links";
+import { MAX_CHAT_STEPS, prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
+import { createRagTools } from "@/lib/rag/tools";
+import type { SourceChunk } from "@/lib/types";
+
+let failures = 0;
+let total = 0;
+const check = (label: string, ok: boolean, detail: unknown = "") => {
+  total += 1;
+  if (!ok) failures += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok ? "" : `  (${JSON.stringify(detail)})`}`);
+};
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const chunk = (id: string, text = `text of ${id}`): SourceChunk =>
+  ({ id, text, source: "scriptures", score: 1, language: "ita", title: id, url: `https://example.org/${id}` });
+const user = (content: string) => ({ role: "user", content, sourcesJson: null });
+const answer = (content: string, ...sources: SourceChunk[]) => ({ role: "assistant", content, sourcesJson: sources });
+const ids = (chunks: SourceChunk[]) => chunks.map((c) => c.id).join();
+
+// ── History ─────────────────────────────────────────────────────────────────
+const [a, b, c] = ["a", "b", "c"].map((id) => chunk(id));
+const stored = [user("q1"), answer("A says [1]. B says [Source 2], not [7].", a, b), user("q2"), answer("Again [1] and [2].", b, c)];
+const history = buildChatHistory(stored);
+check("an answer follows its sources", same(history.messages.map((m) => m.role), ["user", "user", "assistant", "user", "user", "assistant"]));
+check("sources are labelled turn.n", history.messages[1].content.includes("[Source 1.1] | Title: a") && history.messages[1].content.includes("text of b"));
+check("stored markers get the turn; one past the list goes", history.messages[2].content === "A says [1.1]. B says [1.2], not .", history.messages[2].content);
+check("a repeated source is not sent twice", history.messages[4].content.includes("[Source 2.1] Same as [Source 1.2]") && !history.messages[4].content.includes("text of b"));
+check("labels resolve to the stored chunks", history.sources.get("2.2")?.id === "c" && history.sources.get("2.1")?.id === "b" && history.turn === 3);
+check("no history: first answer", same(buildChatHistory([]).messages, []) && buildChatHistory([]).turn === 1);
+
+// Byte-stable: each turn's history starts with the previous one's, also when
+// Postgres jsonb returns the keys of a chunk in another order.
+const reordered = stored.map((m) => ({ ...m, sourcesJson: m.sourcesJson?.map((s) => Object.fromEntries(Object.entries(s).reverse()) as unknown as SourceChunk) ?? null }));
+const before = buildChatHistory(stored).messages;
+const after = buildChatHistory([...reordered, user("q3"), answer("ok")]).messages;
+check("the next turn extends the same bytes", same(after.slice(0, before.length), before));
+
+// Trimming: long chats stay bounded, in few large steps, oldest sources first.
+const long = Array.from({ length: 40 }, (_, i) => [user(`q${i}`), answer(`answer ${i} [1]`, chunk(`s${i}`, "x".repeat(12_000)), chunk(`t${i}`, "y".repeat(12_000)))]).flat();
+let trims = 0;
+let biggest = 0;
+let previous = buildChatHistory([]).messages;
+for (let n = 2; n <= long.length; n += 2) {
+  const { messages } = buildChatHistory(long.slice(0, n));
+  if (!same(messages.slice(0, previous.length), previous)) trims += 1;
+  biggest = Math.max(biggest, messages.reduce((sum, m) => sum + m.content.length, 0));
+  previous = messages;
+}
+check("history never exceeds the cap", biggest <= MAX_HISTORY_CHARS, biggest);
+check("trims are occasional", trims > 0 && trims <= 40 / 3 + 1, trims);
+const trimmed = buildChatHistory(long);
+check("the latest sources survive, the oldest go", trimmed.sources.has("40.1") && !trimmed.sources.has("1.1"));
+check("a trimmed answer keeps its text without markers", trimmed.messages[0].role === "user" && trimmed.messages.some((m) => /^answer \d+ $/.test(m.content)));
+check("one answer with too many sources cannot pass the cap", buildChatHistory([user("q"), answer("a [1]", chunk("huge", "x".repeat(MAX_HISTORY_CHARS)))]).sources.size === 0);
+
+// ── Citations ───────────────────────────────────────────────────────────────
+/** Streams `deltas` as the model's answer through the route's transforms. */
+async function write(sources: ReturnType<typeof createAnswerSources>, deltas: string[]) {
+  const result = streamText({
+    model: new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t" },
+            ...deltas.map((delta) => ({ type: "text-delta" as const, id: "t", delta })),
+            { type: "text-end", id: "t" },
+            FINISH("stop"),
+          ],
+        }),
+      }),
+    }),
+    prompt: "q",
+    experimental_transform: [sources.transform, smoothStream({ delayInMs: null })],
+  });
+  let streamed = "";
+  for await (const part of result.stream) if (part.type === "text-delta") streamed += part.text;
+  const [step] = await result.steps;
+  return { streamed, saved: step.text };
+}
+type LanguageModelV4StreamPart = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer Part> ? Part : never;
+const FINISH = (unified: "stop" | "tool-calls") => ({
+  type: "finish" as const,
+  finishReason: { unified, raw: unified },
+  usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
+});
+
+async function main() {
+  const noSearch = createAnswerSources(history, 10);
+  const reply = await write(noSearch, ["B [1", ".2] and C [2.", "2][2.1], x [Sour", "ce 2.2]. Not [4] nor [9.9] in [1830] [", "Alma](https://x)."]);
+  check("answer without a search: own numbers, in order of citation", reply.saved === "B [1] and C [2][1], x [2]. Not  nor  in [1830] [Alma](https://x).", reply.saved);
+  check("the saved text is the streamed text", reply.saved === reply.streamed);
+  check("only the cited earlier sources are saved", ids(noSearch.current()) === "b,c", ids(noSearch.current()));
+  check("unknown markers are counted", same(noSearch.unresolved, ["4", "9.9"]), noSearch.unresolved);
+  check("the web link opens the right source", linkifyInlineCitations("C [2]", noSearch.current()) === "C [\\[2\\]](https://example.org/c)");
+
+  const mixed = createAnswerSources(history, 10);
+  mixed.add([chunk("n1"), chunk("n2"), chunk("n1"), b]);
+  const mixedReply = await write(mixed, ["New [2], own label [3.1], old [1.1], both [1, 2.2], again [1.2]."]);
+  check("retrieved sources keep their numbers, earlier ones follow", mixedReply.saved === "New [2], own label [1], old [4], both [1][5], again [3].", mixedReply.saved);
+  check("saved list matches", ids(mixed.current()) === "n1,n2,b,a,c", ids(mixed.current()));
+
+  const free = createAnswerSources(history, 3);
+  free.add([chunk("n1"), chunk("n2"), chunk("n3")]);
+  const freeReply = await write(free, ["New [1], old [1.1], old [2.2], evicted [2], evicted [3]."]);
+  check("free cap: earlier sources take uncited places", freeReply.saved === "New [1], old [3], old [2], evicted , evicted .", freeReply.saved);
+  check("free cap holds and every marker still opens its source", ids(free.current()) === "n1,c,a", ids(free.current()));
+  check("no citations, no search: nothing saved", (await write(createAnswerSources(history, 10), ["Prego!"])).saved === "Prego!");
+
+  // ── Tool loop ─────────────────────────────────────────────────────────────
+  // A model that asks for a search at every step: one round runs, the next is
+  // refused, tools and instructions stay the same, and the last step must answer.
+  let searches = 0;
+  const rag = createRagTools({ language: "eng", sources: ["scriptures"], topK: 5 });
+  const tools = { ...rag, note: tool({ inputSchema: z.object({}), execute: async () => "ok" }) };
+  const refused = await (rag.semantic_search.execute as unknown as (i: unknown, o: unknown) => Promise<{ limitReached?: boolean }>)(
+    {},
+    { toolCallId: "2", messages: [{ role: "tool", content: [{ type: "tool-result", toolCallId: "1", toolName: "get_verses", output: { type: "text", value: "" } }] }, { role: "tool", content: [{ type: "tool-result", toolCallId: "0", toolName: "semantic_search", output: { type: "text", value: "" } }] }] }
+  );
+  check("a second retrieval round is refused", refused.limitReached === true);
+  const model = new MockLanguageModelV4({
+    doStream: async ({ toolChoice }) => ({
+      stream: simulateReadableStream<LanguageModelV4StreamPart>({
+        chunks: toolChoice?.type === "none"
+          ? [{ type: "stream-start", warnings: [] }, { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "answer" }, { type: "text-end", id: "t" }, FINISH("stop")]
+          : [{ type: "stream-start", warnings: [] }, { type: "tool-call", toolCallId: String((searches += 1)), toolName: "note", input: "{}" }, FINISH("tool-calls")],
+      }),
+    }),
+  });
+  const loop = streamText({ model, tools, instructions: "system", prompt: "q", stopWhen: isStepCount(MAX_CHAT_STEPS), prepareStep: ({ steps }) => prepareChatToolStep(steps) });
+  check("the last step always answers", (await loop.text) === "answer" && searches === MAX_CHAT_STEPS - 1, searches);
+  const calls = model.doStreamCalls;
+  check("every step sends the same tools", calls.every((call) => same(call.tools, calls[0].tools)));
+  check("every step extends the same prompt", calls.every((call, i) => i === 0 || same(call.prompt.slice(0, calls[i - 1].prompt.length), calls[i - 1].prompt)));
+  check("regenerate with fixed chunks calls no tool", prepareChatToolStep([], true)?.toolChoice === "none" && prepareChatToolStep([]) === undefined);
+
+  console.log(`\n${total - failures}/${total} passed`);
+  if (failures > 0) process.exit(1);
+}
+main();

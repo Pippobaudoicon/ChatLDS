@@ -1,36 +1,16 @@
-type ToolLoopStep = {
-  toolCalls?: readonly ({ toolName?: string } | undefined)[];
-};
+/** Model + tool steps per turn at most. */
+export const MAX_CHAT_STEPS = 4;
 
-type StepPolicy = {
-  activeTools: [];
-  toolChoice: "none";
-};
-
-const RETRIEVAL_TOOLS = new Set([
-  "semantic_search",
-  "lookup_scripture_passage",
-  "get_verses",
-  "search_conference_talks",
-]);
-
+/**
+ * Tool use is off only when the answer must be written now: on regenerate with
+ * fixed chunks, and on the last step. Otherwise every step sends the same tools,
+ * tool choice and instructions: changing any of them re-bills the prompt at full
+ * price instead of reading it from the prompt cache. A second retrieval round is
+ * refused by the tools themselves (see `createRagTools`).
+ */
 export function prepareChatToolStep(
-  steps: readonly ToolLoopStep[],
+  steps: readonly unknown[],
   hasFixedChunks = false
-): StepPolicy | undefined {
-  if (hasFixedChunks && steps.length === 0) {
-    return { activeTools: [], toolChoice: "none" };
-  }
-
-  const calledTools = steps.flatMap((step) =>
-    (step.toolCalls ?? []).flatMap((call) =>
-      call?.toolName ? [call.toolName] : []
-    )
-  );
-
-  if (calledTools.some((name) => RETRIEVAL_TOOLS.has(name))) {
-    return { activeTools: [], toolChoice: "none" };
-  }
-
-  return undefined;
+): { toolChoice: "none" } | undefined {
+  return hasFixedChunks || steps.length >= MAX_CHAT_STEPS - 1 ? { toolChoice: "none" } : undefined;
 }

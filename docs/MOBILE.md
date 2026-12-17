@@ -28,6 +28,10 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   Sources arrive before the answer text: after each tool step the stream sends
   `message-metadata` `{sources}` (same list as the final `finish` metadata), so
   clients that merge it show citation chips while the text streams (0.12.110).
+  Since 0.12.137 it can come again during the text, with a longer or changed list, when
+  the answer cites a source of an earlier answer: replace the previous list. `[n]` still
+  opens `sources[n - 1]` of the same answer, and an answer written without a search now has
+  the earlier sources it cites in its own `sources`. Released apps need no change.
 - **GET `/api/conversations`**, **GET `/api/conversations/[id]`** — list / history (M2).
   The list takes optional `?q=` (case-insensitive title search, 0.12.80).
 - **GET `/api/chat/[id]/stream`** — resume in-flight answer (M2).

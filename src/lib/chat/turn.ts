@@ -1,4 +1,4 @@
-import type { ChatProgressData, MessageDetails, RetrievalToolEvent, SourceChunk } from "@/lib/types";
+import type { ChatProgressData, MessageDetails, RetrievalToolEvent } from "@/lib/types";
 
 // Pure helpers for one POST /api/chat turn. Tested by `test:chat-turn`.
 
@@ -19,13 +19,6 @@ export function getToolNames(
       )
     ),
   ];
-}
-
-/** First occurrence of each chunk id, capped at `max`. */
-export function uniqueSources(chunks: SourceChunk[], max: number): SourceChunk[] {
-  return chunks
-    .filter((chunk, idx, arr) => arr.findIndex((c) => c.id === chunk.id) === idx)
-    .slice(0, max);
 }
 
 /**
