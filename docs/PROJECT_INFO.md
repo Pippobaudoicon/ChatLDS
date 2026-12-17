@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -85,6 +85,10 @@ Read this first before deep code exploration.
 - Sources panel with scripture coverage behavior for chapter/book requests. The
   coverage chip expands to the full book list on tap (no hover tooltip), and the
   source rail's scroll arrows are hidden on touch screens (`pointer-coarse:hidden`).
+  The count and the first cards are the sources the answer cites (`splitCitedSources`);
+  the rest follow under "Other sources retrieved" and keep their original `#n`. Nothing
+  cited, or still streaming: all sources. Label: "5 fonti citate" closed, "5 fonti citate ·
+  21 recuperate" open; "21 fonti" when nothing is cited or while streaming.
 - Conversation CRUD in sidebar (create/list/open/delete) and title updates.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.
@@ -209,6 +213,21 @@ Read this first before deep code exploration.
    memory brief, and user preferences. There is no answer-language or translation
    model call in the preamble.
 5. The main chat model infers the answer language directly from the original user message, judged by the words of the question itself: the user message tells it not to read the language from the English instructions around the question or from the sources, and that a short question made mostly of names is in the language of its other words ("Chi era Moroni?" is `und` for TinyLD and was often answered in English before 0.12.134). TinyLD does not supply an answer-language hint or scripture-language preference. During the same tool-decision step, the model translates `semantic_search` and `search_conference_talks` query/title arguments into the corpus language stated in each tool description, while preserving names and references. Both `semantic_search` and `lookup_scripture_passage` require the model to select the prompt's indexed scripture language (`"ita"` or `"eng"`; English fallback for unsupported languages). `RagToolContext` locks the first selection across the whole turn, and semantic retrieval filters primary, related, and cached chunks, so scripture source cards can never mix languages. The tools use those arguments as-is: there is no chat-side translation step. `RAG_LANGUAGE_ROUTING` only affects `GET /api/search`.
+   Earlier turns reach the model with their sources (0.12.137, `src/lib/chat/history.ts`,
+   `buildChatHistory`), rebuilt from `messages.content` + `sources_json`, with no new column:
+   before each earlier answer, a user message "Sources of the next answer" lists its sources
+   as `[Source T.N]` (T = number of the answer in the chat, N = its position in that answer's
+   `sources_json`), and the `[N]` in the answer text becomes `[T.N]`. A source repeated later
+   is only referred to. The result depends only on the stored rows, so it is the same bytes
+   on every turn. Cap: 80,000 characters (about 33K tokens; Claude Haiku 5.5 costs 5x above
+   100K input tokens). Over it, history drops to half in one step (texts beyond 20,000
+   characters go too). Since 0.12.138 the sources that no answer in the chat cites go first,
+   then cited ones; in both, the oldest answer's first, from its last source. The latest
+   answer keeps all its sources unless they alone pass the cap. The other labels do not shift, and the
+   marker of a dropped cited source is removed from the answer text.
+   A blank stored answer is skipped with its sources, but keeps its number. Regenerate with
+   fixed chunks sends the first ones that fit in 120,000 characters (about 50K tokens); each
+   chunk text is at most 40,000 characters (`src/lib/api/validation.ts`).
 6. Server constructs an AI SDK `streamText` call with the RAG tool set and lets the model decide how to retrieve.
 8. The model calls retrieval tools and supplies corpus-ready arguments in the same step:
    - `semantic_search` for general topical queries (caches via Upstash Redis).
@@ -222,8 +241,10 @@ Read this first before deep code exploration.
     the free/guest 10-source cap two calls keep their top five each instead of the
     first to finish taking all ten (0.12.79, `claimChunks` in
     `src/lib/rag/tools/shared/tool-context.ts`).
-    Afterward every tool is disabled (`toolChoice: "none"`) and the model writes
-    the final answer.
+    A second round is refused by the tools (`limitReached`). Tools, tool choice and system
+    prompt stay the same on every step, because changing them misses the prompt cache;
+    only step 4, the last one, and regenerate with fixed chunks send `toolChoice: "none"`.
+    When the earlier sources already answer the question, the model calls no tool.
 9. Tool results register chunks in a shared per-turn `RagToolContext` so all
    citation indices remain stable across multiple tool calls.
 10. The model generates the final answer in the original language of the user's prompt.
@@ -240,15 +261,26 @@ Read this first before deep code exploration.
    `src/lib/chat/resumable-stream.ts` JSON-encodes every payload.
 13. Without Redis stream resume, the server consumes the stream in a Next.js
    `after()` task so generation can continue while that function remains alive.
-   Clients poll `GET /api/conversations/[id]?status=1` and reload persisted messages
+   Clients poll `GET /api/conversations/[id]?status=1` and load the persisted messages
    when the status stops being `streaming`; partial tokens cannot be replayed.
-14. The chat route loads a compact personalization memory brief by default.
+   The web chat puts them in the mounted chat, never through `router.refresh()`: that
+   remounts it, which aborts a running stream and drops a question sent meanwhile. A status
+   asked for before the server claimed the turn is the previous turn's and is ignored, and
+   while the tab reads the stream only the stream ends the turn (a stream silent for one
+   more poll after the saved end is stopped).
+14. The chat route loads a compact personalization memory brief by default and puts it in
+   the last user message, not in the system prompt, which must stay the same for the cache.
    The full saved
    memory is available only through the `read_personal_memory` tool when the
    model decides the current turn needs it.
-16. Assistant text + collected tool chunks + tool names used during the turn are
+16. A blank answer is not saved: the turn becomes `error` (a regenerate keeps the old answer).
+   Otherwise assistant text + its sources + tool names used during the turn are
    persisted to DB and returned as metadata. The owning turn changes generation
    status to `complete` (or `error`) and clears the active ids/timestamp.
+   The status row (three dots and what is happening) shows from the send until the answer
+   has visible text, or the error card takes its place: one row, in place of the empty
+   assistant message. It must not read the SDK status: since `ai` 7.0.66 `useChat` stays
+   `submitted` after the empty message is in the list.
 17. UI renders message, inline citations, and source cards. Conversation-level
    polling plus the sidebar spinner keep in-progress work visible across route or
    conversation changes.
@@ -494,8 +526,8 @@ Notes:
   `gateway.routing.finalProvider` / `canonicalSlug`, since `model` is only the
   `CHAT_MODEL` alias), and `citations: { cited, outOfRange }` — a zero-token
   check of the final text's `[N]` markers (`extractCitationMarkers` in
-  `src/lib/rag/citation-markers.ts`) against the persisted source count. It
-  only monitors; the text is never rewritten.
+  `src/lib/rag/citation-markers.ts`). `outOfRange` = markers that named no source the
+  model was shown; they are removed from the text (0.12.137).
 - Assistant `details_json` also stores a versioned `latency` trace
   (`LatencyTrace` in `types.ts`) for quantifying chat-response latency from real
   traffic. It records independent pre-stream phase durations (auth, entitlements,
@@ -527,7 +559,7 @@ Notes:
 - Sidebar rows include persisted generation status. Active rows display a spinner
   and the sidebar polls while any row is `streaming`; an open conversation also
   polls its lightweight status endpoint and either resumes the Redis stream or
-  reloads the persisted completed/error state. First-page polling preserves any
+  loads the persisted completed/error state in place. First-page polling preserves any
   additional conversation pages the user already loaded.
 - A failed conversation pre-create restores the local draft. Transport/claim
   failures have bounded recovery, and server-owned work uses a non-interactive
@@ -640,8 +672,8 @@ Notes:
   tools to invoke via the AI SDK tools API. To prevent runaway context growth,
   a turn allows one retrieval round with at most two `semantic_search` calls (one
   for free/guest; specific lookups are not counted, see §4 step 8);
-  `prepareStep` then disables every tool (`activeTools: []`, `toolChoice: "none"`)
-  so the next step writes the final answer. Retrieval caching lives in the tool layer
+  the tools refuse a second round (`createRagTools`), and the fourth and last step sends
+  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). Retrieval caching lives in the tool layer
   for `semantic_search`, `lookup_scripture_passage`, and `search_conference_talks`.
   `stopWhen: isStepCount(4)` is the emergency cap for model + tool steps per
   turn. The only pre-seeded context is the regenerate-with-fixed-chunks path
@@ -701,20 +733,36 @@ Notes:
   a `shared/` folder for cross-cutting infrastructure (`tool-context.ts`,
   `chunk-formatting.ts`, `text-normalize.ts`). The package entry point is
   `src/lib/rag/tools/index.ts` which exposes `createRagTools()`.
+- **Citation numbers across turns (0.12.137):** clients open `[N]` as `sources[N - 1]` of
+  that same answer, and that contract is unchanged. The model writes `[N]` for what it
+  retrieved now and `[T.N]` for a source of an earlier answer; `createAnswerSources`
+  (`src/lib/chat/history.ts`) rewrites both to the answer's own `[N]` while it streams.
+  Saved sources = what this turn retrieved, then each earlier source the answer cites
+  (only those, when there was no search). The plan's source cap still holds: when the list
+  is full, a cited earlier source takes the place of the last retrieved one not cited yet.
+  When the list changes mid-answer, the stream sends `message-metadata` `{sources}` again.
+- **Prompt cache (0.12.137):** the `CHAT_MODEL` virtual model has `caching: "auto"`, so AI
+  Gateway marks the last message and the one before the last user message. The prefix is
+  tools → system prompt (one per response style) → history; anything that varies belongs in
+  the last message. `providerOptions.gateway.sessionId` = conversation id keeps the chat on
+  the provider account that holds its cache. A turn's sources are written to the cache again
+  on the next turn (the live tool result has another form than history) and read from then
+  on. Entries expire after 5 minutes without use: a later reply pays the history in full.
 - All tools share a per-turn `RagToolContext` so citation indices are stable
   across multiple tool calls. Persisted/UI source ordering matches the
   citation indices: chunks are listed in the order they were first
   registered by tools.
 - System prompt enforces:
-  - tool-first retrieval (at least one retrieval tool for any substantive
-    question; multiple tools allowed when justified),
+  - retrieval unless the sources of earlier answers already hold the answer (follow-ups,
+    clarifications, translations, "explain source 2" call no tool; the model decides, with no
+    keyword rule or classifier); never from the model's own memory,
   - automatic use of retrieved cross-references, study-help entries, enrichment
     metadata, and related chunks when they improve the answer, without requiring
     the user to ask for "useful cross-references",
   - same-language answers based on the user's latest question, independent from the selected UI language,
   - no unsupported claims,
   - no fabricated citations,
-  - citation mapping to tool-returned chunks only,
+  - citation mapping to tool-returned chunks and sources of earlier answers only,
   - inline `[N]` markers plus markdown links on named scripture references, talk
     titles, books, manuals, and articles in every answer language, only with the url
     in chunk metadata; markers and linked references are never wrapped in parentheses,
@@ -846,7 +894,8 @@ Reference template: `.env.example`.
   - `src/components/chat/ChatInterface.tsx` (orchestration: chat transport, conversation creation, submit/retry/regenerate, new-chat reset, composer)
   - `src/components/chat/interface/` (`useGenerationState` + `useGenerationSync` — persisted
     generation status, progress, server-claim tracking, status polling/resume;
-    `useMessageVersions` — answer versions incl. positional fallback for stored versions;
+    `useMessageVersions` — answer versions incl. positional fallback for stored versions; a
+    regenerate that gave no answer puts the old one back;
     `useResponseStyle`; `useSearchScope`; `SearchScopeToggle`, `ChatUsageBanner`, `ChatErrorCard`)
   - `src/components/chat/ChatMessage.tsx` (per-message render: response, action toolbar, feedback panels, sources, version nav, pending indicators)
   - `src/components/chat/useMessageFeedback.ts` (feedback state machine: thumbs persistence, follow-up auto-dismiss timer, submit, reset)
@@ -877,13 +926,17 @@ Reference template: `.env.example`.
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
-  - `src/lib/chat/client-lifecycle.ts` (bounded client claim/polling, sidebar-page merge,
-    error-card kind, and answer-version rules)
+  - `src/lib/chat/client-lifecycle.ts` (bounded client claim/polling, when the status row
+    shows, sidebar-page merge, error-card kind, and answer-version rules)
+  - `src/lib/chat/stored-messages.ts` (stored row → chat message, for the page and for a
+    turn that ended on the server)
   - `src/lib/chat/generation.ts` (active/stale/ownership and persisted-turn rules)
   - `src/lib/chat/turn-store.ts` (the chat route's generation-state DB writes: release
     pending first turn, stale recovery, claim, error, complete; `ownedActiveTurn()` is
     the WHERE every post-claim write uses)
-  - `src/lib/chat/turn.ts` (pure per-turn helpers: tool names, source de-dup,
+  - `src/lib/chat/history.ts` (earlier turns with their sources for the model, history cap,
+    citation numbers across turns; `pnpm run test:chat-history`)
+  - `src/lib/chat/turn.ts` (pure per-turn helpers: tool names,
     regenerate target/history, usage details, retrieval-trace events)
   - `src/lib/chat/rate-limit.ts` (plan-aware chat limiter + guest per-IP cap, 429 response)
   - `src/lib/chat/resumable-stream.ts` (`resumable-stream/generic` Upstash adapter)
@@ -1094,7 +1147,7 @@ Reference template: `.env.example`.
 - Docs guard: `pnpm run docs:guard`
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
-  idempotency, bounded client claim recovery, inline pending state, and sidebar paging)
+  idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
   JSON to `scripts/eval/results/`). The harness forces both rerank arms itself, so

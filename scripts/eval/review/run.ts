@@ -26,8 +26,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SCOPE = process.env.SCOPE === "super" ? "super" : "standard";
 const OUT = process.env.OUT ?? join(here, "out");
 const CHAT_MODEL = process.env.CHAT_MODEL ?? process.env.CHAT_MODEL_OVERRIDE ?? "deepseek/deepseek-v4.1-flash";
-const TOOL_USE_COMPLETE =
-  "Tool use is complete. Produce the final user-facing answer now using the retrieved or preloaded sources. Do not emit tool-call syntax, XML, DSML, or another tool request.";
 
 type Q = { id: string; lang: "ita" | "eng"; q: string; requires_super?: boolean };
 const filter = process.argv[2] ?? "";
@@ -64,10 +62,7 @@ async function runTurn(q: Q) {
     stopWhen: isStepCount(4),
     abortSignal: AbortSignal.timeout(180_000),
     tools,
-    prepareStep: ({ steps }) => {
-      const p = prepareChatToolStep(steps, false);
-      return p ? { ...p, instructions: `${system}\n\n${TOOL_USE_COMPLETE}` } : undefined;
-    },
+    prepareStep: ({ steps }) => prepareChatToolStep(steps),
   });
   try {
     for await (const part of result.stream) {

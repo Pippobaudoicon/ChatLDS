@@ -5,7 +5,7 @@ import type { KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useChat } from "@ai-sdk/react";
 import { useUser } from "@clerk/nextjs";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, generateId } from "ai";
 import type { UIMessage } from "ai";
 import {
   Conversation,
@@ -48,6 +48,7 @@ import { useBillingOverview } from "@/components/billing/BillingContext";
 import type { OnboardingStatus } from "@/lib/onboarding/steps";
 import {
   chatErrorKind,
+  isBlankAnswer,
   shouldAutoFocusNewChatComposer,
   shouldShowPendingAssistant,
 } from "@/lib/chat/client-lifecycle";
@@ -176,6 +177,7 @@ export function ChatInterface({
     settleClaim,
     markTransportError,
     resetGeneration,
+    resumeInFlightRef,
   } = generation;
 
   const { followUpsFor, loadFollowUps, resetFollowUps } = useFollowUps();
@@ -201,6 +203,7 @@ export function ChatInterface({
     resumeStream,
     status,
     error: chatError,
+    clearError,
     setMessages,
     stop,
   } = useChat({
@@ -249,10 +252,12 @@ export function ChatInterface({
       void refreshBillingOverview();
     },
     onFinish: ({ message, isAbort, isDisconnect, isError }) => {
-      if (isAbort || isDisconnect || isError) return;
+      // A stream that ended with no text is not an answer: the poll gets the saved outcome.
+      if (isAbort || isDisconnect || isError || isBlankAnswer(message)) return;
 
       settleClaim();
-      setPersistedGenerationStatus("complete");
+      // A resumed answer ends when useGenerationSync shows its saved copy.
+      if (!resumeInFlightRef.current) setPersistedGenerationStatus("complete");
       setChatProgress(null);
 
       const convId = conversationIdRef.current;
@@ -273,14 +278,6 @@ export function ChatInterface({
     },
   });
 
-  useGenerationSync(generation, {
-    conversationId: resolvedConversationId,
-    chatStatus: status,
-    initialGenerationStatus,
-    resumeStreamEnabled,
-    resumeStream,
-  });
-
   const isStreaming =
     status === "streaming" ||
     status === "submitted" ||
@@ -290,13 +287,37 @@ export function ChatInterface({
     activeVersionIndexFor,
     selectVersion,
     beginRegeneration,
+    replaceVersions,
     resetVersions,
   } = useMessageVersions({
     messages,
+    setMessages,
     isStreaming,
     initialMessageVersions,
     initialAssistantVersions,
   });
+
+  const showSavedMessages = useCallback(
+    (savedMessages: UIMessage[]) => {
+      // Answered after all: drop the connection error. A refused turn keeps its reason.
+      if (savedMessages.at(-1)?.role === "assistant") clearError();
+      setMessages(savedMessages);
+      replaceVersions(savedMessages);
+    },
+    [clearError, replaceVersions, setMessages]
+  );
+  useGenerationSync(generation, {
+    conversationId: resolvedConversationId,
+    chatStatus: status,
+    initialGenerationStatus,
+    resumeStreamEnabled,
+    resumeStream,
+    stopStream: stop,
+    showSavedMessages,
+  });
+
+  // The status row stands in for the empty answer until it has text.
+  const shownMessages = messages.filter((message) => !isBlankAnswer(message));
   const showPendingAssistant = shouldShowPendingAssistant(messages, isStreaming);
   const userDisplayName =
     user?.firstName ||
@@ -440,6 +461,18 @@ export function ChatInterface({
       const title = deriveConversationTitle(trimmedText);
       pendingConversationTitleRef.current = conversationIdRef.current ? null : title;
 
+      // The question and the status row show at once, also while a first message
+      // waits for its conversation to be created.
+      const question: UIMessage = {
+        id: generateId(),
+        role: "user",
+        parts: [{ type: "text", text: trimmedText }],
+      };
+      beginClaim();
+      setChatProgress({ phase: "queued" });
+      setPersistedGenerationStatus("streaming");
+      setMessages((current) => [...current, question]);
+
       try {
         const ensuredConversation = await ensureConversation({
           title,
@@ -449,12 +482,7 @@ export function ChatInterface({
         const isCurrentContext =
           conversationContextVersionRef.current === contextVersion;
 
-        if (isCurrentContext) {
-          pendingConversationTitleRef.current = null;
-          beginClaim();
-          setChatProgress({ phase: "queued", conversationId: convId, title });
-          setPersistedGenerationStatus("streaming");
-        }
+        if (isCurrentContext) pendingConversationTitleRef.current = null;
 
         window.dispatchEvent(
           new CustomEvent("chat:conversation-updated", {
@@ -476,7 +504,7 @@ export function ChatInterface({
           persistedUserMessageId: ensuredConversation.initialMessageId,
         };
         const generationPromise = isCurrentContext
-          ? sendMessage({ text: trimmedText }, { body: requestBody })
+          ? sendMessage(undefined, { body: requestBody }) // the question is already in the list
           : fetch("/api/chat", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -516,7 +544,10 @@ export function ChatInterface({
           submitTokenRef.current = null;
         }
         pendingConversationTitleRef.current = null;
-        setChatProgress(null);
+        if (conversationContextVersionRef.current === contextVersion) {
+          resetGeneration();
+          setMessages((current) => current.filter((message) => message.id !== question.id));
+        }
         throw error;
       }
     },
@@ -527,8 +558,10 @@ export function ChatInterface({
       isStreaming,
       language,
       messages.length,
+      resetGeneration,
       sendMessage,
       setChatProgress,
+      setMessages,
       setPersistedGenerationStatus,
       sources,
     ]
@@ -551,6 +584,11 @@ export function ChatInterface({
       return;
     }
 
+    beginClaim();
+    setChatProgress({ phase: "queued" });
+    setPersistedGenerationStatus("streaming");
+    retryInFlightRef.current = false; // isStreaming guards from here on
+
     let persistedUserMessageId: number | undefined;
     try {
       const response = await fetch(`/api/conversations/${convId}`, { cache: "no-store" });
@@ -567,10 +605,6 @@ export function ChatInterface({
       // Offline: sending below fails too and the error card comes back.
     }
 
-    beginClaim();
-    setChatProgress({ phase: "queued", conversationId: convId });
-    setPersistedGenerationStatus("streaming");
-    retryInFlightRef.current = false; // isStreaming guards from here on
     // No new message: resubmit the existing history, whose tail is the question.
     void sendMessage(undefined, {
       body: {
@@ -611,10 +645,7 @@ export function ChatInterface({
       setPersistedGenerationStatus("streaming");
       setChatProgress({ phase: "queued", conversationId: convId });
 
-      beginRegeneration(messageId, {
-        text: currentText,
-        sources: fixedChunks,
-      });
+      beginRegeneration({ text: currentText, sources: fixedChunks }, messages);
 
       await regenerate({
         messageId,
@@ -635,6 +666,7 @@ export function ChatInterface({
       ensureConversation,
       isStreaming,
       language,
+      messages,
       regenerate,
       setChatProgress,
       setPersistedGenerationStatus,
@@ -795,13 +827,13 @@ export function ChatInterface({
         <div className="flex-1 min-h-0 overflow-hidden">
           <Conversation className="h-full px-4 py-6 max-w-3xl mx-auto">
             <ConversationContent>
-              {messages.map((message, messageIndex) => (
+              {shownMessages.map((message, messageIndex) => (
                 <ChatMessage
                   key={message.id}
                   message={message}
-                  previousUserQuery={getPreviousUserQuery(messages, messageIndex)}
+                  previousUserQuery={getPreviousUserQuery(shownMessages, messageIndex)}
                   isActiveAssistantMessage={
-                    messageIndex === messages.length - 1 && message.role === "assistant"
+                    messageIndex === shownMessages.length - 1 && message.role === "assistant"
                   }
                   language={language}
                   isStreaming={isStreaming}
@@ -820,7 +852,7 @@ export function ChatInterface({
                 />
               ))}
 
-              {/* Pending assistant after the newest user turn, even with older answers in history. */}
+              {/* The status row, from the send to the first visible text. */}
               {showPendingAssistant && (
                 <Message from="assistant">
                   <MessageContent>

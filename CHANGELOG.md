@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.12.142
+
+- **A refused regenerate keeps the old answer.** When "Rigenera risposta" was refused before it
+  started (message limit, offline), the old answer stayed off the screen until a reload, and the
+  answer to the previous question got it as a version ("2/2"). The old answer now comes back
+  under the error card and no version is recorded. Display only: nothing wrong was saved.
+
+## 0.12.141
+
+- **The three dots stay until the answer starts.** After "Invio della richiesta..." the row
+  went empty while the model was thinking (about 2 s before a search, up to 8 s without one),
+  on every turn since the AI SDK 7 upgrade (0.12.85): `useChat` now keeps the status
+  `submitted` after the empty answer is already in the list, and neither place that draws the
+  dots covered that. One row now shows from the send to the first visible text, or to the
+  error card: first message (also while its conversation is created), later ones,
+  regenerate, retry and a reload during a turn. Text made only of spaces does not count.
+- **The end of a turn no longer remounts the chat.** When the status poll saw a turn end, it
+  called `router.refresh()`. That could show a loading skeleton, abort the running answer, or
+  drop a question sent while it was in flight. The saved messages are now put in the chat in
+  place (`src/lib/chat/stored-messages.ts`), and a polled status that belongs to the previous
+  turn is ignored.
+- **A lost connection no longer hides a saved answer** in a chat opened from the list: before,
+  the error card stayed until a reload. A stream that ends with no text shows the error card.
+  A first message refused for the message limit keeps saying so.
+- Native apps: no API change.
+
+## 0.12.140
+
+- **The sources label says what the count is.** Closed: "5 fonti citate" ("1 fonte citata");
+  opened: "5 fonti citate · 21 recuperate" (nothing after the dot when all are cited). An
+  answer that cites none, or is still streaming, keeps "21 fonti" ("1 fonte"). The divider
+  reads "Altre fonti recuperate". Same in English (cited / retrieved) and Spanish
+  (citadas / recuperadas). Label only.
+
+## 0.12.139
+
+- **The source count under an answer counts only cited sources.** "5 fonti" instead of all 38
+  retrieved, cited cards first, then the rest after an "Altre fonti trovate" / "Other sources
+  found" label. Cards keep their original `#n`, so `[n]` still matches. An answer that cites
+  nothing shows all sources as before. While the answer streams every source is shown, the
+  count settles when it ends. UI only (`SourcesPanel`, `splitCitedSources`).
+
+## 0.12.138
+
+- **A long chat keeps the sources it used.** Over the 80,000-character maximum, the history
+  first drops the sources that no answer in the chat cited, oldest answers first, and only
+  then cited ones, oldest first, down to half as before. The latest answer still keeps all
+  its sources. A dropped source leaves a gap, so `[2.3]` always names the same source. A
+  source repeated in several answers now counts once. No model call and no new stored data.
+
+## 0.12.137
+
+- **Chats keep their context, sources included.** Earlier answers now reach the model with
+  the sources they were based on (`src/lib/chat/history.ts`, rebuilt from `sources_json`; no
+  migration). The model decides whether those answer the question: follow-ups,
+  clarifications, translations and "explain the second source" are answered at once, with no
+  search; a new topic still searches. Claims stay grounded in sources, earlier or new.
+- **Citations work across turns.** The model cites an earlier source as `[turn.n]`, and the
+  server rewrites it to the answer's own `[n]` while it streams. An answer without a search
+  saves the earlier sources it cites, so `[n]` opens the right source on the web, in the
+  apps, after a reload and on regenerate. Before, such an answer had markers that opened
+  nothing. The free/guest source cap still holds. A marker that names no source is removed.
+- **The prompt cache works.** Tools and system prompt no longer change between steps (a
+  second retrieval round is refused by the tools, and only the last step sends
+  `toolChoice: "none"`), the memory brief moved to the last message, and the 20-message
+  window that slid on every turn is gone. The conversation id is sent to AI Gateway as
+  session id. History is capped at 80,000 characters (about 33K tokens) and trimmed to half
+  in one step, oldest sources first. Regenerate sends at most 120,000 characters of sources.
+- **A blank answer is a failed turn**, not a saved one, and a blank answer already stored is
+  left out of the history: Anthropic rejects empty messages.
+- **`fixedChunks` and feedback sources:** each `text` is at most 40,000 characters.
+- **Native apps:** no change needed; `message-metadata` `{sources}` can arrive again during
+  the text (see `docs/MOBILE.md`).
+
 ## 0.12.136
 
 - **Qdrant is now the only vector backend (owner decision, December 2026).**

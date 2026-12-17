@@ -252,6 +252,11 @@ export const spa = {
   },
   sources: {
     countLabel: "fuentes",
+    countLabelOne: "fuente",
+    citedLabel: "fuentes citadas",
+    citedLabelOne: "fuente citada",
+    retrievedLabel: "recuperadas",
+    otherFound: "Otras fuentes recuperadas",
     coverage: "Cobertura",
     otherBook: "otro libro",
     otherBooks: "otros libros",

@@ -26,7 +26,7 @@ import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
 import { isVerseTableEnabled, retrievalFlagsSignature } from "@/lib/rag/flags";
-import { prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
+import { MAX_CHAT_STEPS, prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { badRequestFromZod, chatRequestSchema } from "@/lib/api/validation";
 import {
   createMemoryTools,
@@ -37,6 +37,7 @@ import {
   recordBillingUsage,
   setBillingUsageSnapshot,
 } from "@/lib/billing/usage";
+import { buildChatHistory, createAnswerSources, fitFixedChunks } from "@/lib/chat/history";
 import {
   isChatGenerationActive,
   isChatGenerationStale,
@@ -61,7 +62,6 @@ import {
   gatewayDetails,
   getToolNames,
   toRetrievalToolEvent,
-  uniqueSources,
   usageDetails,
   userTurnIndexBefore,
 } from "@/lib/chat/turn";
@@ -217,7 +217,7 @@ export async function POST(req: Request) {
   const hasFixedChunks =
     Array.isArray(fixedChunks) && fixedChunks.length > 0;
   const validatedFixedChunks: SourceChunk[] = hasFixedChunks
-    ? fixedChunks.slice(0, maxResponseSources)
+    ? fitFixedChunks(fixedChunks.slice(0, maxResponseSources))
     : [];
 
   // Chunks injected into the user message: only the fixed-chunks regenerate
@@ -225,16 +225,8 @@ export async function POST(req: Request) {
   // during streaming.
   // Also the exact verses the question names (`preloadReferencedVerses`, below).
   let initialChunks: SourceChunk[] = hasFixedChunks ? validatedFixedChunks : [];
-  const toolChunksUsed: SourceChunk[] = [];
   const retrievalToolEvents: RetrievalToolEvent[] = [];
   let writeProgress: ((progress: ChatProgressData) => void) | null = null;
-
-  const addToolChunks = (newChunks: SourceChunk[]) => {
-    toolChunksUsed.push(...newChunks);
-  };
-
-  const getResponseSources = (): SourceChunk[] =>
-    uniqueSources([...initialChunks, ...toolChunksUsed], maxResponseSources);
 
   // ── 4. Preamble: ownership gate, then independent reads concurrently ───────
   // The 401/429 gates (auth, ratelimit) already resolved above. We resolve the
@@ -434,9 +426,8 @@ export async function POST(req: Request) {
 
   // ── 5. Load conversation history for multi-turn memory ────────────────────
   // This is the key improvement over the Python single-turn RAG:
-  // AI sees the full conversation history + fresh RAG context each turn.
-  type ChatMessage = { role: "user" | "assistant"; content: string };
-  const modelHistory: ChatMessage[] = [];
+  // AI sees the conversation history with its sources + fresh RAG context each turn.
+  let earlierMessages: StoredMessage[] = [];
 
   if (conversation) {
     if (!isRegenerateRequest) {
@@ -462,8 +453,7 @@ export async function POST(req: Request) {
         createdConversationTitle = title;
       }
 
-      const historyWindow = priorStoredMessages.slice(-20);
-      modelHistory.push(...(historyWindow as ChatMessage[]));
+      earlierMessages = priorStoredMessages;
     }
 
     if (isRegenerateRequest && targetAssistantMessage) {
@@ -471,10 +461,12 @@ export async function POST(req: Request) {
 
       // Keep context up to (but not including) the user turn being regenerated.
       if (priorUserIndex > 0) {
-        modelHistory.push(...(storedMessages.slice(0, priorUserIndex) as ChatMessage[]));
+        earlierMessages = storedMessages.slice(0, priorUserIndex);
       }
     }
   }
+  const history = buildChatHistory(earlierMessages);
+  const answerSources = createAnswerSources(history, maxResponseSources);
 
   // ── 6. Build (optionally) RAG-augmented message ───────────────────────────
   // Verses the user names ("Zac 9:9-11", or "dal 9 all'11" after "Zaccaria 9")
@@ -484,13 +476,14 @@ export async function POST(req: Request) {
     const preloaded = await latency.phase("versePreload", () =>
       preloadReferencedVerses({
         question,
-        history: modelHistory.filter((m) => m.role === "user").map((m) => m.content),
+        history: earlierMessages.filter((m) => m.role === "user").map((m) => m.content),
         uiLanguage,
         store: getVerseStore(),
       })
     );
     initialChunks = preloaded.slice(0, maxResponseSources);
   }
+  answerSources.add(initialChunks);
 
   // In the default flow `initialChunks` is empty and the model is expected to
   // call a retrieval tool. The regenerate-with-fixed-chunks path injects
@@ -500,10 +493,9 @@ export async function POST(req: Request) {
     initialChunks,
     {
       uiLanguage,
+      memoryBrief,
     }
   );
-
-  const chatMessages: ChatMessage[] = [...modelHistory, { role: "user", content: augmentedQuestion }];
 
   // Effective response style: per-conversation override → user default → system
   // default. The conversation override (if any) already reflects this turn's
@@ -514,10 +506,6 @@ export async function POST(req: Request) {
   const effectiveStyle =
     conversationStyle ?? userPreferences.defaultResponseStyle;
 
-  const baseSystemPrompt = buildSystemPrompt(effectiveStyle);
-  const systemPrompt = memoryBrief
-    ? `${baseSystemPrompt}\n\nMemory brief:\n${memoryBrief}`
-    : baseSystemPrompt;
 
   // ── 7. Stream with AI SDK v7 ──────────────────────────────────────────────
   const toolNamesUsed: string[] = [];
@@ -535,7 +523,7 @@ export async function POST(req: Request) {
         // semantic_search calls per turn: one for free/guest. Specific scripture/talk lookups
         // always run; parallel calls split the source cap (see claimChunks).
         maxRetrievalCalls: entitlements.isPro ? MAX_RETRIEVAL_CALLS : 1,
-        onSources: addToolChunks,
+        onSources: answerSources.add,
         onProgress: (progress) => {
           // A tool's terminal "tools" event carries its result stats — capture
           // them for the persisted retrieval trace, then forward to the stream.
@@ -564,27 +552,23 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: gateway(CHAT_MODEL),
-    instructions: systemPrompt,
-    messages: chatMessages,
+    // Prompt cache: tools, instructions and history must be the same bytes on every
+    // step and turn. What varies (memory brief, UI language) is in the last message.
+    instructions: buildSystemPrompt(effectiveStyle),
+    messages: [...history.messages, { role: "user", content: augmentedQuestion }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,
-    stopWhen: isStepCount(4),
+    stopWhen: isStepCount(MAX_CHAT_STEPS),
     tools: chatTools,
-    prepareStep: ({ steps }) => {
-      const policy = prepareChatToolStep(steps, hasFixedChunks);
-      if (!policy) return undefined;
-
-      const stepInstruction =
-        "Tool use is complete. Produce the final user-facing answer now using the retrieved or preloaded sources. Do not emit tool-call syntax, XML, DSML, or another tool request.";
-
-      return {
-        ...policy,
-        instructions: `${systemPrompt}\n\n${stepInstruction}`,
-      };
-    },
-    experimental_transform: smoothStream({
-      delayInMs: 20,
-      chunking: "word",
-    }),
+    prepareStep: ({ steps }) => prepareChatToolStep(steps, hasFixedChunks),
+    // Keeps the conversation on the provider account that holds its prompt cache.
+    providerOptions: { gateway: { sessionId: conversation.id } },
+    experimental_transform: [
+      answerSources.transform,
+      smoothStream({
+        delayInMs: 20,
+        chunking: "word",
+      }),
+    ],
 
     onChunk: ({ chunk }) => {
       // First visible-text + tool-call milestones (set-once). The empty
@@ -657,6 +641,11 @@ export async function POST(req: Request) {
       ) {
         return;
       }
+      // A blank answer is a failed turn: nothing is saved, and a regenerate keeps the old answer.
+      if (!text.trim()) {
+        await markGenerationErrorSafely();
+        return;
+      }
 
       // Generation finished; the cache/DB writes below are not included here.
       latency.milestone("answerReadyMs");
@@ -675,14 +664,13 @@ export async function POST(req: Request) {
       }
 
       // Build details object for persistence
-      const citedIndices = extractCitationMarkers(text);
       const details: MessageDetails = {
         ...usageDetails(usage),
         ...gatewayDetails(steps),
-        // Zero-token citation check (monitoring only; the text is not changed).
+        // Zero-token citation check: markers that named no source were removed from the text.
         citations: {
-          cited: citedIndices.length,
-          outOfRange: citedIndices.filter((n) => n > getResponseSources().length),
+          cited: extractCitationMarkers(text).length,
+          outOfRange: answerSources.unresolved.map(Number),
         },
         latencyMs: Date.now() - startTime,
         model: CHAT_MODEL,
@@ -701,7 +689,7 @@ export async function POST(req: Request) {
       };
 
       // Persist assistant response + update conversation metadata.
-      const responseSources = getResponseSources();
+      const responseSources = answerSources.current();
       const completeConversation = completeGenerationUpdate(conversation.id, userId, turnId);
 
       if (isRegenerateRequest && targetAssistantMessage) {
@@ -752,6 +740,7 @@ export async function POST(req: Request) {
     },
   });
 
+  let sentSources: SourceChunk[] = [];
   const stream = createUIMessageStream({
     execute: ({ writer }) => {
       writeProgress = (progress) => {
@@ -782,11 +771,14 @@ export async function POST(req: Request) {
           tools: chatTools,
           generateMessageId: generateId,
           messageMetadata: ({ part }) => {
-            // Send the sources as soon as a tool step has retrieved them, so the
-            // citation chips render while the answer text is still streaming.
-            if (part.type === "finish-step") {
-              const sources = getResponseSources();
-              return sources.length > 0 ? { sources } : undefined;
+            // Send the sources as soon as a tool step has retrieved them, or the
+            // text cites one of an earlier answer, so the citation chips render
+            // while the answer text is still streaming.
+            if (part.type === "finish-step" || part.type === "text-delta") {
+              const sources = answerSources.current();
+              if (sources === sentSources || sources.length === 0) return undefined;
+              sentSources = sources;
+              return { sources };
             }
             if (part.type === "finish") {
               const details: MessageDetails = {
@@ -796,7 +788,7 @@ export async function POST(req: Request) {
                 finishReason: part.finishReason,
                 toolNames: toolNamesUsed,
               };
-              return { sources: getResponseSources(), details };
+              return { sources: answerSources.current(), details };
             }
             return undefined;
           },
