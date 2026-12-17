@@ -185,6 +185,11 @@ async function main() {
   check("every step sends the same tools", calls.every((call) => same(call.tools, calls[0].tools)));
   check("every step extends the same prompt", calls.every((call, i) => i === 0 || same(call.prompt.slice(0, calls[i - 1].prompt.length), calls[i - 1].prompt)));
   check("regenerate with fixed chunks calls no tool", prepareChatToolStep([], true)?.toolChoice === "none" && prepareChatToolStep([]) === undefined);
+{
+  const m = [{ role: "user", content: "q" }];
+  const after = prepareChatToolStep([{}], false, m)?.messages;
+  check("language reminder goes last, after the tool steps only", prepareChatToolStep([], false, m) === undefined && after?.length === 2 && after[0] === m[0]);
+}
 
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);

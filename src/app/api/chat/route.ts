@@ -559,7 +559,7 @@ export async function POST(req: Request) {
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     stopWhen: isStepCount(MAX_CHAT_STEPS),
     tools: chatTools,
-    prepareStep: ({ steps }) => prepareChatToolStep(steps, hasFixedChunks),
+    prepareStep: ({ steps, messages }) => prepareChatToolStep(steps, hasFixedChunks, messages),
     // Keeps the conversation on the provider account that holds its prompt cache.
     providerOptions: { gateway: { sessionId: conversation.id } },
     experimental_transform: [

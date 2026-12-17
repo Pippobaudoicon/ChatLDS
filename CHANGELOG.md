@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.143
+
+- **Italian questions no longer get English answers after a scripture lookup.** Tool results are
+  English, and on a short question like "Cosa insegna Alma 32 sulla fede?" the model sometimes
+  followed them and answered in English. After the tool results the chat now adds one short
+  line at the end of the messages: answer in the language of the question. Nothing before it
+  changes, so the prompt cache is unaffected. English questions with the Italian UI and
+  "translate into English" requests behave as before.
+
 ## 0.12.142
 
 - **A refused regenerate keeps the old answer.** When "Rigenera risposta" was refused before it
