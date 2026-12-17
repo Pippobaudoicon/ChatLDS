@@ -894,7 +894,8 @@ Reference template: `.env.example`.
   - `src/components/chat/ChatInterface.tsx` (orchestration: chat transport, conversation creation, submit/retry/regenerate, new-chat reset, composer)
   - `src/components/chat/interface/` (`useGenerationState` + `useGenerationSync` — persisted
     generation status, progress, server-claim tracking, status polling/resume;
-    `useMessageVersions` — answer versions incl. positional fallback for stored versions;
+    `useMessageVersions` — answer versions incl. positional fallback for stored versions; a
+    regenerate that gave no answer puts the old one back;
     `useResponseStyle`; `useSearchScope`; `SearchScopeToggle`, `ChatUsageBanner`, `ChatErrorCard`)
   - `src/components/chat/ChatMessage.tsx` (per-message render: response, action toolbar, feedback panels, sources, version nav, pending indicators)
   - `src/components/chat/useMessageFeedback.ts` (feedback state machine: thumbs persistence, follow-up auto-dismiss timer, submit, reset)
