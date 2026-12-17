@@ -103,7 +103,12 @@ export function SourcesPanel({
 
   const { ordered, cited } = splitCitedSources(chunks, answer);
   const shown = expanded ? ordered : ordered.slice(0, 3);
-  const label = text.sources.countLabel;
+  const total = chunks.length;
+  const countText =
+    cited > 0
+      ? `${cited} ${cited === 1 ? text.sources.citedLabelOne : text.sources.citedLabel}` +
+        (expanded && cited < total ? ` · ${total} ${text.sources.retrievedLabel}` : "")
+      : `${total} ${total === 1 ? text.sources.countLabelOne : text.sources.countLabel}`;
   const scriptureCoverage = showScriptureCoverage
     ? getScriptureCoverageLabels(chunks, language)
     : null;
@@ -161,7 +166,7 @@ export function SourcesPanel({
         >
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
-        {cited || chunks.length} {label}
+        {countText}
       </button>
 
       {scriptureCoverage && (

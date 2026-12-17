@@ -253,7 +253,11 @@ export const ita = {
   },
   sources: {
     countLabel: "fonti",
-    otherFound: "Altre fonti trovate",
+    countLabelOne: "fonte",
+    citedLabel: "fonti citate",
+    citedLabelOne: "fonte citata",
+    retrievedLabel: "recuperate",
+    otherFound: "Altre fonti recuperate",
     coverage: "Copertura",
     otherBook: "altro libro",
     otherBooks: "altri libri",
