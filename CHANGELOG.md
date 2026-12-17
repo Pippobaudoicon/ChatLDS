@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.12.137
+
+- **Chats keep their context, sources included.** Earlier answers now reach the model with
+  the sources they were based on (`src/lib/chat/history.ts`, rebuilt from `sources_json`; no
+  migration). The model decides whether those answer the question: follow-ups,
+  clarifications, translations and "explain the second source" are answered at once, with no
+  search; a new topic still searches. Claims stay grounded in sources, earlier or new.
+- **Citations work across turns.** The model cites an earlier source as `[turn.n]`, and the
+  server rewrites it to the answer's own `[n]` while it streams. An answer without a search
+  saves the earlier sources it cites, so `[n]` opens the right source on the web, in the
+  apps, after a reload and on regenerate. Before, such an answer had markers that opened
+  nothing. The free/guest source cap still holds. A marker that names no source is removed.
+- **The prompt cache works.** Tools and system prompt no longer change between steps (a
+  second retrieval round is refused by the tools, and only the last step sends
+  `toolChoice: "none"`), the memory brief moved to the last message, and the 20-message
+  window that slid on every turn is gone. The conversation id is sent to AI Gateway as
+  session id. History is capped at 80,000 characters (about 33K tokens) and trimmed to half
+  in one step, oldest sources first. Regenerate sends at most 120,000 characters of sources.
+- **A blank answer is a failed turn**, not a saved one, and a blank answer already stored is
+  left out of the history: Anthropic rejects empty messages.
+- **`fixedChunks` and feedback sources:** each `text` is at most 40,000 characters.
+- **Native apps:** no change needed; `message-metadata` `{sources}` can arrive again during
+  the text (see `docs/MOBILE.md`).
+
 ## 0.12.136
 
 - **Qdrant is now the only vector backend (owner decision, December 2026).**

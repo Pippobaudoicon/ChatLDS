@@ -34,7 +34,8 @@ const sourcesSchema = z
 
 const sourceChunkSchema = z.object({
   id: z.string().min(1),
-  text: z.string(),
+  // Longest real chunk: Joseph Smith—History 1 as one exact-verse source, 36.5K characters.
+  text: z.string().max(40_000),
   source: sourceSchema,
   score: z.number().finite(),
   language: corpusLanguageSchema,

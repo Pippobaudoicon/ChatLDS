@@ -1,7 +1,7 @@
 /**
  * Answer-level A/B eval for the chat tool loop.
  *
- *   base     the chat route's tool loop (after retrieval every tool is off).
+ *   base     the chat route's tool loop (one retrieval round).
  *   nothink  base + DeepSeek thinking disabled (providerOptions.deepseek.thinking).
  *
  * Each Italian question runs through the real pipeline pieces the chat route
@@ -53,10 +53,6 @@ const JUDGE_MODEL = "anthropic/claude-sonnet-5.5";
 const MAX_OUTPUT_TOKENS = Number(process.env.CHAT_MAX_OUTPUT_TOKENS) || 6000; // route default
 const REPS = 1;
 
-// Copied verbatim from src/app/api/chat/route.ts (inline there).
-const TOOL_USE_COMPLETE =
-  "Tool use is complete. Produce the final user-facing answer now using the retrieved or preloaded sources. Do not emit tool-call syntax, XML, DSML, or another tool request.";
-
 const QUESTIONS = [
   { id: "doctrine-faith", q: "Cosa insegna il Libro di Mormon sulla fede in Gesù Cristo?" },
   { id: "doctrine-repentance", q: "Come posso pentirmi davvero dei miei peccati?" },
@@ -107,10 +103,7 @@ async function runTurn(question: string, variant: Variant) {
     stopWhen: isStepCount(4),
     abortSignal: AbortSignal.timeout(180_000),
     tools,
-    prepareStep: ({ steps }) => {
-      const policy = prepareChatToolStep(steps, false);
-      return policy ? { ...policy, instructions: `${system}\n\n${TOOL_USE_COMPLETE}` } : undefined;
-    },
+    prepareStep: ({ steps }) => prepareChatToolStep(steps),
     providerOptions: variant === "nothink" ? { deepseek: { thinking: { type: "disabled" } } } : undefined,
     experimental_transform: smoothStream({ delayInMs: 20, chunking: "word" }),
   });

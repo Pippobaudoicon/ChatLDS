@@ -236,7 +236,7 @@ export interface MessageDetails {
   provider?: string;
   /** Model behind the `model` alias (gateway `routing.canonicalSlug`). */
   resolvedModel?: string;
-  /** Inline [N] citations in the final text: unique count + indices past the source list. */
+  /** Inline [N] citations in the final text: unique count + markers that named no source (removed from the text). */
   citations?: { cited: number; outOfRange: number[] };
   latencyMs?: number;
   model?: string;

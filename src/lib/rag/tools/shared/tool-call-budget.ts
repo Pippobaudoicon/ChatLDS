@@ -1,5 +1,12 @@
 type ToolLike = { execute?: unknown };
 
+export const RETRIEVAL_LIMIT_REACHED = {
+  limitReached: true,
+  total: 0,
+  chunks: [],
+  note: "Retrieval limit reached. Answer using the sources already returned.",
+};
+
 export function withToolCallBudget<T extends Record<string, ToolLike>>(
   tools: T,
   limitedTools: Array<keyof T>,
@@ -21,12 +28,7 @@ export function withToolCallBudget<T extends Record<string, ToolLike>>(
           ...toolDef,
           execute: async (...args: unknown[]) => {
             if (calls >= maxCalls) {
-              return {
-                limitReached: true,
-                total: 0,
-                chunks: [],
-                note: "Retrieval limit reached. Answer using the sources already returned.",
-              };
+              return RETRIEVAL_LIMIT_REACHED;
             }
             calls += 1;
             return originalExecute(...args);
