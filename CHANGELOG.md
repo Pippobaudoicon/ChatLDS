@@ -2,8 +2,9 @@
 
 ## 0.12.143
 
-- **Fewer English answers to Italian questions after a scripture lookup.** The model sometimes
-  followed the English tool results and answered in English ("Cosa dice Mosia 4?"). After any
+- **Fewer English answers to Italian questions after a scripture lookup.** After a tool step the
+  model sometimes answered in English even when the passages were Italian ("Cosa dice Mosia 4?");
+  the cause is not established. After any
   tool step the chat now adds one line at the end of the messages that repeats the question
   word for word ("Now answer this question, in the language it is written in: ..."), so the
   last text the model reads is in the right language. Nothing before it changes, so the prompt

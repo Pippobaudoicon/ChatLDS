@@ -15,8 +15,9 @@ export function prepareChatToolStep<M>(
   question = ""
 ): { toolChoice?: "none"; messages?: (M | { role: "user"; content: string })[] } | undefined {
   const step = hasFixedChunks || steps.length >= MAX_CHAT_STEPS - 1 ? { toolChoice: "none" as const } : {};
-  // After tool results (mostly English) the question is far behind: repeat the question
-  // at the end. Appended only, so everything before it stays the same bytes.
+  // After a tool step the model sometimes answers in English to a non-English question, even
+  // when the passages are Italian (cause not established). Repeating the question at the end
+  // reduces it. Appended only, so everything before it stays the same bytes.
   if (steps.length > 0 && messages) return { ...step, messages: [...messages, { role: "user", content: answerReminder(question) }] };
   return "toolChoice" in step ? step : undefined;
 }
