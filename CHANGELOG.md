@@ -2,13 +2,14 @@
 
 ## 0.12.143
 
-- **Fewer English answers to Italian questions after a scripture lookup.** Tool results are
-  English, and on a short question like "Cosa insegna Alma 32 sulla fede?" the model sometimes
-  followed them and answered in English. After the tool results the chat now adds one short
-  line at the end of the messages: answer in the language of the question. Nothing before it
-  changes, so the prompt cache is unaffected. Probe on chatlds-chat-model (Haiku 5.5): 3 English
-  answers in 12 Italian questions before, 2 in 12 after: not a clear gain. English questions with the Italian UI and
-  "translate into English" requests behave as before.
+- **Fewer English answers to Italian questions after a scripture lookup.** The model sometimes
+  followed the English tool results and answered in English ("Cosa dice Mosia 4?"). After any
+  tool step the chat now adds one line at the end of the messages that repeats the question
+  word for word ("Now answer this question, in the language it is written in: ..."), so the
+  last text the model reads is in the right language. Nothing before it changes, so the prompt
+  cache is unaffected. Probe on chatlds-chat-model (Haiku 5.5), 5 chapter questions x 4: 15 of
+  20 answers in English before, 2 of 20 after. English questions and "traduci in inglese"
+  requests still answer in English.
 
 ## 0.12.142
 

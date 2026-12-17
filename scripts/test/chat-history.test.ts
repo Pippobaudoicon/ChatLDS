@@ -187,8 +187,8 @@ async function main() {
   check("regenerate with fixed chunks calls no tool", prepareChatToolStep([], true)?.toolChoice === "none" && prepareChatToolStep([]) === undefined);
 {
   const m = [{ role: "user", content: "q" }];
-  const after = prepareChatToolStep([{}], false, m)?.messages;
-  check("language reminder goes last, after the tool steps only", prepareChatToolStep([], false, m) === undefined && after?.length === 2 && after[0] === m[0]);
+  const after = prepareChatToolStep([{}], false, m, "Chi era Lehi?")?.messages;
+  check("question repeated last, after the tool steps only", prepareChatToolStep([], false, m) === undefined && after?.length === 2 && after[0] === m[0] && after[1]?.content.includes('"Chi era Lehi?"'));
 }
 
   console.log(`\n${total - failures}/${total} passed`);

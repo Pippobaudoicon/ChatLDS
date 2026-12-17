@@ -11,14 +11,16 @@ export const MAX_CHAT_STEPS = 4;
 export function prepareChatToolStep<M>(
   steps: readonly unknown[],
   hasFixedChunks = false,
-  messages?: readonly M[]
+  messages?: readonly M[],
+  question = ""
 ): { toolChoice?: "none"; messages?: (M | { role: "user"; content: string })[] } | undefined {
   const step = hasFixedChunks || steps.length >= MAX_CHAT_STEPS - 1 ? { toolChoice: "none" as const } : {};
-  // After tool results (mostly English) the question is far behind: say the language rule
-  // again at the end. Appended only, so everything before it stays the same bytes.
-  if (steps.length > 0 && messages) return { ...step, messages: [...messages, { role: "user", content: ANSWER_LANGUAGE_REMINDER }] };
+  // After tool results (mostly English) the question is far behind: repeat the question
+  // at the end. Appended only, so everything before it stays the same bytes.
+  if (steps.length > 0 && messages) return { ...step, messages: [...messages, { role: "user", content: answerReminder(question) }] };
   return "toolChoice" in step ? step : undefined;
 }
 
-export const ANSWER_LANGUAGE_REMINDER =
-  "Answer in the language of the Question above, not in the language of the tool results (usually English).";
+/** The question again, word for word: the last text the model reads is then in its language. */
+export const answerReminder = (question: string) =>
+  `Now answer this question, in the language it is written in: "${question}"`;

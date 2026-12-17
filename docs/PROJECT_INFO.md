@@ -673,7 +673,7 @@ Notes:
   a turn allows one retrieval round with at most two `semantic_search` calls (one
   for free/guest; specific lookups are not counted, see §4 step 8);
   the tools refuse a second round (`createRagTools`), and the fourth and last step sends
-  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line, "answer in the language of the Question", at the end of the messages (tool results are English). Retrieval caching lives in the tool layer
+  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line at the end of the messages that repeats the raw question ("Now answer this question, in the language it is written in: ...", tool results are English). Retrieval caching lives in the tool layer
   for `semantic_search`, `lookup_scripture_passage`, and `search_conference_talks`.
   `stopWhen: isStepCount(4)` is the emergency cap for model + tool steps per
   turn. The only pre-seeded context is the regenerate-with-fixed-chunks path
