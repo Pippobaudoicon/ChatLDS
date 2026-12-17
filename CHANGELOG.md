@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.139
+
+- **The source count under an answer counts only cited sources.** "5 fonti" instead of all 38
+  retrieved, cited cards first, then the rest after an "Altre fonti trovate" / "Other sources
+  found" label. Cards keep their original `#n`, so `[n]` still matches. An answer that cites
+  nothing shows all sources as before. While the answer streams every source is shown, the
+  count settles when it ends. UI only (`SourcesPanel`, `splitCitedSources`).
+
 ## 0.12.138
 
 - **A long chat keeps the sources it used.** Over the 80,000-character maximum, the history
