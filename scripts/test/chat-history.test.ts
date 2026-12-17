@@ -59,7 +59,24 @@ const before = buildChatHistory(stored).messages;
 const after = buildChatHistory([...reordered, user("q3"), answer("ok")]).messages;
 check("the next turn extends the same bytes", same(after.slice(0, before.length), before));
 
-// Trimming: long chats stay bounded, in few large steps, oldest sources first.
+// Trimming, uncited sources first. Six sources of 6K each in answers 1 and 2, then
+// three in the latest: over 80K, all the uncited ones of 1 and 2 must go.
+const big = (id: string) => chunk(id, "x".repeat(5_900));
+const six = (n: number) => Array.from("abcdef", (letter) => big(`${n}${letter}`));
+const [first, second] = [six(1), six(2)];
+const labels = (h: ReturnType<typeof buildChatHistory>) => [...h.sources.keys()].join(" ");
+const relevant = buildChatHistory([user("q1"), answer("One [2], two [5].", ...first), user("q2"), answer("Three [Source 3].", ...second), user("q3"), answer("Four [1].", big("3a"), big("3b"), first[3])]);
+check("uncited sources go first, the latest answer keeps all", labels(relevant) === "1.2 1.5 2.3 3.1 3.2 3.3", labels(relevant));
+check("labels do not shift", relevant.sources.get("1.5")?.id === "1e" && relevant.messages[2].content === "One [1.2], two [1.5]." && relevant.messages[1].content.includes("[Source 1.5] | Title: 1e") && !relevant.messages[1].content.includes("[Source 1.1]"));
+check("a repeated source whose first copy went is sent whole", relevant.messages[7].content.includes("[Source 3.3] | Title: 1d") && !relevant.messages[7].content.includes("Same as"));
+// Answer 1 did not cite its source 1, but answer 2 cites its own copy of it.
+const citedLater = buildChatHistory([user("q1"), answer("One [2].", ...first, ...second.slice(0, 5)), user("q2"), answer("Again [1].", first[0]), user("q3"), answer("x", big("3a"), big("3b"), big("3c"))]);
+check("a source only a later answer cites stays too", labels(citedLater) === "1.1 1.2 1.3 2.1 3.1 3.2 3.3", labels(citedLater));
+const allCited = buildChatHistory(Array.from({ length: 14 }, (_, i) => [user("q"), answer("[1]", big(`${i}`))]).flat());
+check("only cited sources left: the oldest go, down to half", labels(allCited) === "9.1 10.1 11.1 12.1 13.1 14.1", labels(allCited));
+check("a repeated source counts once", buildChatHistory(Array.from({ length: 12 }, () => [user("q"), answer("[1]", ...first)]).flat()).sources.size === 72);
+
+// Long chats stay bounded, in few large steps.
 const long = Array.from({ length: 40 }, (_, i) => [user(`q${i}`), answer(`answer ${i} [1]`, chunk(`s${i}`, "x".repeat(12_000)), chunk(`t${i}`, "y".repeat(12_000)))]).flat();
 let trims = 0;
 let biggest = 0;
@@ -71,7 +88,8 @@ for (let n = 2; n <= long.length; n += 2) {
   previous = messages;
 }
 check("history never exceeds the cap", biggest <= MAX_HISTORY_CHARS, biggest);
-check("trims are occasional", trims > 0 && trims <= 40 / 3 + 1, trims);
+// 24K of sources per answer, as a large search: half the maximum lasts two answers.
+check("trims leave room for the cache to hit", trims > 0 && trims <= 40 / 2, trims);
 const trimmed = buildChatHistory(long);
 check("the latest sources survive, the oldest go", trimmed.sources.has("40.1") && !trimmed.sources.has("1.1"));
 check("a trimmed answer keeps its text without markers", trimmed.messages[0].role === "user" && trimmed.messages.some((m) => /^answer \d+ $/.test(m.content)));

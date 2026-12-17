@@ -216,8 +216,11 @@ Read this first before deep code exploration.
    `sources_json`), and the `[N]` in the answer text becomes `[T.N]`. A source repeated later
    is only referred to. The result depends only on the stored rows, so it is the same bytes
    on every turn. Cap: 80,000 characters (about 33K tokens; Claude Haiku 5.5 costs 5x above
-   100K input tokens). Over it, history drops to half in one step: oldest sources first, and
-   texts beyond 20,000 characters. An answer whose sources were dropped loses its markers.
+   100K input tokens). Over it, history drops to half in one step (texts beyond 20,000
+   characters go too). Since 0.12.138 the sources that no answer in the chat cites go first,
+   then cited ones; in both, the oldest answer's first, from its last source. The latest
+   answer keeps all its sources unless they alone pass the cap. The other labels do not shift, and the
+   marker of a dropped cited source is removed from the answer text.
    A blank stored answer is skipped with its sources, but keeps its number. Regenerate with
    fixed chunks sends the first ones that fit in 120,000 characters (about 50K tokens); each
    chunk text is at most 40,000 characters (`src/lib/api/validation.ts`).

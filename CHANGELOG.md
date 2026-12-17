@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.138
+
+- **A long chat keeps the sources it used.** Over the 80,000-character maximum, the history
+  first drops the sources that no answer in the chat cited, oldest answers first, and only
+  then cited ones, oldest first, down to half as before. The latest answer still keeps all
+  its sources. A dropped source leaves a gap, so `[2.3]` always names the same source. A
+  source repeated in several answers now counts once. No model call and no new stored data.
+
 ## 0.12.137
 
 - **Chats keep their context, sources included.** Earlier answers now reach the model with
