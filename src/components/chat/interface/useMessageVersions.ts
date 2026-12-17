@@ -77,6 +77,20 @@ export function useMessageVersions({
     []
   );
 
+  /** Every message on screen was replaced: take the versions stored with the new ones. */
+  const replaceVersions = useCallback((storedMessages: UIMessage[]) => {
+    pendingRegenerationRef.current = null;
+    setMessageVersions(
+      Object.fromEntries(
+        storedMessages.map((message) => [
+          message.id,
+          (message.metadata as MessageMetadata | undefined)?.versions ?? [],
+        ])
+      )
+    );
+    setSelectedVersionIndex({});
+  }, []);
+
   const resetVersions = useCallback(() => {
     pendingRegenerationRef.current = null;
     setMessageVersions({});
@@ -133,6 +147,7 @@ export function useMessageVersions({
     activeVersionIndexFor,
     selectVersion,
     beginRegeneration,
+    replaceVersions,
     resetVersions,
   };
 }

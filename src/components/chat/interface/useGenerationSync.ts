@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChatStatus } from "ai";
-import { useRouter } from "next/navigation";
+import type { ChatStatus, UIMessage } from "ai";
 
 import {
   CHAT_GENERATION_CLAIM_TIMEOUT_MS,
+  polledStatusEndsTurn,
   shouldFailGenerationClaim,
 } from "@/lib/chat/client-lifecycle";
+import { toChatMessage, type StoredChatMessage } from "@/lib/chat/stored-messages";
 import type { ChatGenerationStatus, ChatProgressData } from "@/lib/types";
 
 type GenerationClaim = {
@@ -83,8 +84,10 @@ export function useGenerationState(initialGenerationStatus: ChatGenerationStatus
 /**
  * Keeps `useGenerationState` in sync while the generation is `streaming`:
  * polls the status endpoint, resumes the Redis stream when the page opened on
- * an active generation, reloads the page once the generation ends, and fails
- * a request the server never claimed.
+ * an active generation, shows the saved messages once the generation ends, and
+ * fails a request the server never claimed. The messages are replaced in place:
+ * a router.refresh() remounts the chat, which drops the status row, a running
+ * stream and a question sent meanwhile.
  */
 export function useGenerationSync(
   {
@@ -102,15 +105,18 @@ export function useGenerationSync(
     initialGenerationStatus,
     resumeStreamEnabled,
     resumeStream,
+    stopStream,
+    showSavedMessages,
   }: {
     conversationId: string | undefined;
     chatStatus: ChatStatus;
     initialGenerationStatus: ChatGenerationStatus;
     resumeStreamEnabled: boolean;
     resumeStream: () => Promise<void>;
+    stopStream: () => Promise<void>;
+    showSavedMessages: (messages: UIMessage[]) => void;
   }
 ) {
-  const router = useRouter();
   const chatStatusRef = useRef(chatStatus);
   useEffect(() => {
     chatStatusRef.current = chatStatus;
@@ -129,9 +135,31 @@ export function useGenerationSync(
 
     let cancelled = false;
     let timer: number | undefined;
+    let endSeenBefore = false;
+
+    const isReadingStream = () =>
+      chatStatusRef.current === "submitted" || chatStatusRef.current === "streaming";
+
+    // Messages and status change together, so the status row stays until then.
+    const showSavedTurn = async () => {
+      const response = await fetch(`/api/conversations/${conversationId}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const saved = (await response.json()) as {
+        generationStatus: ChatGenerationStatus;
+        messages: StoredChatMessage[];
+      };
+      if (cancelled || saved.generationStatus === "streaming") return;
+      if (isReadingStream()) await stopStream();
+      showSavedMessages(saved.messages.map(toChatMessage));
+      setGenerationStatus(saved.generationStatus);
+      window.dispatchEvent(new CustomEvent("chat:conversations-changed"));
+    };
 
     const synchronizeGeneration = async () => {
       let shouldPollAgain = true;
+      const askedBeforeClaim = claimRef.current.pending;
       try {
         const response = await fetch(
           `/api/conversations/${conversationId}?status=1`,
@@ -160,13 +188,13 @@ export function useGenerationSync(
               await resumeStream();
             } finally {
               resumeInFlightRef.current = false;
-              if (!cancelled) router.refresh();
             }
+            await showSavedTurn();
           }
           return;
         }
 
-        if (claimRef.current.pending) {
+        if (askedBeforeClaim) {
           const claimFailed = shouldFailGenerationClaim(
             claimRef.current.startedAt,
             claimRef.current.transportError
@@ -183,10 +211,11 @@ export function useGenerationSync(
           return;
         }
 
-        setGenerationStatus(payload.generationStatus);
-        shouldPollAgain = false;
-        window.dispatchEvent(new CustomEvent("chat:conversations-changed"));
-        router.refresh();
+        const readingStream = isReadingStream();
+        if (polledStatusEndsTurn({ askedBeforeClaim, readingStream, endSeenBefore })) {
+          await showSavedTurn();
+        }
+        endSeenBefore = true;
       } catch (error) {
         console.error("Failed to synchronize active chat generation", error);
       } finally {
@@ -207,7 +236,8 @@ export function useGenerationSync(
     conversationId,
     resumeStream,
     resumeStreamEnabled,
-    router,
+    stopStream,
+    showSavedMessages,
     markGenerationClaimError,
     claimRef,
     resumeAllowedRef,

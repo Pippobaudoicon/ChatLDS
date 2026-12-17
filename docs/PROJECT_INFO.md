@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -261,8 +261,13 @@ Read this first before deep code exploration.
    `src/lib/chat/resumable-stream.ts` JSON-encodes every payload.
 13. Without Redis stream resume, the server consumes the stream in a Next.js
    `after()` task so generation can continue while that function remains alive.
-   Clients poll `GET /api/conversations/[id]?status=1` and reload persisted messages
+   Clients poll `GET /api/conversations/[id]?status=1` and load the persisted messages
    when the status stops being `streaming`; partial tokens cannot be replayed.
+   The web chat puts them in the mounted chat, never through `router.refresh()`: that
+   remounts it, which aborts a running stream and drops a question sent meanwhile. A status
+   asked for before the server claimed the turn is the previous turn's and is ignored, and
+   while the tab reads the stream only the stream ends the turn (a stream silent for one
+   more poll after the saved end is stopped).
 14. The chat route loads a compact personalization memory brief by default and puts it in
    the last user message, not in the system prompt, which must stay the same for the cache.
    The full saved
@@ -272,6 +277,10 @@ Read this first before deep code exploration.
    Otherwise assistant text + its sources + tool names used during the turn are
    persisted to DB and returned as metadata. The owning turn changes generation
    status to `complete` (or `error`) and clears the active ids/timestamp.
+   The status row (three dots and what is happening) shows from the send until the answer
+   has visible text, or the error card takes its place: one row, in place of the empty
+   assistant message. It must not read the SDK status: since `ai` 7.0.66 `useChat` stays
+   `submitted` after the empty message is in the list.
 17. UI renders message, inline citations, and source cards. Conversation-level
    polling plus the sidebar spinner keep in-progress work visible across route or
    conversation changes.
@@ -550,7 +559,7 @@ Notes:
 - Sidebar rows include persisted generation status. Active rows display a spinner
   and the sidebar polls while any row is `streaming`; an open conversation also
   polls its lightweight status endpoint and either resumes the Redis stream or
-  reloads the persisted completed/error state. First-page polling preserves any
+  loads the persisted completed/error state in place. First-page polling preserves any
   additional conversation pages the user already loaded.
 - A failed conversation pre-create restores the local draft. Transport/claim
   failures have bounded recovery, and server-owned work uses a non-interactive
@@ -916,8 +925,10 @@ Reference template: `.env.example`.
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
-  - `src/lib/chat/client-lifecycle.ts` (bounded client claim/polling, sidebar-page merge,
-    error-card kind, and answer-version rules)
+  - `src/lib/chat/client-lifecycle.ts` (bounded client claim/polling, when the status row
+    shows, sidebar-page merge, error-card kind, and answer-version rules)
+  - `src/lib/chat/stored-messages.ts` (stored row → chat message, for the page and for a
+    turn that ended on the server)
   - `src/lib/chat/generation.ts` (active/stale/ownership and persisted-turn rules)
   - `src/lib/chat/turn-store.ts` (the chat route's generation-state DB writes: release
     pending first turn, stale recovery, claim, error, complete; `ownedActiveTurn()` is
@@ -1135,7 +1146,7 @@ Reference template: `.env.example`.
 - Docs guard: `pnpm run docs:guard`
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
-  idempotency, bounded client claim recovery, inline pending state, and sidebar paging)
+  idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
   JSON to `scripts/eval/results/`). The harness forces both rerank arms itself, so

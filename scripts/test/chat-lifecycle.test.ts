@@ -3,6 +3,9 @@
  *
  * Run: `pnpm run test:chat-lifecycle`
  */
+import { Chat } from "@ai-sdk/react";
+import type { UIMessage, UIMessageChunk } from "ai";
+
 import {
   CHAT_GENERATION_PENDING_STALE_AFTER_MS,
   CHAT_GENERATION_STALE_AFTER_MS,
@@ -21,10 +24,12 @@ import {
   CHAT_GENERATION_TRANSPORT_ERROR_GRACE_MS,
   isGenerationClaimTimedOut,
   mergeRefreshedConversationFirstPage,
+  polledStatusEndsTurn,
   shouldAutoFocusNewChatComposer,
   shouldFailGenerationClaim,
   shouldShowPendingAssistant,
 } from "@/lib/chat/client-lifecycle";
+import { messagesToOpen, toChatMessage } from "@/lib/chat/stored-messages";
 import {
   groupConversationsByAge,
   mergeConversationPages,
@@ -173,20 +178,34 @@ check(
   )
 );
 
+const question = (id: string) => ({ id, role: "user" as const, parts: [{ type: "text" as const, text: "Q" }] });
+const reply = { id: "old", role: "assistant" as const, parts: [{ type: "text" as const, text: "Old answer" }] };
 check(
   "pending assistant follows the newest user even with older answers",
-  shouldShowPendingAssistant(
-    [
-      { role: "user" },
-      { role: "assistant" },
-      { role: "user" },
-    ],
-    true
-  )
+  shouldShowPendingAssistant([question("q1"), reply, question("q2")], true)
 );
 check(
-  "pending assistant is not duplicated after an assistant message exists",
-  !shouldShowPendingAssistant([{ role: "user" }, { role: "assistant" }], true)
+  "pending assistant is not duplicated once the answer has text",
+  !shouldShowPendingAssistant([question("q1"), reply], true)
+);
+check("no pending assistant without a running turn", !shouldShowPendingAssistant([question("q1")], false));
+
+const poll = { askedBeforeClaim: false, readingStream: false, endSeenBefore: false };
+check("a polled end closes a turn this tab does not read", polledStatusEndsTurn(poll));
+check(
+  "a status asked for before the claim belongs to the previous turn",
+  !polledStatusEndsTurn({ ...poll, askedBeforeClaim: true, endSeenBefore: true })
+);
+check(
+  "the stream ends its own turn, unless it stays silent for one more poll",
+  !polledStatusEndsTurn({ ...poll, readingStream: true }) &&
+    polledStatusEndsTurn({ ...poll, readingStream: true, endSeenBefore: true })
+);
+check(
+  "a page opened during a regenerate leaves out the answer being replaced",
+  messagesToOpen([question("q1"), reply], "streaming").length === 1 &&
+    messagesToOpen([question("q1"), reply], "complete").length === 2 &&
+    messagesToOpen([question("q1"), reply, question("q2")], "streaming").length === 3
 );
 
 check(
@@ -204,6 +223,15 @@ check(
 check(
   "pending onboarding suppresses new-chat autofocus",
   !shouldAutoFocusNewChatComposer(undefined, 0, true)
+);
+
+const savedAnswer = {
+  id: 7, role: "assistant", content: "Saved", sourcesJson: [], versionsJson: [{ text: "Saved", sources: [] }], detailsJson: null,
+};
+check(
+  "a saved answer keeps its text, sources and versions",
+  JSON.stringify(toChatMessage(savedAnswer)) ===
+    '{"id":"7","role":"assistant","parts":[{"type":"text","text":"Saved"}],"metadata":{"sources":[],"versions":[{"text":"Saved","sources":[]}]}}'
 );
 
 const preservedPages = mergeRefreshedConversationFirstPage(
@@ -288,6 +316,71 @@ async function finish() {
   check("any error while offline is a network error", chatErrorKind(new Error("boom"), false) === "network");
   check("masked stream error is generic", chatErrorKind(new Error("An error occurred."), true) === "generic");
   check("no error is generic", chatErrorKind(undefined, false) === "generic");
+
+  // The status row, chunk by chunk: the installed SDK fed with what /api/chat sends.
+  // From the send to the first visible text it must be there after every state change.
+  const progress = (data: object): UIMessageChunk => ({ type: "data-chat-progress", data, transient: true });
+  const opening: UIMessageChunk[] = [
+    progress({ phase: "queued", conversationId: "c1", turnId: "t1" }),
+    progress({ phase: "drafting" }),
+    { type: "start", messageId: "answer" },
+    { type: "start-step" },
+  ];
+  const search: UIMessageChunk[] = [
+    { type: "tool-input-start", toolCallId: "s1", toolName: "semantic_search" },
+    { type: "tool-input-available", toolCallId: "s1", toolName: "semantic_search", input: {} },
+    progress({ phase: "tools", toolName: "semantic_search" }),
+    { type: "tool-output-available", toolCallId: "s1", output: {} },
+    progress({ phase: "drafting", toolCompleted: true }),
+    { type: "message-metadata", messageMetadata: { sources: [] } },
+    { type: "finish-step" },
+    { type: "start-step" },
+  ];
+  const answer: UIMessageChunk[] = [
+    { type: "reasoning-start", id: "r" },
+    { type: "reasoning-delta", id: "r", delta: "hmm" },
+    { type: "reasoning-end", id: "r" },
+    { type: "text-start", id: "x" },
+    { type: "text-delta", id: "x", delta: "\n\n" },
+    { type: "text-delta", id: "x", delta: "Answer" },
+    { type: "text-end", id: "x" },
+    { type: "finish-step" },
+    { type: "finish" },
+  ];
+  const walkTurn = async (label: string, before: UIMessage[], chunks: UIMessageChunk[], run: (chat: Chat<UIMessage>) => Promise<void>) => {
+    const stream = async () =>
+      new ReadableStream<UIMessageChunk>({
+        async start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(chunk);
+            await new Promise((resolve) => setTimeout(resolve, 1));
+          }
+          controller.close();
+        },
+      });
+    const chat = new Chat<UIMessage>({
+      messages: before,
+      transport: { sendMessages: stream, reconnectToStream: stream },
+    });
+    const seen: string[] = [];
+    const look = () => {
+      const last = chat.messages.at(-1);
+      const hasText =
+        last?.role === "assistant" && last.parts.some((part) => part.type === "text" && part.text.trim() !== "");
+      const shown = shouldShowPendingAssistant(chat.messages, true);
+      if (shown === hasText) seen.push(`${chat.status}/${last?.role}/${shown ? "row over text" : "no row"}`);
+    };
+    chat["~registerMessagesCallback"](look);
+    chat["~registerStatusCallback"](look);
+    await run(chat);
+    check(`status row holds until text: ${label}${seen.length ? ` [${[...new Set(seen)].join(", ")}]` : ""}`,
+      seen.length === 0 && !shouldShowPendingAssistant(chat.messages, true));
+  };
+  const send = (chat: Chat<UIMessage>) => chat.sendMessage();
+  await walkTurn("first message, no search", [question("q1")], [...opening, ...answer], send);
+  await walkTurn("later message, with a search", [question("q1"), reply, question("q2")], [...opening, ...search, ...answer], send);
+  await walkTurn("regenerate", [question("q1"), reply], [...opening, ...answer], (chat) => chat.regenerate({ messageId: "old" }));
+  await walkTurn("reload in the middle of a turn", [question("q1")], [...opening, ...answer], (chat) => chat.resumeStream());
 
   // Answer versions
   const v = (text: string) => ({ text, sources: [] });
