@@ -86,8 +86,9 @@ Read this first before deep code exploration.
   coverage chip expands to the full book list on tap (no hover tooltip), and the
   source rail's scroll arrows are hidden on touch screens (`pointer-coarse:hidden`).
   The count and the first cards are the sources the answer cites (`splitCitedSources`);
-  the rest follow under "Other sources found" and keep their original `#n`. Nothing
-  cited, or still streaming: all sources.
+  the rest follow under "Other sources retrieved" and keep their original `#n`. Nothing
+  cited, or still streaming: all sources. Label: "5 fonti citate" closed, "5 fonti citate ·
+  21 recuperate" open; "21 fonti" when nothing is cited or while streaming.
 - Conversation CRUD in sidebar (create/list/open/delete) and title updates.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.140
+
+- **The sources label says what the count is.** Closed: "5 fonti citate" ("1 fonte citata");
+  opened: "5 fonti citate · 21 recuperate" (nothing after the dot when all are cited). An
+  answer that cites none, or is still streaming, keeps "21 fonti" ("1 fonte"). The divider
+  reads "Altre fonti recuperate". Same in English (cited / retrieved) and Spanish
+  (citadas / recuperadas). Label only.
+
 ## 0.12.139
 
 - **The source count under an answer counts only cited sources.** "5 fonti" instead of all 38

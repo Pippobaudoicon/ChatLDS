@@ -253,7 +253,11 @@ export const eng = {
   },
   sources: {
     countLabel: "sources",
-    otherFound: "Other sources found",
+    countLabelOne: "source",
+    citedLabel: "sources cited",
+    citedLabelOne: "source cited",
+    retrievedLabel: "retrieved",
+    otherFound: "Other sources retrieved",
     coverage: "Coverage",
     otherBook: "other book",
     otherBooks: "other books",
