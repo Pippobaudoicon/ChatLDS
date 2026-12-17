@@ -25,6 +25,7 @@ import {
   isGenerationClaimTimedOut,
   mergeRefreshedConversationFirstPage,
   polledStatusEndsTurn,
+  regeneratedAnswer,
   shouldAutoFocusNewChatComposer,
   shouldFailGenerationClaim,
   shouldShowPendingAssistant,
@@ -381,6 +382,32 @@ async function finish() {
   await walkTurn("later message, with a search", [question("q1"), reply, question("q2")], [...opening, ...search, ...answer], send);
   await walkTurn("regenerate", [question("q1"), reply], [...opening, ...answer], (chat) => chat.regenerate({ messageId: "old" }));
   await walkTurn("reload in the middle of a turn", [question("q1")], [...opening, ...answer], (chat) => chat.resumeStream());
+
+  // A regenerate of the second answer, through the installed SDK.
+  const runRegenerate = async (sendMessages: () => Promise<ReadableStream<UIMessageChunk>>) => {
+    const chat = new Chat<UIMessage>({
+      messages: [question("q1"), { ...reply, id: "a1" }, question("q2"), reply],
+      transport: { sendMessages, reconnectToStream: async () => null },
+    });
+    await chat.regenerate({ messageId: "old" });
+    return chat.messages;
+  };
+  const regenerated = await runRegenerate(async () =>
+    new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        [...opening, ...answer].forEach((chunk) => controller.enqueue(chunk));
+        controller.close();
+      },
+    })
+  );
+  check("a regenerate records its new answer, which has another id", regeneratedAnswer(regenerated)?.id === "answer");
+  const refused = await runRegenerate(async () => {
+    throw new Error('{"error":"Rate limit exceeded"}');
+  });
+  check(
+    "a refused regenerate does not take the previous question's answer for its own",
+    refused.map((message) => message.id).join() === "q1,a1,q2" && regeneratedAnswer(refused) === undefined
+  );
 
   // Answer versions
   const v = (text: string) => ({ text, sources: [] });

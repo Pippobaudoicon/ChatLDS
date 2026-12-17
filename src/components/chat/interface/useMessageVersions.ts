@@ -5,6 +5,7 @@ import type { UIMessage } from "ai";
 
 import {
   assistantVersionsByPosition,
+  regeneratedAnswer,
   withRegeneratedVersion,
 } from "@/lib/chat/client-lifecycle";
 import type { AssistantVersion, MessageMetadata, SourceChunk } from "@/lib/types";
@@ -13,26 +14,22 @@ import { getPlainText } from "../chat-utils";
 
 const NO_VERSIONS: Record<string, AssistantVersion[]> = {};
 
-function getLastAssistantMessageIndex(messages: UIMessage[]): number {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    if (messages[i].role === "assistant") return i;
-  }
-  return -1;
-}
-
 /**
  * Answer versions (one per regeneration) and which one each message shows.
  * Stored versions come by message id, falling back to position for messages
  * whose id changed on the client. A regeneration started with
- * `beginRegeneration` is recorded as a new version once streaming ends.
+ * `beginRegeneration` is recorded as a new version once streaming ends, or the
+ * messages from before it come back if it gave no answer.
  */
 export function useMessageVersions({
   messages,
+  setMessages,
   isStreaming,
   initialMessageVersions,
   initialAssistantVersions,
 }: {
   messages: UIMessage[];
+  setMessages: (messages: UIMessage[]) => void;
   isStreaming: boolean;
   initialMessageVersions: Record<string, AssistantVersion[]>;
   initialAssistantVersions: AssistantVersion[][];
@@ -49,8 +46,8 @@ export function useMessageVersions({
   );
   const pendingRegenerationRef = useRef<
     | {
-        targetMessageId: string;
         previousVersion: AssistantVersion;
+        previousMessages: UIMessage[];
       }
     | null
   >(null);
@@ -71,8 +68,8 @@ export function useMessageVersions({
   }, []);
 
   const beginRegeneration = useCallback(
-    (targetMessageId: string, previousVersion: AssistantVersion) => {
-      pendingRegenerationRef.current = { targetMessageId, previousVersion };
+    (previousVersion: AssistantVersion, previousMessages: UIMessage[]) => {
+      pendingRegenerationRef.current = { previousVersion, previousMessages };
     },
     []
   );
@@ -101,30 +98,17 @@ export function useMessageVersions({
     const pending = pendingRegenerationRef.current;
     if (!pending || isStreaming) return;
 
-    let targetMessage = messages.find(
-      (msg) => msg.id === pending.targetMessageId && msg.role === "assistant"
-    );
-
-    if (!targetMessage) {
-      const fallbackIndex = getLastAssistantMessageIndex(messages);
-      if (fallbackIndex >= 0) {
-        targetMessage = messages[fallbackIndex];
-      }
-    }
-
-    if (!targetMessage || targetMessage.role !== "assistant") {
-      pendingRegenerationRef.current = null;
+    pendingRegenerationRef.current = null;
+    const answer = regeneratedAnswer(messages);
+    if (!answer) {
+      // Refused before it started (limit, busy, offline): put the old answer back.
+      setMessages(pending.previousMessages);
       return;
     }
 
-    const newText = getPlainText(targetMessage);
-    const newSources = ((targetMessage.metadata as MessageMetadata | undefined)?.sources ?? []) as SourceChunk[];
-    if (!newText.trim()) {
-      pendingRegenerationRef.current = null;
-      return;
-    }
-
-    const messageId = targetMessage.id;
+    const newText = getPlainText(answer);
+    const newSources = ((answer.metadata as MessageMetadata | undefined)?.sources ?? []) as SourceChunk[];
+    const messageId = answer.id;
     let nextLength = 0;
     setMessageVersions((prev) => {
       const versions = withRegeneratedVersion(
@@ -138,9 +122,7 @@ export function useMessageVersions({
     setSelectedVersionIndex((prev) => {
       return { ...prev, [messageId]: Math.max(nextLength - 1, 0) };
     });
-
-    pendingRegenerationRef.current = null;
-  }, [isStreaming, messages, storedVersionsByPosition]);
+  }, [isStreaming, messages, setMessages, storedVersionsByPosition]);
 
   return {
     versionsFor,

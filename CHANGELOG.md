@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.142
+
+- **A refused regenerate keeps the old answer.** When "Rigenera risposta" was refused before it
+  started (message limit, offline), the old answer stayed off the screen until a reload, and the
+  answer to the previous question got it as a version ("2/2"). The old answer now comes back
+  under the error card and no version is recorded. Display only: nothing wrong was saved.
+
 ## 0.12.141
 
 - **The three dots stay until the answer starts.** After "Invio della richiesta..." the row

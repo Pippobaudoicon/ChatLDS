@@ -291,6 +291,7 @@ export function ChatInterface({
     resetVersions,
   } = useMessageVersions({
     messages,
+    setMessages,
     isStreaming,
     initialMessageVersions,
     initialAssistantVersions,
@@ -644,10 +645,7 @@ export function ChatInterface({
       setPersistedGenerationStatus("streaming");
       setChatProgress({ phase: "queued", conversationId: convId });
 
-      beginRegeneration(messageId, {
-        text: currentText,
-        sources: fixedChunks,
-      });
+      beginRegeneration({ text: currentText, sources: fixedChunks }, messages);
 
       await regenerate({
         messageId,
@@ -668,6 +666,7 @@ export function ChatInterface({
       ensureConversation,
       isStreaming,
       language,
+      messages,
       regenerate,
       setChatProgress,
       setPersistedGenerationStatus,

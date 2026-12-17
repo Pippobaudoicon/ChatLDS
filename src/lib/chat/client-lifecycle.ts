@@ -123,6 +123,17 @@ export function assistantVersionsByPosition(
 }
 
 /**
+ * The answer a regeneration produced: the last message, under a new id. After a
+ * refused one the tail is the question, and the answers before it are not its own.
+ */
+export function regeneratedAnswer<TMessage extends Pick<UIMessage, "role" | "parts">>(
+  messages: readonly TMessage[]
+): TMessage | undefined {
+  const last = messages.at(-1);
+  return last?.role === "assistant" && !isBlankAnswer(last) ? last : undefined;
+}
+
+/**
  * Versions after a regeneration: the new answer is appended to the known
  * versions, or follows the answer it replaced when none were known.
  */
