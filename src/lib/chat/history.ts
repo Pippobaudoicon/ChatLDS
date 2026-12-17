@@ -30,18 +30,21 @@ const PARTIAL_MARKER = /\[(?:s[a-z]*\s*)?[\d.,;\s]{0,40}$/i;
 const replaceMarkers = (text: string, replace: (label: string) => string) =>
   text.replace(MARKER, (_, labels: string) => labels.split(/[,;]/).map((label) => replace(label.trim())).join(""));
 
-type Turn = { message: StoredMessage; number: number; sources: SourceChunk[]; sourceChars: number };
+type Source = { chunk: SourceChunk; chars: number };
+/** A trimmed source leaves a null, so the others keep their labels. */
+type Turn = { message: StoredMessage; number: number; sources: (Source | null)[] };
 
-/** Characters of sources as sent. 40: the label and the separator between sources. */
-const sourcesChars = (chunks: SourceChunk[]) => chunks.reduce((sum, chunk) => sum + formatSource(chunk, "").length + 40, 0);
+/** Characters of a source as sent. 40: the label and the separator between sources. */
+const sourceChars = (chunk: SourceChunk) => formatSource(chunk, "").length + 40;
 
 /** The first sources that fit in `MAX_FIXED_CHUNKS_CHARS`, in order, so `[n]` keeps its meaning. */
 export function fitFixedChunks(chunks: SourceChunk[]): SourceChunk[] {
-  const tooMany = chunks.findIndex((_, i) => sourcesChars(chunks.slice(0, i + 1)) > MAX_FIXED_CHUNKS_CHARS);
+  let chars = 0;
+  const tooMany = chunks.findIndex((chunk) => (chars += sourceChars(chunk)) > MAX_FIXED_CHUNKS_CHARS);
   return tooMany < 0 ? chunks : chunks.slice(0, tooMany);
 }
 
-const answerText = ({ message, number, sources }: Omit<Turn, "sourceChars">) =>
+const answerText = ({ message, number, sources }: Turn) =>
   replaceMarkers(message.content, (n) => (sources[Number(n) - 1] ? `[${number}.${n}]` : ""));
 
 /** A turn as the model reads it: an answer follows the sources it was based on. */
@@ -53,7 +56,9 @@ function renderTurns(turns: Turn[]): ChatMessage[] {
     // Anthropic rejects an empty text block, which would fail every later turn.
     const content = answerText(turn);
     if (!content.trim()) return [];
-    const blocks = sources.map((chunk, i) => {
+    const blocks = sources.flatMap((source, i) => {
+      if (!source) return [];
+      const { chunk } = source;
       const label = `${number}.${i + 1}`;
       const first = shown.get(chunk.id);
       if (first) return `[Source ${label}] Same as [Source ${first}]`;
@@ -68,8 +73,46 @@ function renderTurns(turns: Turn[]): ChatMessage[] {
 }
 
 const textChars = (turns: Turn[]) => turns.reduce((sum, { message }) => sum + message.content.length, 0);
-/** A repeated source counts every time, though it is sent once. */
-const allChars = (turns: Turn[]) => turns.reduce((sum, { sourceChars }) => sum + sourceChars, textChars(turns));
+const allChars = (turns: Turn[]) => {
+  const shown = new Set<string>();
+  let chars = textChars(turns);
+  for (const { sources } of turns) {
+    for (const source of sources) {
+      if (!source) continue;
+      chars += shown.has(source.chunk.id) ? 80 : source.chars; // 80: a "Same as" line
+      shown.add(source.chunk.id);
+    }
+  }
+  return chars;
+};
+
+/** Ids of the sources an answer cites. */
+const citedIds = ({ message, sources }: Turn) =>
+  [...message.content.matchAll(MARKER)].flatMap(([, labels]) => labels.split(/[,;]/).flatMap((n) => sources[Number(n) - 1]?.chunk.id ?? []));
+
+/**
+ * Brings the history down to half. Sources no answer in the chat cites go first,
+ * then cited ones; in both, the oldest answer's first, from its last source. The
+ * latest answer keeps all its sources, because the user may ask about one it did
+ * not cite, unless they alone are too many.
+ */
+function trim(turns: Turn[], cited: Set<string>) {
+  while (turns.length > 1 && (textChars(turns) > KEPT_HISTORY_CHARS / 2 || turns[0].message.role !== "user")) turns.shift();
+  const drop = (from: Turn[], limit: number) => {
+    for (const keepCited of [true, false]) {
+      for (const { sources } of from) {
+        for (let i = sources.length - 1; i >= 0; i -= 1) {
+          const source = sources[i];
+          if (!source || (keepCited && cited.has(source.chunk.id))) continue;
+          if (allChars(turns) <= limit) return;
+          sources[i] = null;
+        }
+      }
+    }
+  };
+  drop(turns.slice(0, -1), KEPT_HISTORY_CHARS);
+  drop(turns.slice(-1), MAX_HISTORY_CHARS);
+}
 
 /**
  * The stored messages before this turn as model messages. The result depends
@@ -79,27 +122,22 @@ const allChars = (turns: Turn[]) => turns.reduce((sum, { sourceChars }) => sum +
 export function buildChatHistory(stored: readonly StoredMessage[]) {
   let answers = 0;
   const turns: Turn[] = [];
+  const cited = new Set<string>();
   // Replayed from the first message, so every later request trims at the same points.
   for (const message of stored) {
     if (message.role === "assistant") answers += 1;
-    let sources = (message.role === "assistant" && message.sourcesJson) || [];
+    const chunks = (message.role === "assistant" && message.sourcesJson) || [];
+    const turn: Turn = { message, number: answers, sources: chunks.map((chunk) => ({ chunk, chars: sourceChars(chunk) })) };
     // A blank answer is not sent: it keeps its number, but its sources cannot be cited.
-    if (!answerText({ message, number: answers, sources }).trim()) sources = [];
-    turns.push({ message, number: answers, sources, sourceChars: sourcesChars(sources) });
-    if (allChars(turns) <= MAX_HISTORY_CHARS) continue;
-
-    while (turns.length > 1 && (textChars(turns) > KEPT_HISTORY_CHARS / 2 || turns[0].message.role !== "user")) turns.shift();
-    // Oldest sources first; the latest answer keeps its own unless they alone are too many.
-    for (const turn of turns) {
-      if (allChars(turns) <= (turn === turns.at(-1) ? MAX_HISTORY_CHARS : KEPT_HISTORY_CHARS)) break;
-      turn.sources = [];
-      turn.sourceChars = 0;
-    }
+    if (!answerText(turn).trim()) turn.sources = [];
+    citedIds(turn).forEach((id) => cited.add(id));
+    turns.push(turn);
+    if (allChars(turns) > MAX_HISTORY_CHARS) trim(turns, cited);
   }
   return {
     messages: renderTurns(turns),
     /** Earlier sources the model can see, by label ("2.3"). */
-    sources: new Map(turns.flatMap((turn) => turn.sources.map((chunk, i): [string, SourceChunk] => [`${turn.number}.${i + 1}`, chunk]))),
+    sources: new Map(turns.flatMap((turn) => turn.sources.flatMap((source, i): [string, SourceChunk][] => (source ? [[`${turn.number}.${i + 1}`, source.chunk]] : [])))),
     /** The number of the answer being written. */
     turn: answers + 1,
   };
