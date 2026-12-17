@@ -128,7 +128,7 @@ export function ChatMessage({
     setPauseTrackedActive(isAssistantActive);
     setPausedAtText(null);
   }
-  const streamHasPaused = isAssistantActive && (!hasText || pausedAtText === messageText);
+  const streamHasPaused = isAssistantActive && pausedAtText === messageText;
 
   useEffect(() => {
     if (!isAssistantActive || !hasText) return;
@@ -144,7 +144,7 @@ export function ChatMessage({
   const [toolSnapshot, setToolSnapshot] = useState({
     progress: chatProgress,
     active: isAssistantActive,
-    text: messageText,
+    text: "", // mounted with its first text: the text has moved on already
   });
   if (toolSnapshot.progress !== chatProgress || toolSnapshot.active !== isAssistantActive) {
     setToolSnapshot({ progress: chatProgress, active: isAssistantActive, text: messageText });
@@ -175,7 +175,7 @@ export function ChatMessage({
   const phaseNeedsAttention = pendingPhase === "sources" || pendingPhase === "tools";
   const showActivity =
     isAssistantActive &&
-    (!hasText || phaseNeedsAttention || toolStatusVisible || streamHasPaused);
+    (phaseNeedsAttention || toolStatusVisible || streamHasPaused);
 
   return (
     <Message from={message.role}>

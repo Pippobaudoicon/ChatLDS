@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.141
+
+- **The three dots stay until the answer starts.** After "Invio della richiesta..." the row
+  went empty while the model was thinking (about 2 s before a search, up to 8 s without one),
+  on every turn since the AI SDK 7 upgrade (0.12.85): `useChat` now keeps the status
+  `submitted` after the empty answer is already in the list, and neither place that draws the
+  dots covered that. One row now shows from the send to the first visible text, or to the
+  error card: first message (also while its conversation is created), later ones,
+  regenerate, retry and a reload during a turn. Text made only of spaces does not count.
+- **The end of a turn no longer remounts the chat.** When the status poll saw a turn end, it
+  called `router.refresh()`. That could show a loading skeleton, abort the running answer, or
+  drop a question sent while it was in flight. The saved messages are now put in the chat in
+  place (`src/lib/chat/stored-messages.ts`), and a polled status that belongs to the previous
+  turn is ignored.
+- **A lost connection no longer hides a saved answer** in a chat opened from the list: before,
+  the error card stayed until a reload. A stream that ends with no text shows the error card.
+  A first message refused for the message limit keeps saying so.
+- Native apps: no API change.
+
 ## 0.12.140
 
 - **The sources label says what the count is.** Closed: "5 fonti citate" ("1 fonte citata");

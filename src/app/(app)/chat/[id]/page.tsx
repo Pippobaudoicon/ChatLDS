@@ -8,7 +8,7 @@ import { uuidSchema } from "@/lib/api/validation";
 import { getUserPreferences } from "@/lib/db/user-settings";
 import { coerceResponseStyle } from "@/lib/rag/system-prompt";
 import type { AssistantVersion } from "@/lib/types";
-import type { UIMessage } from "ai";
+import { messagesToOpen, toChatMessage } from "@/lib/chat/stored-messages";
 import { isChatStreamResumeConfigured } from "@/lib/chat/resumable-stream";
 
 interface Props {
@@ -32,29 +32,14 @@ export default async function ConversationPage({ params }: Props) {
 
   if (!convo) notFound();
 
-  const msgs = await db
+  const storedMessages = await db
     .select()
     .from(messages)
     .where(eq(messages.conversationId, convo.id))
     .orderBy(asc(messages.createdAt), asc(messages.id));
+  const msgs = messagesToOpen(storedMessages, convo.generationStatus);
 
-  // Map DB messages to UIMessage format for AI SDK useChat initialMessages
-  // Include sources for assistant messages so they can be displayed in the UI
-  const initialMessages: UIMessage[] = msgs.map((msg) => ({
-    id: String(msg.id),
-    role: msg.role as "user" | "assistant",
-    content: msg.content,
-    parts: [{ type: "text" as const, text: msg.content }],
-    createdAt: msg.createdAt,
-    metadata:
-      msg.sourcesJson || msg.versionsJson || msg.detailsJson
-        ? {
-            sources: msg.sourcesJson ?? undefined,
-            versions: msg.versionsJson ?? undefined,
-            details: msg.detailsJson ?? undefined,
-          }
-        : undefined,
-  }));
+  const initialMessages = msgs.map(toChatMessage);
 
   const initialMessageVersions: Record<string, AssistantVersion[]> = Object.fromEntries(
     msgs
