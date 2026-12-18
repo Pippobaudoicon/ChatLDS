@@ -9,8 +9,8 @@ import { hashSync } from "bcryptjs";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { NextRequest } from "next/server";
 import { billingHandoffUrl, redeemHandoff } from "@/lib/auth/billing-handoff";
-import { bridgeBrowser, toAuthRows } from "@/lib/auth/clerk-bridge";
-import { REMEMBER_COOKIE } from "@/lib/auth/remember";
+import { bridgeBrowser, bringOver, clerkUserId, toAuthRows } from "@/lib/auth/clerk-bridge";
+import { REMEMBER_COOKIE, forgetAllRemembered } from "@/lib/auth/remember";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
@@ -23,6 +23,9 @@ const check = (label: string, ok: boolean) => {
 };
 
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
+for (const name of ["REDIS_REST", "KV_REST_API"]) delete process.env[`UPSTASH_${name}_URL`];
+delete process.env.RESEND_API_KEY;
+delete process.env.CLERK_BRIDGE_UNTIL;
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date();
 const db: Record<string, Record<string, unknown>[]> = {
@@ -31,7 +34,8 @@ const db: Record<string, Record<string, unknown>[]> = {
   account: [],
   verification: [],
 };
-const auth = createAuth(memoryAdapter(db));
+const accessEnded: string[] = [];
+const auth = createAuth(memoryAdapter(db), async (userId) => void accessEnded.push(userId));
 const ORIGIN = "https://chatlds.it";
 const call = (path: string, init: RequestInit = {}) =>
   auth.handler(
@@ -143,20 +147,62 @@ void (async () => {
   db.verification.at(-1)!.expiresAt = new Date(Date.now() - 1000);
   check("billing link: not after it expired", (await redeemHandoff(late.searchParams.get("token")!, auth)) === null);
 
+  // Codes by email. Without a Resend key they are logged: that is the inbox here.
+  const inbox: string[] = [];
+  console.info = (line: string) => void inbox.push(line);
+  const post = (path: string, body: object) =>
+    call(path, { method: "POST", body: JSON.stringify(body) });
+  const askCode = (email: string) =>
+    post("/email-otp/send-verification-otp", { email, type: "sign-in" });
+  check(
+    "asking for a code doesn't make an account, nor tell that there is none",
+    (await askCode("nobody@example.com")).status === 200 && inbox.length === 0 && db.user.length === 1
+  );
+  await post("/email-otp/request-password-reset", { email: "anna@example.com" });
+  const code = inbox[0]?.match(/\b\d{6}\b/)?.[0];
+  await startSession("user_clerk1", new Headers(), auth);
+  const reset = await post("/email-otp/reset-password", {
+    email: "anna@example.com",
+    otp: code,
+    password: "new password",
+  });
+  check(
+    "a password reset ends every session here, and the user's access through Clerk",
+    reset.status === 200 && db.session.length === 0 && accessEnded.join() === "user_clerk1"
+  );
+  const { result: refused } = await captureConsole(() =>
+    auth.options.rateLimit.customStorage.consume("ip|/sign-in/email", { max: 3, window: 10 })
+  );
+  check("without Redis the production rate limiter refuses", !refused.allowed);
+
   // Bridge: an old Clerk session or "stay signed in" cookie becomes ours, then ends.
   const redis: string[] = [];
+  const marks = new Set<string>();
+  let emails = 0;
   process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
   process.env.UPSTASH_REDIS_REST_TOKEN = "t";
   let owner: string | null = "user_clerk1";
   globalThis.fetch = async (_url, init) => {
     const body = JSON.parse(String(init?.body));
-    const answer = ([cmd]: string[]) => {
-      redis.push(cmd.toLowerCase());
-      return { result: cmd.toLowerCase() === "get" ? owner : 1 };
+    const answer = ([name, key, ...args]: string[]) => {
+      const cmd = name.toLowerCase();
+      redis.push(cmd);
+      if (cmd === "mget") return { result: [owner, marks.has(args[0]) ? 1 : null] };
+      if (cmd === "get") return { result: marks.has(key) ? 1 : null };
+      if (cmd === "set") marks.add(key);
+      // The rate limiter's script: what is left, -1 when nothing is.
+      if (cmd === "evalsha") return { result: [Math.max(-1, 4 - emails++), 5] };
+      return { result: 1 };
     };
     return Response.json(Array.isArray(body[0]) ? body.map(answer) : answer(body));
   };
-  const bridge = async (clerk: { userId: string | null; sessionId: string | null }, remember?: string) => {
+  type Clerk = { userId: string | null; sessionId: string | null; sessionClaims: { azp?: string } | null };
+  const clerk = (userId: string, sessionId: string, azp?: string): Clerk => ({
+    userId,
+    sessionId,
+    sessionClaims: { azp },
+  });
+  const bridge = async (clerk: Clerk, remember?: string) => {
     const revoked: string[] = [];
     redis.length = 0;
     const req = new NextRequest(`${ORIGIN}/chat`, {
@@ -171,8 +217,8 @@ void (async () => {
     const user = cookies && (await who({ cookie: cookieOf(new Headers(cookies.map((c): [string, string] => ["set-cookie", c]))) }));
     return { user, revoked: revoked.join(), redis: redis.join() };
   };
-  const none = { userId: null, sessionId: null };
-  const clerkSession = await bridge({ userId: "user_clerk1", sessionId: "sess_1" });
+  const none: Clerk = { userId: null, sessionId: null, sessionClaims: null };
+  const clerkSession = await bridge(clerk("user_clerk1", "sess_1", ORIGIN));
   check(
     "bridge: a Clerk session becomes ours for the same user, and is ended",
     clerkSession.user === "user_clerk1" && clerkSession.revoked === "sess_1"
@@ -180,17 +226,79 @@ void (async () => {
   const remembered = await bridge(none, "user_clerk1:secret");
   check(
     "bridge: a remembered browser too, and its secret is burned",
-    remembered.user === "user_clerk1" && remembered.redis === "get,del"
+    remembered.user === "user_clerk1" && remembered.redis === "mget,del"
   );
+  await forgetAllRemembered("user_clerk1");
+  check(
+    "bridge: after a password reset a remembered browser isn't",
+    (await bridge(none, "user_clerk1:secret")).user === null
+  );
+  marks.clear();
   owner = "user_other";
   check("bridge: a forged remember cookie does nothing", (await bridge(none, "user_clerk1:secret")).user === null);
   check("bridge: a visitor stays a visitor", (await bridge(none)).user === null);
   const { result: unknown, logged } = await captureConsole(() =>
-    bridge({ userId: "user_unknown", sessionId: "sess_2" })
+    bridge(clerk("user_unknown", "sess_2"))
   );
   check(
     "bridge: when it fails, the Clerk session is left alone",
     unknown.user === null && unknown.revoked === "" && logged.length === 1
+  );
+
+  const clerkSays = (azp?: string) => clerkUserId(async () => clerk("user_clerk1", "sess_1", azp));
+  const foreign = await bridge(clerk("user_clerk1", "sess_3", "https://evil.com"));
+  check(
+    "Clerk tokens: ours and the app's (no azp) are accepted, another site's are not",
+    (await clerkSays(ORIGIN)) === "user_clerk1" &&
+      (await clerkSays()) === "user_clerk1" &&
+      (await clerkSays("https://evil.com")) === null &&
+      foreign.user === null &&
+      foreign.revoked === ""
+  );
+
+  // Someone the import missed.
+  let loads = 0;
+  const bring = (user: object, save: () => Promise<void>) =>
+    captureConsole(() =>
+      bringOver("user_late", async () => (loads++, { ...clerkUser, ...user } as typeof clerkUser), save)
+    );
+  const taken = async () => {
+    throw new Error("Failed query", { cause: Object.assign(new Error(), { code: "23505" }) });
+  };
+  check("bridge: a user the import missed is brought over", (await bring({}, async () => {})).result);
+  const first = await bring({}, taken);
+  const again = await bring({}, taken);
+  check(
+    "bridge: an email with another account is logged once and not tried again",
+    !first.result && first.logged.length === 1 && !again.result && again.logged.length === 0 && loads === 2
+  );
+  marks.clear();
+  let stored = false;
+  const banned = await bring({ banned: true }, async () => void (stored = true));
+  check("bridge: a banned user is not brought over", !banned.result && !stored);
+
+  owner = "user_clerk1";
+  marks.clear();
+  process.env.CLERK_BRIDGE_UNTIL = new Date(Date.now() + DAY).toISOString();
+  const before = await clerkSays(ORIGIN);
+  process.env.CLERK_BRIDGE_UNTIL = new Date(Date.now() - 1000).toISOString();
+  check(
+    "after CLERK_BRIDGE_UNTIL Clerk tokens and remember cookies are refused",
+    before === "user_clerk1" &&
+      (await clerkSays(ORIGIN)) === null &&
+      (await bridge(clerk("user_clerk1", "sess_4", ORIGIN), "user_clerk1:secret")).user === null
+  );
+
+  inbox.length = 0;
+  emails = 0;
+  const { result: asked } = await captureConsole(async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 7; i++) statuses.push((await askCode("anna@example.com")).status);
+    return statuses;
+  });
+  check(
+    "5 emails an hour to one address, then none, with the same answer",
+    inbox.length === 5 && asked.every((status) => status === 200)
   );
 
   check(

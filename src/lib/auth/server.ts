@@ -8,11 +8,12 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { bearer, emailOTP, oneTap } from "better-auth/plugins";
+import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { endClerkAccess } from "./clerk-bridge";
 import { sendCode, sendExistingAccount } from "./email";
 import { authAccounts, authSessions, authUsers, authVerifications } from "./schema";
 
@@ -39,8 +40,11 @@ const startSessionPlugin = {
   },
 } satisfies BetterAuthPlugin;
 
-// ponytail: the database is a parameter only so the test can use an in-memory one.
-export function createAuth(database: BetterAuthOptions["database"]) {
+// ponytail: parameters only so the test can use an in-memory database and a fake Clerk.
+export function createAuth(
+  database: BetterAuthOptions["database"],
+  endOldAccess = endClerkAccess
+) {
   const googleId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
 
@@ -63,6 +67,7 @@ export function createAuth(database: BetterAuthOptions["database"]) {
       enabled: true,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => endOldAccess(user.id),
       onExistingUserSignUp: ({ user }, request) =>
         sendExistingAccount(user.email, request?.headers),
       password: {
@@ -82,12 +87,19 @@ export function createAuth(database: BetterAuthOptions["database"]) {
         ? { google: { clientId: googleId, clientSecret: googleSecret, prompt: "select_account" } }
         : undefined,
     rateLimit: {
-      // Asked on every page load, and worthless to an attacker.
-      customRules: { "/get-session": false },
+      // Worthless to an attacker. The first is asked on every page load; the second must
+      // work even without Redis.
+      customRules: { "/get-session": false, "/sign-out": false },
       customStorage: {
         consume: async (key, { max, window }) => {
-          const result = await getSlidingWindowRateLimit("auth", max, `${window} s`)?.limit(key);
-          if (!result || result.success) return { allowed: true, retryAfter: null };
+          const limiter = getSlidingWindowRateLimit("auth", max, `${window} s`);
+          if (!limiter) {
+            // Better Auth asks only in production, where nobody signs in unlimited.
+            console.error("[auth] Redis is not configured: sign-in refused");
+            return { allowed: false, retryAfter: window };
+          }
+          const result = await limiter.limit(key);
+          if (result.success) return { allowed: true, retryAfter: null };
           return {
             allowed: false,
             retryAfter: Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)),
@@ -103,11 +115,12 @@ export function createAuth(database: BetterAuthOptions["database"]) {
       emailOTP({
         expiresIn: 10 * 60,
         storeOTP: "hashed",
+        // Accounts are made by the sign-up form or Google, not by asking for a code.
+        disableSignUp: true,
         overrideDefaultEmailVerification: true,
         sendVerificationOTP: ({ email, otp, type }, ctx) =>
           sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
       }),
-      oneTap({ clientId: googleId }),
       startSessionPlugin,
     ],
   });

@@ -14,9 +14,8 @@ export async function GET(req: Request) {
   if (userId && !(await getUserId())) {
     // Released apps still send a Clerk token, so the user may not be here yet. Plain
     // startSession() once the bridge is gone.
-    for (const cookie of (await sessionForClerkUser(userId, req.headers)).getSetCookie()) {
-      headers.append("set-cookie", cookie);
-    }
+    const session = await sessionForClerkUser(userId, req.headers);
+    for (const cookie of session?.getSetCookie() ?? []) headers.append("set-cookie", cookie);
   }
   return new Response(null, { status: 303, headers });
 }

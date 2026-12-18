@@ -12,14 +12,17 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 
 - **Auth** — `Authorization: Bearer <token>` on every request; `401` when it is missing
   or no longer valid. Since 0.12.145 the token is ours (Better Auth); a Clerk session token
-  is still accepted until 30 days after the cutover.
+  is still accepted until 30 days after the cutover (`CLERK_BRIDGE_UNTIL`).
   - **Already signed in with Clerk:** call **POST `/api/auth/clerk`** once with the Clerk
     token. `204`, and our token is in the **`set-auth-token` response header**. Store it, then
-    sign out of the Clerk SDK. Safe to repeat if the response is lost.
+    sign out of the Clerk SDK. Safe to repeat if the response is lost. `409`: this account
+    can't be moved (its email has another account here, or it is banned): show the sign-in
+    screen.
   - **Signing in:** the standard endpoints, all `POST` with JSON:
     `/api/auth/sign-in/email` `{email, password}`;
     `/api/auth/email-otp/send-verification-otp` `{email, type: "sign-in"}` then
-    `/api/auth/sign-in/email-otp` `{email, otp, name?}` (also creates the account);
+    `/api/auth/sign-in/email-otp` `{email, otp}` (existing accounts only; an unknown email
+    gets the same `200` but no code);
     `/api/auth/sign-up/email` `{email, password, name}` then
     `/api/auth/email-otp/verify-email` `{email, otp}`;
     `/api/auth/email-otp/request-password-reset` `{email}` then
@@ -30,7 +33,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     the `token` in the body, which is unsigned and refused.
   - Errors are `{code, message}` (`INVALID_EMAIL_OR_PASSWORD`, `EMAIL_NOT_VERIFIED` (a new code
     was just sent), `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`), or `429` with
-    `X-Retry-After` seconds.
+    `X-Retry-After` seconds. One address gets at most 5 emails an hour; after that the answer
+    is the same but nothing is sent.
   - The token does not change. It lasts 90 days from the last day it was used; any API
     request extends it. Sign out: **POST `/api/auth/sign-out`**.
   - `GET /api/auth/get-session` returns `{session, user: {id, name, email, image}}` or `null`.

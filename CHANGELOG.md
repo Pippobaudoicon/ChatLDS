@@ -8,12 +8,15 @@
   Spanish, and a new `/account` page (name, password, sign out other devices).
 - **Nobody is signed out by the change.** A browser signed in with Clerk, or remembered by the
   old "stay signed in" cookie, gets the new session for the same account at its next page
-  load. For 30 days the API also accepts Clerk tokens.
+  load. For 30 days the API also accepts Clerk tokens, then `CLERK_BRIDGE_UNTIL` ends it.
+- A password reset ends every open session, old Clerk ones included. One address gets at most
+  5 emails an hour. Without Redis, production refuses sign-ins instead of leaving them
+  unlimited. Google One Tap is gone: the sign-in page has the Google button.
 - Accounts keep their id, so chats, memory, settings and Google Play purchases stay attached.
   Clerk passwords keep working once imported (`pnpm run db:import-clerk`, dry run by default).
 - **Before deploying:** apply migration `0015_better_auth.sql`, then set `BETTER_AUTH_SECRET`,
   `RESEND_API_KEY`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Before
-  production, import the users first.
+  production, import the users first and set `CLERK_BRIDGE_UNTIL` to 30 days after the release.
 - Native apps: released versions keep working. The next one calls `POST /api/auth/clerk` once
   to swap its Clerk token; the sign-in endpoints are in `docs/MOBILE.md`. The billing link is
   now `/api/auth/handoff?token=…`.

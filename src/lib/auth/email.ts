@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { pickLanguage, type TextLanguage } from "@/components/chat/i18n";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 
 const FROM = "ChatLDS <noreply+auth@chatlds.it>";
+const EMAILS_PER_HOUR = 5;
 
 type Purpose = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
@@ -59,6 +62,11 @@ function copyFor(headers: Headers | undefined) {
 
 // Resend's REST API: one call, so no SDK.
 async function send(to: string, subject: string, text: string) {
+  // Better Auth's own limits are per IP: this one stops many of them flooding one inbox.
+  // It logs the error and answers as usual, so it doesn't reveal who has an account.
+  const inbox = createHash("sha256").update(to).digest("hex");
+  const limit = await getSlidingWindowRateLimit("auth-email", EMAILS_PER_HOUR, "1 h")?.limit(inbox);
+  if (limit && !limit.success) throw new Error("Too many emails to one address this hour");
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     if (process.env.NODE_ENV === "production") throw new Error("RESEND_API_KEY is not set");

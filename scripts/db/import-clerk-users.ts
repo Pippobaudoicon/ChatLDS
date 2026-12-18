@@ -9,10 +9,13 @@
  * ($CLERK_SECRET_KEY, which must belong to the same instance). Can run again: people
  * already there are left as they are. Keep the CSV out of the repo and delete it after.
  * Prints ids, never emails or hashes.
+ *
+ * Left out: banned users, users without an email, and all but the most recently active of
+ * the users who share one. Two-factor users are brought over, with one factor.
  */
 import { readFileSync } from "node:fs";
 import { createClerkClient, type User } from "@clerk/nextjs/server";
-import { saveAuthRows, toAuthRows } from "@/lib/auth/clerk-bridge";
+import { isEmailTaken, saveAuthRows, toAuthRows } from "@/lib/auth/clerk-bridge";
 
 // RFC 4180: quoted fields may hold commas, quotes ("") and line breaks.
 function parseCsv(text: string): Record<string, string>[] {
@@ -59,20 +62,28 @@ async function main() {
   const problems: string[] = [];
   const ready: ReturnType<typeof toAuthRows>[] = [];
   const emails = new Map<string, string>();
+  const lastSeen = (user: User) => user.lastActiveAt ?? user.lastSignInAt ?? user.createdAt;
 
-  for (const user of users) {
+  // Most recently active first: for an email used twice, the first one is kept.
+  for (const user of users.sort((a, b) => lastSeen(b) - lastSeen(a))) {
+    if (user.banned) {
+      problems.push(`${user.id}: banned in Clerk, skipped`);
+      continue;
+    }
     const hash = exported.get(user.id);
     if (hash === undefined) problems.push(`${user.id}: not in the CSV, export again`);
     if (hash && !hash.startsWith("$2")) problems.push(`${user.id}: password is not bcrypt`);
-    if (user.twoFactorEnabled) problems.push(`${user.id}: two-factor sign-in, which we don't have`);
-    if (user.banned) problems.push(`${user.id}: banned in Clerk`);
     if (!user.primaryEmailAddressId) {
       problems.push(`${user.id}: no email, skipped`);
       continue;
     }
     const rows = toAuthRows(user, hash?.startsWith("$2") ? hash : undefined);
     const twin = emails.get(rows.user.email);
-    if (twin) problems.push(`${user.id}: same email as ${twin}`);
+    if (twin) {
+      problems.push(`${user.id}: same email as ${twin}, which was active later, skipped`);
+      continue;
+    }
+    if (user.twoFactorEnabled) problems.push(`${user.id}: two-factor sign-in, will have one factor`);
     if (!rows.user.emailVerified) problems.push(`${user.id}: email not verified`);
     if (rows.accounts.length === 0) problems.push(`${user.id}: no password or Google, email code only`);
     emails.set(rows.user.email, user.id);
@@ -91,8 +102,23 @@ async function main() {
 
   if (!write) return console.log("Dry run: nothing written.");
   console.log(`Writing to ${new URL(process.env.DATABASE_URL!).hostname}`);
-  for (const rows of ready) await saveAuthRows(rows);
-  console.log(`Stored ${ready.length} users.`);
+  let failed = 0;
+  for (const rows of ready) {
+    try {
+      await saveAuthRows(rows);
+    } catch (err) {
+      // One user must not stop the others.
+      failed += 1;
+      // Only the code: the error itself holds the email and the hash.
+      const { cause = err } = err as Error;
+      const why = isEmailTaken(err)
+        ? "email already used by another account here"
+        : `not stored (${(cause as { code?: string }).code ?? (cause as Error).name})`;
+      console.error(`${rows.user.id}: ${why}`);
+    }
+  }
+  console.log(`Stored ${ready.length - failed} users, ${failed} failed.`);
+  if (failed) process.exitCode = 1;
 }
 
 main().catch((err) => {

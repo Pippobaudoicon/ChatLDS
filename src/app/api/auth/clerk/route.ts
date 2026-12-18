@@ -8,6 +8,11 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await clerkUserId();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  const token = (await sessionForClerkUser(userId, req.headers)).get("set-auth-token");
-  return new Response(null, { status: 204, headers: { "set-auth-token": token! } });
+  const session = await sessionForClerkUser(userId, req.headers);
+  // Their email has another account here: only signing in to that one helps.
+  if (!session) return Response.json({ error: "Sign in again" }, { status: 409 });
+  return new Response(null, {
+    status: 204,
+    headers: { "set-auth-token": session.get("set-auth-token")! },
+  });
 }

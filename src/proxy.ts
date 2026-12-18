@@ -1,7 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
-import { bridgeBrowser } from "@/lib/auth/clerk-bridge";
+import { bridgeBrowser, clerkUserId } from "@/lib/auth/clerk-bridge";
 import {
   GUEST_COOKIE,
   claimGuestConversations,
@@ -75,7 +75,7 @@ export default clerkMiddleware(async (clerkAuth, req) => {
 
   if (!isGuestRoute(req.nextUrl.pathname)) return;
   if (guestIdFromCookie(guestCookie) || req.headers.has("authorization")) return;
-  if ((await clerkAuth()).userId) return;
+  if (await clerkUserId(clerkAuth)) return;
   const res = NextResponse.next();
   res.cookies.set(GUEST_COOKIE, crypto.randomUUID(), {
     httpOnly: true,

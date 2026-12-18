@@ -15,12 +15,23 @@ async function redisKey(secret: string) {
   return `remember:${Buffer.from(digest).toString("hex")}`;
 }
 
+const endedKey = (userId: string) => `remember-ended:${userId}`;
+
 /** The cookie's user, or null when the secret is unknown, expired or forged. */
 export async function rememberedUserId(value: string): Promise<string | null> {
   const parsed = parse(value);
   if (!parsed) return null;
-  const owner = await getRedis().get<string>(await redisKey(parsed.secret));
-  return owner === parsed.userId ? owner : null;
+  const [owner, ended] = await getRedis().mget<(string | null)[]>(
+    await redisKey(parsed.secret),
+    endedKey(parsed.userId)
+  );
+  return owner === parsed.userId && !ended ? owner : null;
+}
+
+/** Refuses every cookie of this user: their secrets can't be listed. */
+export async function forgetAllRemembered(userId: string) {
+  // A year, like the cookies themselves.
+  await getRedis().set(endedKey(userId), 1, { ex: 365 * 24 * 60 * 60 });
 }
 
 export async function forgetRemembered(value: string) {

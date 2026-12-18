@@ -131,21 +131,31 @@ Read this first before deep code exploration.
     id, so `clerk_user_id` columns and Play's account hash still match.
   - Passwords: scrypt; bcrypt hashes brought over from Clerk still verify.
   - Rate limits: Better Auth's defaults (3 sign-ins per 10 s, 3 codes per minute, per IP),
-    counted in Upstash; off without Redis and in `next dev`.
+    counted in Upstash; off in `next dev`. In production without Redis every sign-in
+    endpoint answers 429. One address gets at most 5 emails an hour (`email.ts`): the next
+    ones are logged and not sent, with the same answer, so nobody learns who has an account.
+  - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
+    the sign-up form, Google or the Clerk bridge.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
   - `allowedHosts` in `server.ts` are also the origins allowed to send authenticated
     requests: list only our own hosts.
-- **Clerk bridge** (`clerk-bridge.ts`, temporary: remove it 30 days after the cutover, with
-  `remember.ts`, `/api/auth/clerk`, `clerkMiddleware` and the Clerk call in
-  `delete-account.ts`). Nobody is signed out by the move:
+- **Clerk bridge** (`clerk-bridge.ts`, temporary; its header lists what to delete with it).
+  From `CLERK_BRIDGE_UNTIL` on, Clerk tokens and old cookies are refused. Until then nobody is
+  signed out by the move:
   - Browser: on a page load without our cookie, the proxy turns a valid Clerk session or an
     old `chatlds_remember` cookie into our session for the same user id, then ends both (left
     alive, they would undo a sign-out) and reloads the page.
   - API: `getUserId()` also accepts a Clerk cookie or bearer token.
   - App: `POST /api/auth/clerk` swaps a Clerk bearer token for ours.
   - A Clerk user missing from `auth_users` is copied over on first use, without password.
-    If the email already belongs to another id the bridge refuses and logs `[bridge] failed`.
+    Banned users, and those whose email already belongs to another id, are refused: logged
+    once, tried again after a day (Redis `bridge-refused:<id>`). Their Clerk session keeps
+    working until the end date; `POST /api/auth/clerk` answers 409.
+  - Only tokens made for our own sites are accepted (`azp`), and those without `azp`, like the
+    app's. Don't use `authorizedParties` of `clerkMiddleware`: it refuses the app's tokens.
+  - A password reset also revokes the user's Clerk sessions and old cookies. A Clerk token
+    already issued lives up to a minute more.
 - Auth pages (`/sign-in`, `/sign-up`) render `src/components/auth/AuthShell.tsx` around
   `AuthForm.tsx` (start, code and new-password steps). `?redirect_url=` takes only a path of
   this site (`safe-redirect.ts`). With no language picker before login, the root layout
@@ -159,11 +169,6 @@ Read this first before deep code exploration.
   `/sign-in?signed_out=1`. `/` has no page; `next.config.ts` redirects it to `/chat`.
 - `/account`: name, change or set the password (through an emailed code), sign out the
   other devices, link to account deletion.
-- Google One Tap (`src/components/auth/GoogleOneTap.tsx` in `src/app/(app)/layout.tsx`)
-  offers one-tap sign-in to signed-out visitors of the app pages. Like the Google button it
-  needs `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, with every app origin in the Google client's
-  Authorized JavaScript origins (locally both `http://localhost` and
-  `http://localhost:3000`).
 - The sidebar account row always shows the confirmed subscription tier beside
   the account avatar: a gold Pro badge or a neutral, explicit Free badge. The
   account, plan, language, memory, and billing controls remain on one line
@@ -854,8 +859,10 @@ Notes:
   everyone out)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
-  button and One Tap are hidden)
+  button is hidden)
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (only for the Clerk bridge)
+- `CLERK_BRIDGE_UNTIL` (ISO date, e.g. `2027-02-15`: when the Clerk bridge closes. Set it at the
+  cutover, 30 days ahead; unset = open)
 - `REALTIME_GATEWAY_API_KEY` is required by realtime voice: `getToken` rejects Vercel
   OIDC tokens with `403 Client secrets can only be minted with a Gateway API key`.
   Only the realtime token minting uses it (`createGateway({ apiKey })` in
@@ -1222,7 +1229,10 @@ Reference template: `.env.example`.
 - Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
   check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from
   the Clerk dashboard (the only source of password hashes) and the `CLERK_SECRET_KEY` of the
-  same instance. Can run again. Writing to production is the owner's decision.
+  same instance. Can run again. Leaves out banned users, users without an email and all but
+  the most recently active of those sharing one; a user that can't be stored is printed and
+  doesn't stop the others. Two-factor users come over with one factor. Writing to production
+  is the owner's decision.
 - Verse tables: `pnpm run db:load-verses -- <lds-scraper>/data/verses` loads
   `scripture_books`, `scripture_book_names` and `scripture_verses` (needs migration 0013
   and `DATABASE_URL`). It first refuses an export with duplicate primary keys or with
