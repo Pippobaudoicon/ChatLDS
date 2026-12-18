@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.147
+
+- Dev only, same `BETTER_AUTH_API_KEY` switch: the Better Auth dashboard now also gets
+  activity tracking (last active, online users) and security detections (impossible travel,
+  bots, suspicious IPs, leaked passwords, throwaway emails, dormant accounts coming back),
+  all logged only. Repeated failed sign-ins get a proof-of-work challenge after 3 and a block
+  after 5. Audit logs come with the plugin.
+- Migration `0016_auth_last_active.sql` (nullable `auth_users.last_active_at`) is applied on
+  dev only; the column is in our schema only where the key is set, so production does not
+  need it and is unchanged.
+
 ## 0.12.146
 
 - Dev only: connected to the Better Auth Infrastructure dashboard (`dash()`), to use as a
