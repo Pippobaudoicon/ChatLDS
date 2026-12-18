@@ -27,6 +27,10 @@ import { offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 import { captureConsole } from "./capture-console";
 
+// Build env (Vercel Preview) may carry Stripe keys; billingConfigured must depend on Play only here.
+delete process.env.STRIPE_SECRET_KEY;
+delete process.env.STRIPE_WEBHOOK_SECRET;
+
 let failures = 0;
 const check = (label: string, ok: boolean) => {
   if (!ok) failures += 1;
