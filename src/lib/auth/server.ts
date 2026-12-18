@@ -8,7 +8,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { dash } from "@better-auth/infra";
+import { dash, sentinel } from "@better-auth/infra";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
@@ -131,9 +131,26 @@ export function createAuth(
           sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
       }),
       startSessionPlugin,
-      // Better Auth Infrastructure dashboard. Only where the key is set (dev); production
-      // has none and stays unchanged. Needs no migration (activity tracking is off).
-      ...(process.env.BETTER_AUTH_API_KEY ? [dash()] : []),
+      // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking,
+      // and security detections. Only where the key is set; production has none.
+      // Detections just log, except repeated failed sign-ins, which get a proof-of-work
+      // challenge (the client solves it) and then a block.
+      ...(process.env.BETTER_AUTH_API_KEY
+        ? [
+            dash({ activityTracking: { enabled: true } }),
+            sentinel({
+              security: {
+                credentialStuffing: { enabled: true, thresholds: { challenge: 3, block: 5 } },
+                impossibleTravel: { enabled: true, action: "log" },
+                botBlocking: { action: "log" },
+                suspiciousIpBlocking: { action: "log" },
+                compromisedPassword: { enabled: true, action: "log" },
+                emailValidation: { enabled: true, action: "log" },
+                staleUsers: { enabled: true, staleDays: 90, action: "log" },
+              },
+            }),
+          ]
+        : []),
     ],
   });
 }

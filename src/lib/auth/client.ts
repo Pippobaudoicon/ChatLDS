@@ -1,5 +1,6 @@
 "use client";
 
+import { sentinelClient } from "@better-auth/infra/client";
 import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
@@ -9,7 +10,8 @@ export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 export const authClient = createAuthClient({
   // A refetch on focus would show a signed-out visitor as "loading" again.
   sessionOptions: { refetchOnWindowFocus: false },
-  plugins: [emailOTPClient()],
+  // sentinelClient only solves the challenge a dev server may ask for; inert otherwise.
+  plugins: [emailOTPClient(), sentinelClient({ autoSolveChallenge: true })],
 });
 
 /** The signed-in user in the browser. `user` is null for guests once loaded. */
