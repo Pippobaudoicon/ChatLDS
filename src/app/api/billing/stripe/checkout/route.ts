@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { badRequestFromZod, stripeCheckoutSchema } from "@/lib/api/validation";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import { offersWebCheckout } from "@/lib/billing/play-status";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 // POST /api/billing/stripe/checkout { period }: the Stripe Checkout page to open.
 export async function POST(req: Request) {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = stripeCheckoutSchema.safeParse(await req.json().catch(() => null));

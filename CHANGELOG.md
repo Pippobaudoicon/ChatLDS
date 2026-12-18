@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.145
+
+- **Sign-in is now our own** (Better Auth, in our database) instead of Clerk: email and
+  password, a code by email, or Google. Sessions last 90 days from the last visit, so people
+  who use ChatLDS stay signed in. New sign-in forms and emails in Italian, English and
+  Spanish, and a new `/account` page (name, password, sign out other devices).
+- **Nobody is signed out by the change.** A browser signed in with Clerk, or remembered by the
+  old "stay signed in" cookie, gets the new session for the same account at its next page
+  load. For 30 days the API also accepts Clerk tokens.
+- Accounts keep their id, so chats, memory, settings and Google Play purchases stay attached.
+  Clerk passwords keep working once imported (`pnpm run db:import-clerk`, dry run by default).
+- **Before deploying:** apply migration `0015_better_auth.sql`, then set `BETTER_AUTH_SECRET`,
+  `RESEND_API_KEY`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Before
+  production, import the users first.
+- Native apps: released versions keep working. The next one calls `POST /api/auth/clerk` once
+  to swap its Clerk token; the sign-in endpoints are in `docs/MOBILE.md`. The billing link is
+  now `/api/auth/handoff?token=…`.
+
 ## 0.12.144
 
 - **Pro on the website is sold directly through Stripe**, no longer through Clerk Billing:

@@ -1,23 +1,20 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
+import { bridgeBrowser } from "@/lib/auth/clerk-bridge";
 import {
   GUEST_COOKIE,
   claimGuestConversations,
   guestIdFromCookie,
 } from "@/lib/auth/guest";
-import {
-  REMEMBER_COOKIE,
-  SIGNED_OUT_PARAM,
-  forgetUser,
-  redeem,
-  rememberUser,
-  rememberedUserId,
-} from "@/lib/auth/remember";
-import { handoffRedirect } from "@/lib/auth/billing-handoff";
+import { REMEMBER_COOKIE } from "@/lib/auth/remember";
+import { COOKIE_PREFIX } from "@/lib/auth/server";
+import { sessionUserId } from "@/lib/auth/user";
 
 // Auth is checked where the data is (each page and route calls getViewer() or
-// auth()), not here. The proxy only hands signed-out visitors of the
-// guest-capable routes a guest id (quota-limited, see entitlements).
+// getUserId()), not here. The proxy hands signed-out visitors of the guest-capable
+// routes a guest id (quota-limited, see entitlements), moves a guest's chats to the
+// account they sign in to, and trades old Clerk sessions for ours.
 const GUEST_PATHS = [
   "/chat",
   "/api/chat",
@@ -33,77 +30,52 @@ function isGuestRoute(pathname: string) {
 
 const GUEST_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
-// A full page load (not RSC/prefetch/fetch) outside the auth pages: the only
-// requests we bounce through /sign-in to restore a remembered session.
-function isResumablePageLoad(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+// A full page load, not RSC/prefetch/fetch: the only time a session is looked up or
+// swapped here, so API calls pay nothing.
+function isPageLoad(req: NextRequest) {
   return (
     req.method === "GET" &&
-    req.headers.get("sec-fetch-mode") === "navigate" &&
-    !pathname.startsWith("/sign-in") &&
-    !pathname.startsWith("/sign-up")
+    !req.nextUrl.pathname.startsWith("/api/") &&
+    !!req.headers.get("accept")?.includes("text/html")
   );
 }
 
-export default clerkMiddleware(async (auth, req) => {
-  const { userId } = await auth();
+// clerkMiddleware only so that Clerk tokens are still understood (clerk-bridge.ts).
+export default clerkMiddleware(async (clerkAuth, req) => {
   const guestCookie = req.cookies.get(GUEST_COOKIE)?.value;
-  const remember = req.cookies.get(REMEMBER_COOKIE)?.value;
+  const hasSession = !!getSessionCookie(req, { cookiePrefix: COOKIE_PREFIX });
 
-  if (userId) {
-    if (req.method === "GET" && req.nextUrl.pathname.startsWith("/sign-in")) {
-      const to = handoffRedirect(req.nextUrl, userId);
-      if (to) return NextResponse.redirect(new URL(to, req.url));
-    }
-    const remembered = rememberedUserId(remember) === userId;
-    if (!guestCookie && remembered) return;
-    const res = NextResponse.next();
-    if (guestCookie) {
-      // Just signed in/up from a guest session: carry the guest's chats over.
-      const guestId = guestIdFromCookie(guestCookie);
-      if (guestId) await claimGuestConversations(guestId, userId);
-      res.cookies.delete(GUEST_COOKIE);
-    }
-    // Native bearer clients have no cookie jar: skip, or each call mints a key.
-    if (!remembered && !req.headers.has("authorization")) {
-      // ponytail: parallel first requests may each mint a cookie; the losers'
-      // Redis keys just expire unused after a year.
-      try {
-        if (remember) await forgetUser(res, remember);
-        await rememberUser(res, userId);
-      } catch (err) {
-        console.error("[remember] issue failed", err);
+  if (isPageLoad(req)) {
+    if (hasSession) {
+      const userId = await sessionUserId(req.headers).catch((err) => {
+        console.error("[proxy] session lookup failed", err);
+        return undefined;
+      });
+      if (userId === undefined || (userId && !guestCookie)) return;
+      if (userId) {
+        // Just signed in/up from a guest session: carry the guest's chats over.
+        const res = NextResponse.next();
+        const guestId = guestIdFromCookie(guestCookie);
+        if (guestId) await claimGuestConversations(guestId, userId);
+        res.cookies.delete(GUEST_COOKIE);
+        return res;
       }
+      // Expired or signed out from another device: a visitor like any other.
     }
-    return res;
-  }
-
-  if (remember && req.nextUrl.searchParams.has(SIGNED_OUT_PARAM)) {
-    const res = NextResponse.next();
-    await forgetUser(res, remember).catch((err) => console.error("[remember] forget failed", err));
-    return res;
-  }
-
-  // Clerk session expired (free plan: 7 days) but this browser is remembered.
-  if (remember && isResumablePageLoad(req)) {
-    const redeemed = await redeem(remember).catch((err) => {
-      console.error("[remember] redeem failed", err);
-      return null;
-    });
-    if (redeemed) {
-      const url = new URL("/sign-in", req.url);
-      url.searchParams.set("__clerk_ticket", redeemed.ticket);
-      url.searchParams.set("redirect_url", req.nextUrl.href);
-      const res = NextResponse.redirect(url);
-      await rememberUser(res, redeemed.userId).catch((err) =>
-        console.error("[remember] rotate failed", err)
-      );
+    const sessionCookies = await bridgeBrowser(req, clerkAuth);
+    if (sessionCookies) {
+      const res = NextResponse.redirect(req.url);
+      res.cookies.delete(REMEMBER_COOKIE);
+      for (const cookie of sessionCookies) res.headers.append("set-cookie", cookie);
       return res;
     }
+  } else if (hasSession) {
+    return;
   }
 
   if (!isGuestRoute(req.nextUrl.pathname)) return;
-  if (guestIdFromCookie(guestCookie)) return;
+  if (guestIdFromCookie(guestCookie) || req.headers.has("authorization")) return;
+  if ((await clerkAuth()).userId) return;
   const res = NextResponse.next();
   res.cookies.set(GUEST_COOKIE, crypto.randomUUID(), {
     httpOnly: true,

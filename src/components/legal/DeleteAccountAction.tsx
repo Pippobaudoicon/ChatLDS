@@ -1,13 +1,13 @@
 "use client";
 
-import { useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState } from "react";
+import { signOut } from "@/lib/auth/client";
 import type { TextLanguage, UI_TEXT } from "@/components/chat/i18n";
 
 type Copy = (typeof UI_TEXT)[TextLanguage]["deleteAccount"];
 
-// signed_out=1 makes the proxy burn the remember-me cookie (see proxy.ts).
+// signed_out=1 clears what this browser kept of the chats (BrowserDataCleanup).
 const AFTER_DELETE_URL = "/delete-account?deleted=1&signed_out=1";
 
 const BOX = "space-y-4 rounded-lg border p-5";
@@ -23,7 +23,6 @@ export function DeleteAccountAction({
   signedIn: boolean;
   deleted: boolean;
 }) {
-  const { signOut } = useClerk();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -63,10 +62,10 @@ export function DeleteAccountAction({
       setBusy(false);
       return;
     }
-    // The Clerk user is already gone, so signOut may fail: land on the
+    // The session is already gone, so signOut may fail: land on the
     // confirmation either way.
     try {
-      await signOut({ redirectUrl: AFTER_DELETE_URL });
+      await signOut(AFTER_DELETE_URL);
     } catch {
       window.location.assign(AFTER_DELETE_URL);
     }

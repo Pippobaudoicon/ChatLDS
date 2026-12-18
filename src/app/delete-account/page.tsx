@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { deviceLanguage } from "@/components/auth/AuthShell";
 import { UI_TEXT } from "@/components/chat/i18n";
 import { DeleteAccountAction } from "@/components/legal/DeleteAccountAction";
@@ -32,7 +32,7 @@ export default async function DeleteAccountPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { deleteAccount: t, app } = UI_TEXT[await deviceLanguage()];
-  const { userId } = await auth();
+  const userId = await getUserId();
   const deleted = (await searchParams).deleted === "1";
 
   return (

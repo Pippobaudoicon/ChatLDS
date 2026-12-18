@@ -1,13 +1,13 @@
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { deleteAccount } from "@/lib/auth/delete-account";
 
 export const runtime = "nodejs";
 
-// DELETE /api/account — erase the signed-in user's data, then their Clerk
+// DELETE /api/account — erase the signed-in user's data, then the
 // account (App Store / Play account-deletion requirement). Real users only:
 // guests have no account, so no getViewer().
 export async function DELETE() {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

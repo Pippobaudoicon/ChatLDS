@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import {
   getUserMemorySnapshot,
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 
 export async function GET() {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
   const snapshot = await getUserMemorySnapshot(userId);
@@ -20,7 +20,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
   // Manual refresh is a Pro feature — free users' memory still updates via the

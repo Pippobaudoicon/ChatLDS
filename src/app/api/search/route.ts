@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { after } from "next/server";
 import { retrieve } from "@/lib/rag/retriever";
 import {
@@ -24,7 +24,7 @@ const CHAT_MODEL = process.env.CHAT_MODEL ?? "deepseek/deepseek-v4.1-flash";
 // GET /api/search?q=...&language=ita&sources=scriptures,conference&topK=10
 // Semantic search only — no LLM generation
 export async function GET(req: Request) {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return new Response("Unauthorized", { status: 401 });
   const { searchParams } = new URL(req.url);
   const parsedParams = searchParamsSchema.safeParse({

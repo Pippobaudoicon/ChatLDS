@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
-import { authLocalization, deviceLanguage } from "@/components/auth/AuthShell";
+import { deviceLanguage } from "@/components/auth/AuthShell";
 import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/next";
@@ -69,26 +68,20 @@ export default async function RootLayout({
 }>) {
   const lang = await deviceLanguage();
   return (
-    <ClerkProvider
-      appearance={{ cssLayerName: "clerk" }}
-      afterSignOutUrl="/sign-in?signed_out=1"
-      localization={authLocalization(lang)}
+    <html
+      lang={UI_LANGUAGE_BCP47[lang]}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} dark h-full antialiased`}
+      suppressHydrationWarning
     >
-      <html
-        lang={UI_LANGUAGE_BCP47[lang]}
-        className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} dark h-full antialiased`}
-        suppressHydrationWarning
-      >
-        <head />
-        <body className="h-full bg-background text-foreground">
-          <TooltipProvider>{children}</TooltipProvider>
-          <InstallPrompt />
-          <ServiceWorkerRegistration />
-          <BrowserDataCleanup />
-          <Analytics />
-          <SpeedInsights />
-        </body>
-      </html>
-    </ClerkProvider>
+      <head />
+      <body className="h-full bg-background text-foreground">
+        <TooltipProvider>{children}</TooltipProvider>
+        <InstallPrompt />
+        <ServiceWorkerRegistration />
+        <BrowserDataCleanup />
+        <Analytics />
+        <SpeedInsights />
+      </body>
+    </html>
   );
 }

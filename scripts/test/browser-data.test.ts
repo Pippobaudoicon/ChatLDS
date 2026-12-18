@@ -1,6 +1,6 @@
 /**
- * Browser chat data is cleared on sign-out and account deletion. Clerk signs
- * out with a soft router.push, so the root layout never remounts: the watcher
+ * Browser chat data is cleared on sign-out and account deletion. A sign-out in
+ * another tab does not remount the root layout: the watcher
  * is fed the auth states a mounted layout sees, in order, with no new mount.
  *
  * Run: `pnpm run test:browser-data`

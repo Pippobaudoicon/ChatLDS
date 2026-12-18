@@ -1,7 +1,7 @@
 /**
  * Account deletion: paid billing (Google Play and Stripe) is cancelled, then every user-keyed table is
- * wiped in one batch, then Clerk. The route's 401 is not covered here (Clerk
- * auth() needs a request context; the repo has no route-handler test pattern),
+ * wiped in one batch, then Clerk. The route's 401 is not covered here
+ * (getUserId() needs a request context; the repo has no route-handler test pattern),
  * so this tests the extracted deleteAccount() with a real (unconnected)
  * drizzle instance for SQL generation and a stubbed Clerk client.
  *
@@ -28,6 +28,7 @@ const tables = [
   "rag_user_memory_profiles",
   "rag_user_settings",
   "rag_conversations",
+  "auth_users",
 ];
 
 type Web = { subscriptionId: string; status: string };
@@ -123,7 +124,7 @@ void (async () => {
       tables.every(
         (t, i) =>
           r.statements[i].sql ===
-            `delete from "${t}" where "${t}"."clerk_user_id" = $1` &&
+            `delete from "${t}" where "${t}"."${t === "auth_users" ? "id" : "clerk_user_id"}" = $1` &&
           r.statements[i].params[0] === "user_1" &&
           r.statements[i].params.length === 1
       )

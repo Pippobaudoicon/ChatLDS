@@ -1,0 +1,137 @@
+/**
+ * The Better Auth instance: the only place that configures it. Routes and pages never
+ * import it, they ask user.ts who is calling, so sign-in can move to its own service
+ * without touching them.
+ */
+import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthEndpoint } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { bearer, emailOTP, oneTap } from "better-auth/plugins";
+import { compare } from "bcryptjs";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { sendCode, sendExistingAccount } from "./email";
+import { authAccounts, authSessions, authUsers, authVerifications } from "./schema";
+
+export const COOKIE_PREFIX = "chatlds";
+const DAY = 24 * 60 * 60;
+
+/**
+ * A session for someone already identified another way (Clerk during the move, a
+ * billing link). Server only: it has no HTTP route.
+ */
+const startSessionPlugin = {
+  id: "chatlds-start-session",
+  endpoints: {
+    startSession: createAuthEndpoint.serverOnly(
+      { method: "POST", body: z.object({ userId: z.string() }) },
+      async (ctx) => {
+        const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
+        if (!user) throw new APIError("NOT_FOUND", { message: "User not found" });
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        return ctx.json({ ok: true });
+      }
+    ),
+  },
+} satisfies BetterAuthPlugin;
+
+// ponytail: the database is a parameter only so the test can use an in-memory one.
+export function createAuth(database: BetterAuthOptions["database"]) {
+  const googleId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+  return betterAuth({
+    database,
+    secret: process.env.BETTER_AUTH_SECRET,
+    // Every host listed here may also send authenticated requests: only our own.
+    baseURL: {
+      allowedHosts: [
+        "chatlds.it",
+        "dev.chatlds.it",
+        "chatlds-*-tommasos-projects-e3963150.vercel.app",
+        ...(process.env.NODE_ENV === "production" ? [] : ["localhost:*"]),
+      ],
+      fallback: "https://chatlds.it",
+    },
+    // 90 days, pushed forward once a day while in use: active users stay signed in.
+    session: { expiresIn: 90 * DAY, updateAge: DAY },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      onExistingUserSignUp: ({ user }, request) =>
+        sendExistingAccount(user.email, request?.headers),
+      password: {
+        hash: hashPassword,
+        // Passwords brought over from Clerk are bcrypt.
+        verify: ({ hash, password }) =>
+          hash.startsWith("$2") ? compare(password, hash) : verifyPassword({ hash, password }),
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+    },
+    socialProviders:
+      googleId && googleSecret
+        ? { google: { clientId: googleId, clientSecret: googleSecret, prompt: "select_account" } }
+        : undefined,
+    rateLimit: {
+      // Asked on every page load, and worthless to an attacker.
+      customRules: { "/get-session": false },
+      customStorage: {
+        consume: async (key, { max, window }) => {
+          const result = await getSlidingWindowRateLimit("auth", max, `${window} s`)?.limit(key);
+          if (!result || result.success) return { allowed: true, retryAfter: null };
+          return {
+            allowed: false,
+            retryAfter: Math.max(1, Math.ceil((result.reset - Date.now()) / 1000)),
+          };
+        },
+      },
+    },
+    advanced: { cookiePrefix: COOKIE_PREFIX },
+    plugins: [
+      // The app's token is the `set-auth-token` response header: signed, so a leaked
+      // sessions table opens nothing.
+      bearer({ requireSignature: true }),
+      emailOTP({
+        expiresIn: 10 * 60,
+        storeOTP: "hashed",
+        overrideDefaultEmailVerification: true,
+        sendVerificationOTP: ({ email, otp, type }, ctx) =>
+          sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
+      }),
+      oneTap({ clientId: googleId }),
+      startSessionPlugin,
+    ],
+  });
+}
+
+let instance: ReturnType<typeof createAuth> | null = null;
+
+// Lazy like getDb(): `next build` runs without the secrets.
+export function getAuth() {
+  return (instance ??= createAuth(
+    drizzleAdapter(getDb(), {
+      provider: "pg",
+      schema: {
+        user: authUsers,
+        session: authSessions,
+        account: authAccounts,
+        verification: authVerifications,
+      },
+    })
+  ));
+}
+
+/** The headers that sign `userId` in: `set-cookie` (web) and `set-auth-token` (app). */
+export async function startSession(userId: string, headers: Headers, auth = getAuth()) {
+  const result = await auth.api.startSession({ body: { userId }, headers, returnHeaders: true });
+  return result.headers;
+}
