@@ -170,6 +170,22 @@ void (async () => {
     "a password reset ends every session here, and the user's access through Clerk",
     reset.status === 200 && db.session.length === 0 && accessEnded.join() === "user_clerk1"
   );
+  accessEnded.length = 0;
+  const here = cookieOf(await startSession("user_clerk1", new Headers(), auth));
+  const there = cookieOf(await startSession("user_clerk1", new Headers(), auth));
+  const signOutOthers = (h: Record<string, string>) =>
+    call("/revoke-other-sessions", { method: "POST", body: "{}", headers: h });
+  const anonymous = await signOutOthers({});
+  const endedByAnonymous = accessEnded.length;
+  await signOutOthers({ cookie: here });
+  check(
+    "signing out other devices keeps this one and ends the access through Clerk",
+    anonymous.status === 401 &&
+      endedByAnonymous === 0 &&
+      accessEnded.join() === "user_clerk1" &&
+      (await who({ cookie: here })) === "user_clerk1" &&
+      (await who({ cookie: there })) === null
+  );
   const { result: refused } = await captureConsole(() =>
     auth.options.rateLimit.customStorage.consume("ip|/sign-in/email", { max: 3, window: 10 })
   );

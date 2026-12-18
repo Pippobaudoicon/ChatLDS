@@ -9,7 +9,8 @@
 - **Nobody is signed out by the change.** A browser signed in with Clerk, or remembered by the
   old "stay signed in" cookie, gets the new session for the same account at its next page
   load. For 30 days the API also accepts Clerk tokens, then `CLERK_BRIDGE_UNTIL` ends it.
-- A password reset ends every open session, old Clerk ones included. One address gets at most
+- A password reset ends every open session, old Clerk ones included; so does "sign out other
+  devices", except this one. One address gets at most
   5 emails an hour. Without Redis, production refuses sign-ins instead of leaving them
   unlimited. Google One Tap is gone: the sign-in page has the Google button.
 - Accounts keep their id, so chats, memory, settings and Google Play purchases stay attached.

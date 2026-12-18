@@ -154,7 +154,8 @@ Read this first before deep code exploration.
     working until the end date; `POST /api/auth/clerk` answers 409.
   - Only tokens made for our own sites are accepted (`azp`), and those without `azp`, like the
     app's. Don't use `authorizedParties` of `clerkMiddleware`: it refuses the app's tokens.
-  - A password reset also revokes the user's Clerk sessions and old cookies. A Clerk token
+  - A password reset and "sign out other devices" also revoke the user's Clerk sessions and
+    old cookies (`endClerkAccess()`; a failure is only logged). A Clerk token
     already issued lives up to a minute more.
 - Auth pages (`/sign-in`, `/sign-up`) render `src/components/auth/AuthShell.tsx` around
   `AuthForm.tsx` (start, code and new-password steps). `?redirect_url=` takes only a path of

@@ -4,7 +4,7 @@
  *
  * It closes by itself on CLERK_BRIDGE_UNTIL (an ISO date, 30 days after the cutover;
  * unset = open). Then delete: this file, remember.ts, /api/auth/clerk, the clerkUserId()
- * fallback in user.ts, onPasswordReset in server.ts, clerkMiddleware in proxy.ts, the
+ * fallback in user.ts, onPasswordReset and hooks in server.ts, clerkMiddleware in proxy.ts, the
  * Clerk call in delete-account.ts, scripts/db/import-clerk-users.ts and @clerk/nextjs.
  */
 import { auth, clerkClient, type ClerkMiddlewareAuth, type User } from "@clerk/nextjs/server";
@@ -45,9 +45,9 @@ export async function clerkUserId(
 }
 
 /**
- * After a password reset nothing from before it may still sign in: ends the user's Clerk
- * sessions and "stay signed in" cookies. The password is already changed, so a failure
- * is logged, not thrown.
+ * For a password reset and "sign out other devices": ends the user's Clerk sessions and
+ * "stay signed in" cookies, which would let a browser back in. Our own part is already done
+ * by then, so a failure is logged, not thrown.
  */
 export async function endClerkAccess(userId: string) {
   // Only people who come from Clerk have such an id.
@@ -58,7 +58,7 @@ export async function endClerkAccess(userId: string) {
     await Promise.all(data.map((session) => sessions.revokeSession(session.id)));
   };
   for (const r of await Promise.allSettled([endSessions(), forgetAllRemembered(userId)])) {
-    if (r.status === "rejected") console.error("[bridge] end after reset failed", userId, r.reason);
+    if (r.status === "rejected") console.error("[bridge] ending Clerk access failed", userId, r.reason);
   }
 }
 

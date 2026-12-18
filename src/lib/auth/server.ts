@@ -5,7 +5,7 @@
  */
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthEndpoint } from "better-auth/api";
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { bearer, emailOTP } from "better-auth/plugins";
@@ -76,6 +76,14 @@ export function createAuth(
         verify: ({ hash, password }) =>
           hash.startsWith("$2") ? compare(password, hash) : verifyPassword({ hash, password }),
       },
+    },
+    hooks: {
+      // "Sign out other devices" also means the ones still signed in through Clerk.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/revoke-other-sessions") return;
+        const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+        if (session) await endOldAccess(session.user.id);
+      }),
     },
     emailVerification: {
       sendOnSignUp: true,
