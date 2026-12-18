@@ -20,14 +20,10 @@ export function guestIdFromCookie(value: string | undefined): string | null {
 }
 
 // The signed-in Clerk user, else the guest from the cookie, else null.
-export async function getViewer(): Promise<{
-  userId: string | null;
-  has: (params: { plan: string }) => boolean;
-}> {
-  const { userId, has } = await auth();
-  if (userId) return { userId, has: (params) => has(params) };
-  const guestId = guestIdFromCookie((await cookies()).get(GUEST_COOKIE)?.value);
-  return { userId: guestId, has: () => false };
+export async function getViewer(): Promise<{ userId: string | null }> {
+  const { userId } = await auth();
+  if (userId) return { userId };
+  return { userId: guestIdFromCookie((await cookies()).get(GUEST_COOKIE)?.value) };
 }
 
 // After sign-in/up, move the guest's history onto the real account.

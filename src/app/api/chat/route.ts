@@ -118,7 +118,7 @@ export async function POST(req: Request) {
   // milestones). `startTime` (wall clock) is kept for the legacy latencyMs field.
   const latency = createLatencyTrace(performance.now());
   // ── 1. Auth ──────────────────────────────────────────────────────────────
-  const { userId, has } = await latency.phase("auth", () => getViewer());
+  const { userId } = await latency.phase("auth", () => getViewer());
   if (!userId) {
     return new Response("Unauthorized", { status: 401 });
   }
@@ -148,7 +148,7 @@ export async function POST(req: Request) {
     releasePendingTurn(conversationId, persistedUserMessageId, userId);
 
   const entitlements = await latency.phase("entitlements", () =>
-    getSessionEntitlements(userId, (plan) => has({ plan }))
+    getSessionEntitlements(userId)
   );
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
   // Free and guest answers show at most FREE_MAX_RESPONSE_SOURCES sources in total, across every retrieval in the turn.

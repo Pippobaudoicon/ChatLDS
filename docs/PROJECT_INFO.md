@@ -21,7 +21,7 @@ Read this first before deep code exploration.
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
   auto-detects pnpm 10 for dependency installation.
 - Auth: Clerk.
-- Billing: Clerk Billing (web, Stripe only processes payments) and Google Play Billing (Android).
+- Billing: Stripe, directly (web, Managed Payments), and Google Play Billing (Android).
 - DB: Neon Postgres + Drizzle ORM.
 - Vector DB: Qdrant (Pinecone was the original backend; commented out since 0.12.136 — see the HOWTO in `src/lib/rag/vector-store.ts`).
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
@@ -93,7 +93,7 @@ Read this first before deep code exploration.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.
 - Dedicated semantic search page (`/search`) for authenticated retrieval-only source inspection.
-- Subscription-aware Free/Pro entitlements through Clerk Billing or Google Play.
+- Subscription-aware Free/Pro entitlements through Stripe (web) or Google Play.
 - **Guest access** (`src/lib/auth/guest.ts`): signed-out visitors can use
   `/chat` without logging in. `src/proxy.ts` gives them a random-UUID httpOnly
   `chatlds_guest` cookie; `getViewer()` resolves it to the id `guest:<uuid>`,
@@ -198,9 +198,8 @@ Read this first before deep code exploration.
    URL to `/chat/[id]`, and calls `POST /api/chat` with the same user content,
    `conversationId`, and `persistedUserMessageId`.
 3. The chat route verifies auth (Clerk user or guest cookie), extracts the latest user question, derives
-   the plan from the session claims alone (`getSessionEntitlements`: `auth().has({ plan })`
-   against the configured Pro plan keys, no Clerk Backend API call; only when that
-   says not Pro, one query on `rag_play_subscriptions`), and
+   the plan (`getSessionEntitlements`: one query on `rag_stripe_subscriptions` and one
+   on `rag_play_subscriptions`, in parallel), and
    applies plan-aware chat rate limits plus a `topK` cap. These auth/ratelimit gates
    resolve first so a rejected request never pays for model/retrieval work; a rejected
    pending first turn is moved to `error` instead of remaining active.
@@ -329,15 +328,29 @@ Read this first before deep code exploration.
   - Plan-aware rate limiting and `topK` caps (same plan lookup as chat).
 - `GET /api/billing/subscription`
   - Auth required.
-  - Returns normalized Free/Pro entitlements from Clerk Billing **or** Google Play
+  - Returns normalized Free/Pro entitlements from Stripe **or** Google Play
     plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
     absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
     offers no purchase `verify` could not check. Refetches from Google the user's Play
     periods that lapsed in the last 7 days, waiting at most 3 s.
-  - Optional `?refresh=1` clears the current user's short-lived entitlement
-    cache before resolving. Clerk's checkout-complete and subscription-cancel
-    callbacks use it so the badge reflects a billing change immediately.
+  - Nothing is cached. `?refresh=1` from released apps is ignored.
+- `POST /api/billing/stripe/checkout` `{ period: "month" | "year" }`
+  - Signed-in user only. Returns `{ url }`, the Stripe Checkout page to open.
+    `409 { error: "already_subscribed" }` with Pro already, with a Play subscription
+    on hold, paused or pending, when a subscription lookup failed, or when Stripe already
+    has a live subscription for them (paid, but no webhook yet: it is stored on the way).
+    `503 { error: "not_configured" }` without `STRIPE_SECRET_KEY`, `502 { error: "stripe" }`
+    when Stripe refuses; the portal route answers the same two.
+  - `GET …?session_id=cs_…` is where Stripe sends the browser after paying: stores the
+    subscription, then redirects to `/billing`. No sign-in: the owner comes from Stripe.
+- `POST /api/billing/stripe/portal`
+  - Signed-in user only. Returns `{ url }`, Stripe's page to cancel, change card and see
+    invoices; `404 { error: "no_subscription" }` for someone who never bought on the web.
+- `POST /api/billing/stripe/webhook`
+  - Stripe's `customer.subscription.*` events; only the signature
+    (`STRIPE_WEBHOOK_SECRET`) opens it. The subscription is refetched, so event order
+    does not matter. `400` bad signature, `503` not configured, `500` makes Stripe retry.
 - `POST /api/billing/play/verify` `{ purchaseToken }`
   - Real Clerk user only (cookie or bearer). Runs `syncPurchase` for the caller and
     returns the same body as `GET /api/billing/subscription`.
@@ -405,16 +418,15 @@ Read this first before deep code exploration.
   - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
     which cascade to messages; feedback; settings; memory profile, periods and
-    conversation memory; Play subscriptions) in one `db.batch`, then deletes the
+    conversation memory; Play and Stripe subscriptions) in one `db.batch`, then deletes the
     Clerk user. Before anything else, every Play subscription that can still renew
     (not replaced, auto-renewing, not expired or pending; on hold and paused count)
     is cancelled with `DEVELOPER_REQUESTED_STOP_PAYMENTS` (no refund). A `410`, or a
-    refusal for one Google no longer renews, is ignored. Paid
-    Clerk Billing subscription items (active/upcoming/past_due, non-default
-    plan) are cancelled immediately first, with no proration/refund handling, so
-    a billing failure leaves nothing deleted. `204` on success, `502 { error }`
-    if a step fails; retry-safe (Clerk 404/403 on lookup, 404 on delete count
-    as done). Required by App Store / Play for the native apps.
+    refusal for one Google no longer renews, is ignored. Then
+    every Stripe subscription that has not ended is cancelled immediately, with no
+    proration/refund handling, so a billing failure leaves nothing deleted. `204` on
+    success, `502 { error }` if a step fails; retry-safe (Stripe's `resource_missing`
+    and Clerk's 404 count as done). Required by App Store / Play for the native apps.
   - Web UI: public `/delete-account` page (`src/app/delete-account/page.tsx`,
     `src/components/legal/DeleteAccountAction.tsx`; copy in the locales'
     `deleteAccount` section, language from `Accept-Language`). It is the
@@ -499,6 +511,13 @@ Read this first before deep code exploration.
   - Written only by `syncPurchase` (`src/lib/billing/play.ts`); `updated_at` is when
     the stored snapshot was fetched from Google, and an older one never overwrites it.
     Deleted with the account.
+- `rag_stripe_subscriptions` (migration `0014_stripe_subscriptions.sql`)
+  - One row per Stripe subscription (primary key): owner (`clerk_user_id`, from the
+    subscription's `userId` metadata), `customer_id`, Stripe `status`,
+    `current_period_end`, `cancel_at_period_end`, `updated_at` (when Stripe was asked).
+  - Written only by `syncSubscription` (`src/lib/billing/stripe.ts`). An ended
+    subscription only updates an existing row, so the last webhook of a deleted account
+    does not bring it back.
 
 Notes:
 
@@ -871,9 +890,10 @@ Notes:
   `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
 - `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
   `/api/billing/play/rtdn`; unset rejects every notification. Server only)
-- `CLERK_BILLING_PRO_PLAN_ID` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_ID` (optional explicit Clerk Pro plan ID)
-- `CLERK_BILLING_PRO_PLAN_KEY` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_KEY` (optional Clerk Pro plan key; defaults to `pro_user`)
-- `CLERK_BILLING_PRO_PLAN_SLUG` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_SLUG` (optional; defaults include `pro_user` and `pro`)
+- `STRIPE_SECRET_KEY` (without it the website sells nothing; the test key everywhere
+  except production. Server only)
+- `STRIPE_WEBHOOK_SECRET` (signing secret of that environment's webhook endpoint;
+  unset answers 503. Server only)
 - `SUBSCRIPTION_RATE_LIMIT_WINDOW` (optional; defaults to `CHAT_RATE_LIMIT_WINDOW` or `1h`)
 - `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT` (optional; defaults to 300)
 - `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT` (optional; defaults to 60)
@@ -982,6 +1002,8 @@ Reference template: `.env.example`.
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
+  - `src/lib/billing/stripe.ts`, `src/lib/billing/prices.ts` (website subscriptions, see §10)
+  - `src/app/api/billing/stripe/{checkout,portal,webhook}/route.ts`
   - `src/lib/billing/overview.ts` (body of the subscription and verify routes)
   - `src/app/api/billing/play/verify/route.ts`, `src/app/api/billing/play/rtdn/route.ts`
   - `src/app/(app)/billing/page.tsx`
@@ -992,7 +1014,21 @@ Reference template: `.env.example`.
 ## 10) Known constraints and non-features
 
 - Current generation model defaults to `deepseek/deepseek-v4.1-flash` and can be overridden with `CHAT_MODEL`.
-- Pro comes from Clerk Billing (web) or Google Play (Android). Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
+- Pro comes from Stripe (web) or Google Play (Android).
+- **Website subscriptions (0.12.144).** `src/lib/billing/stripe.ts`, with the `stripe`
+  SDK (it pins the API version and checks webhook signatures).
+  - €1.99 a month or €18.99 a year, VAT included (`prices.ts`, sent inline with each
+    Checkout session: there is no product to set up in Stripe).
+  - **Managed Payments**: Stripe is the seller ("Sold through Link"), collects and files
+    the VAT, sends receipts and may refund within 60 days. It must be activated in each
+    Stripe environment, or creating a Checkout session fails.
+  - **Entitlement** (`isStripeEntitled`): `active`, `trialing` or `past_due`, until three
+    days after `current_period_end` (room for a late renewal webhook), or exactly then for
+    a subscription that was cancelled.
+  - The Stripe customer is created before the first checkout, with a per-user idempotency
+    key, so a second try finds a payment whose webhook has not arrived yet.
+  - Migration `0014` must be applied before deploying: without the table Pro lookups read
+    as "not Pro" and account deletion answers 502.
 - **Google Play Billing (0.12.117).** `src/lib/billing/play.ts`
   calls the Android Publisher API with `fetch` and a service-account RS256 JWT
   signed with `node:crypto` (no SDK; access token cached 55 min per instance):
@@ -1014,11 +1050,10 @@ Reference template: `.env.example`.
   - **Entitlement** (`isEntitled`): `entitled_until` in the future, plus 24 h for a
     renewing `ACTIVE` row (Play's silent grace period does not extend the expiry).
     The cost: a lost "on hold"/"expired" notification keeps Pro at most 24 h longer.
-  - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
-    Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
+  - `getBillingEntitlements` refetches rows lapsed in the last 7 days. After
     3 s it answers with the stored rows and leaves the refetch running.
-  - A database error in the Play lookup reads as "not Pro"; `getBillingEntitlements`
-    also sets `playUnknown` (not in the API body), and the billing page then offers a
+  - A database error in a Play or Stripe lookup reads as "not Pro"; `getBillingEntitlements`
+    also sets `lookupFailed` (not in the API body), and the billing page then offers a
     non-Pro user no web checkout. Account deletion does
     not swallow it, so migration `0012` must be applied before deploying (applied to
     the shared database on 2026-12-01; Play Billing reached production in 0.12.121,
@@ -1026,28 +1061,20 @@ Reference template: `.env.example`.
   - **Web billing page.** When the API returns `play`, `BillingPageClient` shows a
     "Managed in Google Play" card (status line from `playStatus`,
     `src/lib/billing/play-status.ts`; link to Play's subscription management).
-    `source=play` hides Clerk's manage button and billing period; `both` shows them
+    `source=play` hides the Stripe manage button and billing period; `both` shows them
     and the card. A free user with an on-hold, paused or pending Play subscription
     is offered no web checkout (`offersWebCheckout`: it could bill them twice),
     only the card.
-  - **Clerk account window.** Its billing page sells Pro past the check above, so
-    `SidebarFooter` hides `profileSectionPrimaryButton__subscriptionsList` ("Switch
-    plans" and "Manage" share it) unless `hasWebPlan` (source `web`/`both`, or a
-    past-due web subscription). Clerk's hosted Account Portal ignores `appearance`.
-    Do not use the plan's "Publicly available" switch instead: Clerk refuses checkout
-    of a hidden plan.
+  - **Clerk account window.** While Clerk Billing is still on, its billing page sells Pro
+    past the check above, so `SidebarFooter` hides
+    `profileSectionPrimaryButton__subscriptionsList`. Clerk's hosted Account Portal
+    ignores `appearance`.
   - Delete-account copy and the privacy policy cover Play: renewal is cancelled with
     no refund before anything is deleted, and stays off if the deletion then fails.
-- Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
-- Chat, search and voice take the plan from the session token's `pla` claim via
-  `has({ plan })`, then the Play table if that is not Pro (`getSessionEntitlements`,
-  latency phase `entitlements` in chat), never the Clerk Backend API; only
-  billing/usage display (`/api/billing/subscription`, `/billing`, `/memory`) does the
-  full subscription lookup. The claim holds plan **keys** (`u:pro_user`), never a
-  `cplan_…` ID, so the Pro plan's key must be `CLERK_BILLING_PRO_PLAN_KEY`/`_SLUG`
-  or a `pro_user`/`pro` default, and a plan change can take up to ~60 s (token
-  refresh) to reach chat limits.
-- Clerk's subscription detail API is best-effort. If user billing is not enabled in the Clerk instance, the app falls back to Free entitlements without logging noisy expected 403 errors.
+- Chat, search and voice read the plan with one query on each subscription table
+  (`getSessionEntitlements`, latency phase `entitlements` in chat), never Stripe or
+  Google; `/api/billing/subscription`, `/billing` and `/memory` add the details and the
+  Play refetch.
 - Chat and search usage display uses Redis sorted-set counters keyed per user and rolling window. If Redis is unavailable, enforcement and usage display gracefully degrade.
 - Chat generation and stream-resume routes have a 180-second execution limit.
   Navigation or closing the browser does not by itself cancel an active producer,

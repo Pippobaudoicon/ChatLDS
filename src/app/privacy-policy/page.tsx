@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 16, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 18, 2026</p>
         </div>
       }
     >
@@ -180,11 +180,14 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={H3}>Payments</h3>
             <p className={P}>
-              Paid plans bought on the website are managed with Clerk Billing,
-              and payments are processed by{" "}
-              <strong className={B}>Stripe</strong>. ChatLDS does not receive or
-              store your full card details; for these plans we only learn which
-              plan you are on and the status of your subscription.
+              Paid plans bought on the website are sold and billed by{" "}
+              <strong className={B}>Stripe</strong> (shown as &quot;Sold through
+              Link&quot;), which also handles VAT, receipts, and refund requests.
+              Stripe collects your payment details, name, email, and billing
+              address. ChatLDS does not receive or store your full card details;
+              we give Stripe your account identifier and store the customer and
+              subscription identifiers, the status of your subscription, and the
+              end of the period you paid for.
             </p>
             <p className={P}>
               The Android app is distributed through{" "}
@@ -275,9 +278,9 @@ export default function PrivacyPolicyPage() {
                 analytics described below.
               </li>
               <li>
-                <strong className={B}>Clerk</strong> provides sign-in, account
-                management, and billing; <strong className={B}>Stripe</strong>{" "}
-                processes payments for website plans.
+                <strong className={B}>Clerk</strong> provides sign-in and
+                account management; <strong className={B}>Stripe</strong> sells
+                and bills website plans.
               </li>
               <li>
                 <strong className={B}>Google Play</strong> takes payment for
@@ -380,10 +383,9 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p className={P}>
               ChatLDS itself does not set advertising or cross-site tracking
-              cookies. When you open the payment checkout, Clerk and Stripe
-              load their own scripts, which may set their own cookies, for
-              example for fraud prevention, and sign-up may include a
-              bot-protection check run through Clerk. The Android app does not
+              cookies. Payment pages are on Stripe&apos;s own website, which may set
+              its own cookies, for example for fraud prevention, and sign-up may
+              include a bot-protection check run through Clerk. The Android app does not
               include analytics or advertising libraries.
             </p>
           </Section>
@@ -393,7 +395,8 @@ export default function PrivacyPolicyPage() {
               <li>
                 Account data, conversations, memory, feedback, and settings are
                 kept until you delete them or delete your account. Google Play
-                purchase records are kept until you delete your account.
+                purchase records and website subscription records are kept until
+                you delete your account.
               </li>
               <li>
                 Deleting a conversation removes its messages and the feedback
@@ -425,13 +428,13 @@ export default function PrivacyPolicyPage() {
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
               permanently deletes your conversations and messages, feedback,
-              memory, settings, Google Play purchase records, and your Clerk
+              memory, settings, purchase and subscription records, and your Clerk
               account from our servers, and immediately cancels any active paid
               subscription bought on the website. A Google Play subscription
               that is set to renew is cancelled so that it does not renew, with
               no refund. This happens before anything is deleted: if the rest of
               the deletion fails, renewal stays off. Payment records held by
-              Clerk, Stripe, and Google are kept according to their own terms.
+              Stripe and Google are kept according to their own terms.
             </p>
           </Section>
 

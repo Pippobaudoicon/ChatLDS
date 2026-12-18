@@ -20,14 +20,12 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const { userId, has } = await auth();
+  const { userId } = await auth();
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
   // Manual refresh is a Pro feature — free users' memory still updates via the
   // cron job, they just can't trigger (and spam) it by hand.
-  const entitlements = await getBillingEntitlements(userId, {
-    hasPlan: (plan) => has({ plan }),
-  });
+  const entitlements = await getBillingEntitlements(userId);
   if (!entitlements.isPro) {
     return Response.json(
       { error: "Manual memory refresh is a Pro feature", plan: entitlements.plan, upgradeUrl: "/billing" },

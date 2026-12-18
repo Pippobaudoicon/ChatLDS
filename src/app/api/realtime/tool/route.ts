@@ -10,11 +10,11 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   if (!REALTIME_VOICE_ENABLED) return new Response("Not Found", { status: 404 });
 
-  const { userId, has } = await getViewer();
+  const { userId } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
   if (isGuestId(userId)) return new Response("Voice requires an account", { status: 403 });
   // Same per-plan bucket as /api/search, so voice cannot double the allowance.
-  const entitlements = await getSessionEntitlements(userId, (plan) => has({ plan }));
+  const entitlements = await getSessionEntitlements(userId);
   const rateLimit = getSlidingWindowRateLimit(
     `search:${entitlements.plan}`,
     entitlements.limits.searchRequests,

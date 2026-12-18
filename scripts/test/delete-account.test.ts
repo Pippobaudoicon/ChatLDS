@@ -1,5 +1,5 @@
 /**
- * Account deletion: paid billing (Google Play and Clerk) is cancelled, then every user-keyed table is
+ * Account deletion: paid billing (Google Play and Stripe) is cancelled, then every user-keyed table is
  * wiped in one batch, then Clerk. The route's 401 is not covered here (Clerk
  * auth() needs a request context; the repo has no route-handler test pattern),
  * so this tests the extracted deleteAccount() with a real (unconnected)
@@ -21,6 +21,7 @@ const check = (label: string, ok: boolean) => {
 
 const tables = [
   "rag_play_subscriptions",
+  "rag_stripe_subscriptions",
   "rag_message_feedback",
   "rag_user_memory_periods",
   "rag_conversation_memories",
@@ -29,7 +30,7 @@ const tables = [
   "rag_conversations",
 ];
 
-type Item = { id: string; status: string; plan: { isDefault: boolean } | null };
+type Web = { subscriptionId: string; status: string };
 
 // Google Play cancel: a stubbed fetch records the calls. `token` fails with
 // `playError`; asked again, Google says it still renews unless `ended`.
@@ -52,8 +53,8 @@ const playRow = (purchaseToken: string, state = "ACTIVE", autoRenewing = true): 
 });
 
 async function run(opts: {
-  items?: Item[];
-  billingError?: number;
+  web?: Web[];
+  webError?: string;
   deleteError?: number;
   play?: PlayRow[];
   playError?: number;
@@ -78,8 +79,12 @@ async function run(opts: {
   let statements: { sql: string; params: unknown[] }[] = [];
   const real = drizzle({ client: neon("postgresql://u:p@localhost/db"), schema });
   const db = {
-    // The one read: the user's Play subscriptions.
-    select: () => ({ from: () => ({ where: async () => opts.play ?? [] }) }),
+    // The two reads: the user's Play and Stripe subscriptions.
+    select: () => ({
+      from: (table: unknown) => ({
+        where: async () => (table === schema.playSubscriptions ? opts.play : opts.web) ?? [],
+      }),
+    }),
     delete: real.delete.bind(real),
     batch: async (qs: { toSQL: () => { sql: string; params: unknown[] } }[]) => {
       calls.push("batch");
@@ -87,15 +92,6 @@ async function run(opts: {
     },
   } as unknown as Parameters<typeof deleteAccount>[1];
   const clerk = (async () => ({
-    billing: {
-      getUserBillingSubscription: async () => {
-        if (opts.billingError) throw Object.assign(new Error("billing"), { status: opts.billingError });
-        return { subscriptionItems: opts.items ?? [] };
-      },
-      cancelSubscriptionItem: async (id: string, p: { endNow: boolean }) => {
-        calls.push(`cancel:${id}:${p.endNow}`);
-      },
-    },
     users: {
       deleteUser: async (id: string) => {
         calls.push(`delete:${id}`);
@@ -103,7 +99,11 @@ async function run(opts: {
       },
     },
   })) as unknown as Parameters<typeof deleteAccount>[2];
-  const error = await deleteAccount("user_1", db, clerk).then(
+  const cancelWeb = async (id: string) => {
+    calls.push(`cancel:${id}`);
+    if (opts.webError) throw Object.assign(new Error("stripe"), { code: opts.webError });
+  };
+  const error = await deleteAccount("user_1", db, clerk, cancelWeb).then(
     () => null,
     (e: unknown) => e
   );
@@ -111,14 +111,12 @@ async function run(opts: {
 }
 
 void (async () => {
-  const items: Item[] = [
-    { id: "free", status: "active", plan: { isDefault: true } },
-    { id: "pro", status: "active", plan: { isDefault: false } },
-    { id: "next", status: "upcoming", plan: { isDefault: false } },
-    { id: "old", status: "ended", plan: { isDefault: false } },
-    { id: "noplan", status: "active", plan: null },
+  const web: Web[] = [
+    { subscriptionId: "pro", status: "active" },
+    { subscriptionId: "late", status: "past_due" },
+    { subscriptionId: "old", status: "canceled" },
   ];
-  const r = await run({ items });
+  const r = await run({ web });
   check(
     "every statement deletes only the user's rows",
     r.statements.length === tables.length &&
@@ -131,16 +129,17 @@ void (async () => {
       )
   );
   check(
-    "cancels only active/upcoming non-default items, then batch, then Clerk delete",
-    r.calls.join(",") === "cancel:pro:true,cancel:next:true,batch,delete:user_1"
+    "cancels the website subscriptions not ended yet, then batch, then Clerk delete",
+    r.calls.join(",") === "cancel:pro,cancel:late,batch,delete:user_1"
   );
 
-  for (const status of [404, 403]) {
-    const t = await run({ billingError: status });
-    check(`billing ${status} is tolerated`, t.error === null && t.calls.join(",") === "batch,delete:user_1");
-  }
-  const b = await run({ billingError: 500 });
-  check("other billing errors abort before any delete", b.error !== null && b.calls.length === 0);
+  const missing = await run({ web: web.slice(0, 1), webError: "resource_missing" });
+  check(
+    "a subscription Stripe no longer has is tolerated",
+    missing.error === null && missing.calls.join(",") === "cancel:pro,batch,delete:user_1"
+  );
+  const b = await run({ web, webError: "api_error" });
+  check("other Stripe errors abort before any delete", b.error !== null && b.calls.join(",") === "cancel:pro");
 
   const gone = await run({ deleteError: 404 });
   check("Clerk 404 (retry) is success after the batch", gone.error === null && gone.calls.join(",") === "batch,delete:user_1");
@@ -155,14 +154,14 @@ void (async () => {
     playRow("pending", "PENDING"),
     { ...playRow("replaced"), replacedBy: "renewing" },
   ];
-  const p = await run({ items, play });
+  const p = await run({ web, play });
   check(
     "cancels the renewable Play subscriptions first, then the rest",
     p.error === null &&
       p.calls.join(",") ===
-        "play:renewing:cancel,play:hold:cancel,cancel:pro:true,cancel:next:true,batch,delete:user_1"
+        "play:renewing:cancel,play:hold:cancel,cancel:pro,cancel:late,batch,delete:user_1"
   );
-  const down = await run({ items, play: [playRow("renewing")], playError: 500 });
+  const down = await run({ web, play: [playRow("renewing")], playError: 500 });
   check(
     "a Play cancel failure aborts before anything is cancelled or deleted",
     down.error !== null && down.calls.join(",") === "play:renewing:cancel"
