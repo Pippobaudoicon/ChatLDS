@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.146
+
+- Dev only: connected to the Better Auth Infrastructure dashboard (`dash()`), to use as a
+  reference for our own admin. Active only where `BETTER_AUTH_API_KEY` is set (Preview and
+  Development on Vercel); production has no key and is unchanged. It sends sign-in events and
+  user data to Better Auth Inc.
+
 ## 0.12.145
 
 - **Sign-in is now our own** (Better Auth, in our database) instead of Clerk: email and

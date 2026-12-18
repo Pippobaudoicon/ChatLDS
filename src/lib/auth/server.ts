@@ -8,6 +8,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { dash } from "@better-auth/infra";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
@@ -130,6 +131,9 @@ export function createAuth(
           sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
       }),
       startSessionPlugin,
+      // Better Auth Infrastructure dashboard. Only where the key is set (dev); production
+      // has none and stays unchanged. Needs no migration (activity tracking is off).
+      ...(process.env.BETTER_AUTH_API_KEY ? [dash()] : []),
     ],
   });
 }
