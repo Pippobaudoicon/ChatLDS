@@ -1048,6 +1048,7 @@ Reference template: `.env.example`.
 - Pro comes from Stripe (web) or Google Play (Android).
 - **Website subscriptions (0.12.144).** `src/lib/billing/stripe.ts`, with the `stripe`
   SDK (it pins the API version and checks webhook signatures).
+  Tests must not inherit Stripe env from the build (Vercel Preview sets it): `play-billing.test.ts` unsets `STRIPE_*` first.
   - €1.99 a month or €18.99 a year, VAT included (`prices.ts`, sent inline with each
     Checkout session: there is no product to set up in Stripe).
   - **Managed Payments**: Stripe is the seller ("Sold through Link"), collects and files

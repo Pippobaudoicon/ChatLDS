@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.149
+
+- `test:play-billing` unsets `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`, so the Vercel build (Preview has Stripe set) no longer fails `pnpm run check`.
+
 ## 0.12.148
 
 - Sign-in now reads the visitor's IP from `x-vercel-forwarded-for` (set by Vercel, never taken
