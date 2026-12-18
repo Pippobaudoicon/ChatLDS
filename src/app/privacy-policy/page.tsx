@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 18, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 19, 2026</p>
         </div>
       }
     >
@@ -189,7 +189,9 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               Paid plans bought on the website are sold and billed by{" "}
               <strong className={B}>Stripe</strong> (shown as &quot;Sold through
-              Link&quot;), which also handles VAT, receipts, and refund requests.
+              Link&quot;), which also handles VAT, receipts, and refund requests. Stripe may refund
+              a purchase within 60 days of purchase in some cases, under its own
+              rules and consumer law.
               Stripe collects your payment details, name, email, and billing
               address. ChatLDS does not receive or store your full card details;
               we give Stripe your account identifier and store the customer and

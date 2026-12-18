@@ -114,8 +114,8 @@ export async function checkoutUrl(userId: string, period: BillingPeriod, origin:
           unit_amount: PRO_PRICE_CENTS[period],
           tax_behavior: "inclusive",
           recurring: { interval: period },
-          // Software as a service, personal use: eligible for Managed Payments.
-          product_data: { name: "ChatLDS Pro", tax_code: "txcd_10103000" },
+          // AI as a service, cloud based, personal use: eligible for Managed Payments (since June 2026).
+          product_data: { name: "ChatLDS Pro", tax_code: "txcd_10105001" },
         },
       },
     ],

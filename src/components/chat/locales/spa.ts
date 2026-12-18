@@ -440,7 +440,7 @@ export const spa = {
       "Las valoraciones que diste a las respuestas",
       "Tu memoria: perfil, resúmenes de conversaciones y periodos guardados",
       "Tus ajustes y preferencias",
-      "Cualquier suscripción Pro activa comprada en el sitio web, que se cancela de inmediato (sin reembolso del periodo en curso)",
+      "Cualquier suscripción Pro activa comprada en el sitio web, que se cancela de inmediato (sin reembolso del periodo en curso; Stripe, que vende y factura Pro en el sitio web, puede reembolsar una compra en los 60 días posteriores en algunos casos, según sus propias normas y la normativa de consumo)",
       "Nuestros registros de tus compras en Google Play. Una suscripción de Google Play con renovación activa se cancela primero, para que no se renueve (sin reembolso). Si después falla la eliminación, la renovación sigue desactivada",
     ],
     keptTitle: "Qué se puede conservar",
