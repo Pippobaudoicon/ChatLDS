@@ -441,7 +441,7 @@ export const ita = {
       "I feedback che hai dato alle risposte",
       "La tua memoria: profilo, riassunti delle conversazioni e periodi salvati",
       "Le tue impostazioni e preferenze",
-      "L’eventuale abbonamento Pro attivo acquistato sul sito, che viene annullato subito (nessun rimborso per il periodo in corso)",
+      "L’eventuale abbonamento Pro attivo acquistato sul sito, che viene annullato subito (nessun rimborso per il periodo in corso; Stripe, che vende e fattura Pro sul sito, può rimborsare un acquisto entro 60 giorni in alcuni casi, secondo le proprie regole e la normativa a tutela dei consumatori)",
       "I nostri dati sui tuoi acquisti Google Play. Un abbonamento Google Play con rinnovo attivo viene prima annullato, così non si rinnova (nessun rimborso). Se poi l’eliminazione non riesce, il rinnovo resta disattivato",
     ],
     keptTitle: "Cosa può restare",

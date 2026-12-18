@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.150
+
+- Web Pro's inline Stripe product uses tax code `txcd_10105001` (AI as a service, personal use; eligible for Managed Payments) instead of `txcd_10103000`.
+- Privacy policy (Payments) and the delete-account refund line (EN/IT/ES) say Stripe may refund a web purchase within 60 days in some cases; "no refund on account deletion" is kept. Policy date: December 19, 2026.
+
 ## 0.12.149
 
 - `test:play-billing` unsets `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`, so the Vercel build (Preview has Stripe set) no longer fails `pnpm run check`.

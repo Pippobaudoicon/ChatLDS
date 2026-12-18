@@ -1050,7 +1050,7 @@ Reference template: `.env.example`.
   SDK (it pins the API version and checks webhook signatures).
   Tests must not inherit Stripe env from the build (Vercel Preview sets it): `play-billing.test.ts` unsets `STRIPE_*` first.
   - €1.99 a month or €18.99 a year, VAT included (`prices.ts`, sent inline with each
-    Checkout session: there is no product to set up in Stripe).
+    Checkout session: there is no product to set up in Stripe; tax code `txcd_10105001`, AI as a service, personal use).
   - **Managed Payments**: Stripe is the seller ("Sold through Link"), collects and files
     the VAT, sends receipts and may refund within 60 days. It must be activated in each
     Stripe environment, or creating a Checkout session fails.

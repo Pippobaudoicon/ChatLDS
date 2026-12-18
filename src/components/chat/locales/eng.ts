@@ -441,7 +441,7 @@ export const eng = {
       "Feedback you gave on answers",
       "Your memory: profile, conversation summaries, and saved periods",
       "Your settings and preferences",
-      "Any active Pro subscription bought on the website, which is cancelled immediately (no refund for the current period)",
+      "Any active Pro subscription bought on the website, which is cancelled immediately (no refund for the current period; Stripe, which sells and invoices web Pro, may refund a purchase within 60 days in some cases under its own rules and consumer law)",
       "Our records of your Google Play purchases. A Google Play subscription that is set to renew is cancelled first, so it does not renew (no refund). If the deletion then fails, renewal stays off",
     ],
     keptTitle: "What may be kept",
