@@ -858,6 +858,8 @@ Notes:
 
 - `BETTER_AUTH_SECRET` (`openssl rand -hex 32`, different per environment; changing it signs
   everyone out)
+- `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
+  `src/lib/auth/server.ts`; Preview and Development only, never Production: unset = plugin off)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
   button is hidden)
