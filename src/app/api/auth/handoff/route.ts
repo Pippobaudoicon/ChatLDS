@@ -1,5 +1,5 @@
 import { redeemHandoff } from "@/lib/auth/billing-handoff";
-import { startSession } from "@/lib/auth/server";
+import { sessionForClerkUser } from "@/lib/auth/clerk-bridge";
 import { getUserId } from "@/lib/auth/user";
 
 export const runtime = "nodejs";
@@ -12,7 +12,9 @@ export async function GET(req: Request) {
   const userId = await redeemHandoff(url.searchParams.get("token") ?? "");
   const headers = new Headers({ location: new URL("/billing", url).toString() });
   if (userId && !(await getUserId())) {
-    for (const cookie of (await startSession(userId, req.headers)).getSetCookie()) {
+    // Released apps still send a Clerk token, so the user may not be here yet. Plain
+    // startSession() once the bridge is gone.
+    for (const cookie of (await sessionForClerkUser(userId, req.headers)).getSetCookie()) {
       headers.append("set-cookie", cookie);
     }
   }
