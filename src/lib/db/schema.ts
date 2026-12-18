@@ -234,6 +234,7 @@ export const stripeSubscriptions = pgTable(
     customerId: text("customer_id").notNull(),
     status: text("status").notNull(), // Stripe's: active, past_due, canceled, ...
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }).notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull(),
     // When Stripe was asked: an older answer never overwrites a newer one.
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

@@ -24,6 +24,8 @@ export type BillingEntitlements = {
     activePlanId: string | null;
     activePlanSlug: string | null;
     currentPeriodEnd: number | null;
+    /** Renews at currentPeriodEnd; false when cancelled or without a subscription. */
+    autoRenewing: boolean;
   };
   limits: {
     chatRequests: number;
@@ -104,6 +106,7 @@ function freeEntitlements(): BillingEntitlements {
       activePlanId: null,
       activePlanSlug: null,
       currentPeriodEnd: null,
+      autoRenewing: false,
     },
     limits: getLimits("free"),
     source: null,
@@ -205,6 +208,7 @@ function combine(
           activePlanId: PRO_PLAN,
           activePlanSlug: PRO_PLAN,
           currentPeriodEnd: web.currentPeriodEnd.getTime(),
+          autoRenewing: !web.cancelAtPeriodEnd,
         }
       : free.subscription,
     limits: getLimits(plan),

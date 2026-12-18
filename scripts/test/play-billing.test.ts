@@ -371,13 +371,14 @@ void (async () => {
     purchases.t = fixtures.active;
     await syncPurchase("t", "user_a", store);
     const DAY = 24 * 60 * 60 * 1000;
-    const web = (status: string, endsInDays: number) => async () => [
+    const web = (status: string, endsInDays: number, cancelAtPeriodEnd = false) => async () => [
       {
         subscriptionId: "sub_1",
         clerkUserId: "user_a",
         customerId: "cus_1",
         status,
         currentPeriodEnd: new Date(Date.now() + endsInDays * DAY),
+        cancelAtPeriodEnd,
         updatedAt: new Date(),
       },
     ];
@@ -391,14 +392,16 @@ void (async () => {
       "session entitlements: Play",
       play.isPro && play.source === "play" && play.limits.chatRequests === 300 && !none.isPro
     );
-    const source = async (status: string, days: number) =>
-      (await getSessionEntitlements("user_a", noPlay, web(status, days))).source;
+    const source = async (status: string, days: number, cancelled = false) =>
+      (await getSessionEntitlements("user_a", noPlay, web(status, days, cancelled))).source;
     check(
       "session entitlements: website subscription by status and period",
       (await source("active", 20)) === "web" &&
         (await source("past_due", 20)) === "web" &&
         (await source("active", -2)) === "web" && // renewal webhook late
         (await source("active", -4)) === null &&
+        (await source("active", 20, true)) === "web" &&
+        (await source("active", -2, true)) === null && // cancelled: no late renewal to wait for
         (await source("canceled", 20)) === null &&
         (await source("incomplete", 20)) === null &&
         (await source("unpaid", 20)) === null
@@ -426,7 +429,7 @@ void (async () => {
       "billing entitlements: source, play and web details",
       full.plan === "pro" && full.source === "play" && full.play?.basePlanId === "monthly" &&
         full.play.autoRenewing && typeof full.play.expiresAt === "number" &&
-        both.source === "both" && both.subscription.id === "sub_1"
+        both.source === "both" && both.subscription.id === "sub_1" && both.subscription.autoRenewing
     );
 
     process.env.DATABASE_URL = "postgresql://u:p@localhost/db"; // never reached: fetch is stubbed

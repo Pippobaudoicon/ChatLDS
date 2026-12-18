@@ -4,6 +4,7 @@ CREATE TABLE "rag_stripe_subscriptions" (
 	"customer_id" text NOT NULL,
 	"status" text NOT NULL,
 	"current_period_end" timestamp with time zone NOT NULL,
+	"cancel_at_period_end" boolean NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint

@@ -108,7 +108,8 @@ a license tester.
     "expiresAt": 1799999999000,            // epoch ms | null
     "autoRenewing": true
   }
-  // billingConfigured, billingStatus, subscription (website only), limits,
+  // billingConfigured, billingStatus, subscription (website only; has `autoRenewing` since
+  // 0.12.144), limits,
   // usage, usageAvailable, configuredPlans: unchanged
 }
 ```

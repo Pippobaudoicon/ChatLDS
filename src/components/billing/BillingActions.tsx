@@ -39,6 +39,8 @@ export function BillingActions({ isPro, disabled, labels }: BillingActionsProps)
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
+      // Already subscribed (paid in another tab, say): show it.
+      if (response.status === 409) return window.location.reload();
       if (!response.ok) throw new Error(String(response.status));
       window.location.assign((await response.json()).url);
     } catch {

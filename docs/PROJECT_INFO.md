@@ -338,7 +338,10 @@ Read this first before deep code exploration.
 - `POST /api/billing/stripe/checkout` `{ period: "month" | "year" }`
   - Signed-in user only. Returns `{ url }`, the Stripe Checkout page to open.
     `409 { error: "already_subscribed" }` with Pro already, with a Play subscription
-    on hold, paused or pending, or when a subscription lookup failed.
+    on hold, paused or pending, when a subscription lookup failed, or when Stripe already
+    has a live subscription for them (paid, but no webhook yet: it is stored on the way).
+    `503 { error: "not_configured" }` without `STRIPE_SECRET_KEY`, `502 { error: "stripe" }`
+    when Stripe refuses; the portal route answers the same two.
   - `GET …?session_id=cs_…` is where Stripe sends the browser after paying: stores the
     subscription, then redirects to `/billing`. No sign-in: the owner comes from Stripe.
 - `POST /api/billing/stripe/portal`
@@ -511,7 +514,7 @@ Read this first before deep code exploration.
 - `rag_stripe_subscriptions` (migration `0014_stripe_subscriptions.sql`)
   - One row per Stripe subscription (primary key): owner (`clerk_user_id`, from the
     subscription's `userId` metadata), `customer_id`, Stripe `status`,
-    `current_period_end`, `updated_at` (when Stripe was asked).
+    `current_period_end`, `cancel_at_period_end`, `updated_at` (when Stripe was asked).
   - Written only by `syncSubscription` (`src/lib/billing/stripe.ts`). An ended
     subscription only updates an existing row, so the last webhook of a deleted account
     does not bring it back.
@@ -1020,7 +1023,10 @@ Reference template: `.env.example`.
     the VAT, sends receipts and may refund within 60 days. It must be activated in each
     Stripe environment, or creating a Checkout session fails.
   - **Entitlement** (`isStripeEntitled`): `active`, `trialing` or `past_due`, until three
-    days after `current_period_end` (room for a late renewal webhook).
+    days after `current_period_end` (room for a late renewal webhook), or exactly then for
+    a subscription that was cancelled.
+  - The Stripe customer is created before the first checkout, with a per-user idempotency
+    key, so a second try finds a payment whose webhook has not arrived yet.
   - Migration `0014` must be applied before deploying: without the table Pro lookups read
     as "not Pro" and account deletion answers 502.
 - **Google Play Billing (0.12.117).** `src/lib/billing/play.ts`

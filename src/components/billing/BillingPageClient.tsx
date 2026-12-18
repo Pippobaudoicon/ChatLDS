@@ -214,7 +214,12 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             {/* The website's period: the Google Play card above has its own. */}
             {entitlements.source !== "play" && (
               <p className="mt-3 text-sm text-muted-foreground">
-                {resetDate ? text.periodEnds.replace("{date}", resetDate) : text.noSubscription}
+                {resetDate
+                  ? (entitlements.subscription.autoRenewing ? text.renews : text.ends).replace(
+                      "{date}",
+                      resetDate
+                    )
+                  : text.noSubscription}
               </p>
             )}
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">

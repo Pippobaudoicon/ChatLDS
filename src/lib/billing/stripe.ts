@@ -26,10 +26,11 @@ export function getStripe(): Stripe {
 const ENTITLED_STATUSES = new Set(["active", "trialing", "past_due"]);
 const ENDED_STATUSES = new Set(["canceled", "incomplete_expired"]);
 // Room for a late renewal webhook. Stripe retries them for up to three days.
-const GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+const RENEWAL_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
 
 export function isStripeEntitled(row: StripeSubscription, now = Date.now()): boolean {
-  return ENTITLED_STATUSES.has(row.status) && row.currentPeriodEnd.getTime() + GRACE_MS > now;
+  const grace = row.cancelAtPeriodEnd ? 0 : RENEWAL_GRACE_MS;
+  return ENTITLED_STATUSES.has(row.status) && row.currentPeriodEnd.getTime() + grace > now;
 }
 
 export async function stripeRows(userId: string, db = getDb()): Promise<StripeSubscription[]> {
@@ -52,6 +53,8 @@ export async function syncSubscription(id: string, stripe = getStripe(), db = ge
     customerId: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
     status: sub.status,
     currentPeriodEnd: new Date(item.current_period_end * 1000),
+    // A date set in Stripe's dashboard fills only cancel_at.
+    cancelAtPeriodEnd: sub.cancel_at_period_end || sub.cancel_at !== null,
     updatedAt,
   };
   // Only a live subscription may create the row: the last webhook of a deleted
@@ -74,12 +77,33 @@ export async function syncSubscription(id: string, stripe = getStripe(), db = ge
 }
 
 /**
+ * The Stripe Checkout page to open, or null when this user already has a live
+ * subscription: someone who paid and closed the tab before any webhook arrived must not
+ * pay twice. It is stored on the way, so /billing shows it.
+ *
  * ponytail: the price is inline, so there is no catalogue to keep in step with
  * the site. Move to catalogue prices if the portal must offer month/year switching.
  */
 export async function checkoutUrl(userId: string, period: BillingPeriod, origin: string) {
+  const stripe = getStripe();
   const [previous] = await stripeRows(userId);
-  const { url } = await getStripe().checkout.sessions.create({
+  // Made before paying, and the same one on a second try (Stripe keeps the key 24 hours).
+  const customer =
+    previous?.customerId ??
+    (
+      await stripe.customers.create(
+        { metadata: { userId } },
+        { idempotencyKey: `chatlds-customer-${userId}` }
+      )
+    ).id;
+  const { data: subscriptions } = await stripe.subscriptions.list({ customer });
+  const live = subscriptions.find((sub) => ENTITLED_STATUSES.has(sub.status));
+  if (live) {
+    await syncSubscription(live.id);
+    return null;
+  }
+
+  const { url } = await stripe.checkout.sessions.create({
     mode: "subscription",
     managed_payments: { enabled: true },
     line_items: [
@@ -95,8 +119,7 @@ export async function checkoutUrl(userId: string, period: BillingPeriod, origin:
         },
       },
     ],
-    client_reference_id: userId,
-    customer: previous?.customerId,
+    customer,
     subscription_data: { metadata: { userId } },
     success_url: `${origin}/api/billing/stripe/checkout?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/billing`,
