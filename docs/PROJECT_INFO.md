@@ -1226,6 +1226,9 @@ Reference template: `.env.example`.
   rebuilds the `lookup_scripture_passage` payload for 8 reference questions before
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
+- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It sets
+  `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
+  and Resend are required.
 - Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
   check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from
   the Clerk dashboard (the only source of password hashes) and the `CLERK_SECRET_KEY` of the
