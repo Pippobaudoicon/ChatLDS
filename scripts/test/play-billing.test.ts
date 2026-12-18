@@ -485,8 +485,8 @@ void (async () => {
     check("rtdn: both failures are logged", logged.length === 2 && logged.every((line) => line.startsWith("[play] rtdn failed")));
   }
 
-  // Verify is rate limited per user before it spends any Google quota. Clerk and
-  // the limiter are replaced in the module cache; the route is loaded after that.
+  // Verify is rate limited per user before it spends any Google quota. The user
+  // and the limiter are replaced in the module cache; the route is loaded after that.
   {
     const stub = (id: string, exports: object) => {
       const path = require.resolve(id);
@@ -494,7 +494,7 @@ void (async () => {
     };
     let allowed = true;
     const limited: unknown[][] = [];
-    stub("@clerk/nextjs/server", { auth: async () => ({ userId: "user_a", has: () => false }) });
+    stub("@/lib/auth/user", { getUserId: async () => "user_a" });
     stub("@/lib/rag/cache", {
       getSlidingWindowRateLimit: (...config: unknown[]) => ({
         limit: async (key: string) => {

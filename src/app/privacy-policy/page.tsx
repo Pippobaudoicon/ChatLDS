@@ -92,11 +92,18 @@ export default function PrivacyPolicyPage() {
           <Section id="information-we-collect" title="Information We Collect">
             <h3 className={H3}>Account information</h3>
             <p className={P}>
-              When you create an account or sign in, our authentication provider{" "}
-              <strong className={B}>Clerk</strong> processes your name, email
-              address, profile image, and how you sign in (Google, email and
-              password, or a one-time email code). Clerk handles passwords;
-              ChatLDS never sees them.
+              When you create an account we store your name (if you give one),
+              email address, whether the email is confirmed, and how you sign in:
+              a password, kept only as a hash we cannot read back, or your Google
+              account identifier, with the profile image and sign-in tokens
+              Google gives us. For each device you are signed in on we keep a
+              session with its IP address, browser or app name, and dates. Codes
+              we email you are stored as a hash and expire after ten minutes.
+            </p>
+            <p className={P}>
+              Until the move from our previous sign-in provider,{" "}
+              <strong className={B}>Clerk</strong>, is complete, Clerk also holds
+              the account details of people who signed up through it.
             </p>
 
             <h3 className={H3}>Conversations</h3>
@@ -278,9 +285,16 @@ export default function PrivacyPolicyPage() {
                 analytics described below.
               </li>
               <li>
-                <strong className={B}>Clerk</strong> provides sign-in and
-                account management; <strong className={B}>Stripe</strong> sells
-                and bills website plans.
+                <strong className={B}>Resend</strong> delivers our sign-in
+                emails and receives your email address and the code;{" "}
+                <strong className={B}>Google</strong> confirms who you are if you
+                sign in with Google; <strong className={B}>Clerk</strong>, our
+                previous sign-in provider, still recognizes sessions opened before
+                the change.
+              </li>
+              <li>
+                <strong className={B}>Stripe</strong> sells and bills website
+                plans.
               </li>
               <li>
                 <strong className={B}>Google Play</strong> takes payment for
@@ -351,13 +365,10 @@ export default function PrivacyPolicyPage() {
           <Section id="cookies" title="Cookies, Local Storage, and Analytics">
             <ul className={UL}>
               <li>
-                <strong className={B}>Sign-in cookies</strong> set by Clerk keep
-                your session active.
-              </li>
-              <li>
-                A <strong className={B}>&quot;stay signed in&quot; cookie</strong>{" "}
-                (up to one year) lets the website sign you back in when your
-                session expires. It is removed when you sign out.
+                A <strong className={B}>sign-in cookie</strong> keeps you signed
+                in for up to 90 days after your last visit. It is removed when
+                you sign out. Cookies set by Clerk before the change are still
+                read for a short time.
               </li>
               <li>
                 A <strong className={B}>guest cookie</strong> holds the random
@@ -384,8 +395,9 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               ChatLDS itself does not set advertising or cross-site tracking
               cookies. Payment pages are on Stripe&apos;s own website, which may set
-              its own cookies, for example for fraud prevention, and sign-up may
-              include a bot-protection check run through Clerk. The Android app does not
+              its own cookies, for example for fraud prevention. If you are signed
+              out and Google sign-in is available, the app pages load a Google
+              script that may offer to sign you in. The Android app does not
               include analytics or advertising libraries.
             </p>
           </Section>
@@ -428,8 +440,8 @@ export default function PrivacyPolicyPage() {
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
               permanently deletes your conversations and messages, feedback,
-              memory, settings, purchase and subscription records, and your Clerk
-              account from our servers, and immediately cancels any active paid
+              memory, settings, purchase and subscription records, sessions, and
+              your account from our servers and from Clerk, and immediately cancels any active paid
               subscription bought on the website. A Google Play subscription
               that is set to renew is cancelled so that it does not renew, with
               no refund. This happens before anything is deleted: if the rest of

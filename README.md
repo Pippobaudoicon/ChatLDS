@@ -24,7 +24,7 @@ conversations available for continued study.
   other source collections are English.
 - **Access on mobile:** an installable web app, with a separate native client
   consuming the same hosted API.
-- **Guest and account access:** quota-limited guest chat, Clerk authentication,
+- **Guest and account access:** quota-limited guest chat, sign-in with email or Google,
   and Free/Pro entitlements through Stripe and Google Play.
 
 AI answers can contain mistakes. Check the linked original sources when studying
@@ -35,7 +35,7 @@ or sharing an answer.
 | Layer | Technology |
 | --- | --- |
 | Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| Authentication | Clerk |
+| Authentication | Better Auth (Clerk until the move is complete) |
 | Subscriptions | Stripe (web), Google Play Billing (Android) |
 | Conversation storage | Neon Postgres and Drizzle ORM |
 | Retrieval | Qdrant and Voyage AI embeddings |
@@ -61,7 +61,8 @@ Configure `.env.local` using [.env.example](.env.example):
 
 | Service | Configuration |
 | --- | --- |
-| Clerk | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
+| Better Auth | `BETTER_AUTH_SECRET` |
+| Clerk (temporary) | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
 | Neon | `DATABASE_URL` |
 | Qdrant | `QDRANT_URL`, `QDRANT_API_KEY` (collection defaults to `PINECONE_INDEX`, else `lds-rag-v1`) |
 | Voyage AI | `VOYAGE_API_KEY` |

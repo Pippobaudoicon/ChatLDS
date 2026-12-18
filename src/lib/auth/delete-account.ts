@@ -11,12 +11,14 @@ import {
   userMemoryProfiles,
   userSettings,
 } from "@/lib/db/schema";
+import { authUsers } from "./schema";
 import { cancelRenewable, playStore } from "@/lib/billing/play";
 import { cancelStripe, stripeRows } from "@/lib/billing/stripe";
 
 // Cancel paid billing first, Google Play then Stripe (a deleted user can't sign in
 // to cancel later, and a failure here leaves nothing half-deleted), then wipe
-// every table keyed by clerk_user_id, then the Clerk user. Deleting conversations
+// every table keyed by clerk_user_id with the account itself, then the Clerk user
+// (until Clerk is closed: people who signed up here have none, which is a 404). Deleting conversations
 // also cascades to rag_messages (and any feedback still pointing at them).
 // ponytail: db/clerk/cancelWeb are parameters only so the test can pass fakes;
 // cancels immediately, no proration/refund handling.
@@ -40,6 +42,8 @@ export async function deleteAccount(
     db.delete(userMemoryProfiles).where(eq(userMemoryProfiles.clerkUserId, userId)),
     db.delete(userSettings).where(eq(userSettings.clerkUserId, userId)),
     db.delete(conversations).where(eq(conversations.clerkUserId, userId)),
+    // Sessions and sign-in methods go with it (cascade).
+    db.delete(authUsers).where(eq(authUsers.id, userId)),
   ]);
 
   try {

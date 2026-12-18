@@ -55,12 +55,11 @@ self.addEventListener("fetch", (event) => {
   // Skip non-GET requests (POST for chat API, etc.)
   if (request.method !== "GET") return;
 
-  // Skip API routes, Clerk auth, analytics, and Next runtime chunks.
+  // Skip API routes, analytics, and Next runtime chunks.
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/_next/") ||
     url.pathname.startsWith("/v1/") ||
-    url.hostname.includes("clerk") ||
     url.hostname.includes("vercel") ||
     url.hostname.includes("analytics")
   ) {

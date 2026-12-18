@@ -10,9 +10,35 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 
 ## What the app consumes
 
-- **Auth** — Clerk **bearer** (`Authorization: Bearer <session token>`), verified
-  by `src/proxy.ts`. Unauthenticated API requests `307 → /sign-in`; a valid
-  bearer passes straight through. Keep bearer auth working.
+- **Auth** — `Authorization: Bearer <token>` on every request; `401` when it is missing
+  or no longer valid. Since 0.12.145 the token is ours (Better Auth); a Clerk session token
+  is still accepted until 30 days after the cutover (`CLERK_BRIDGE_UNTIL`).
+  - **Already signed in with Clerk:** call **POST `/api/auth/clerk`** once with the Clerk
+    token. `204`, and our token is in the **`set-auth-token` response header**. Store it, then
+    sign out of the Clerk SDK. Safe to repeat if the response is lost. `409`: this account
+    can't be moved (its email has another account here, or it is banned): show the sign-in
+    screen.
+  - **Signing in:** the standard endpoints, all `POST` with JSON:
+    `/api/auth/sign-in/email` `{email, password}`;
+    `/api/auth/email-otp/send-verification-otp` `{email, type: "sign-in"}` then
+    `/api/auth/sign-in/email-otp` `{email, otp}` (existing accounts only; an unknown email
+    gets the same `200` but no code);
+    `/api/auth/sign-up/email` `{email, password, name}` then
+    `/api/auth/email-otp/verify-email` `{email, otp}`;
+    `/api/auth/email-otp/request-password-reset` `{email}` then
+    `/api/auth/email-otp/reset-password` `{email, otp, password}`;
+    `/api/auth/sign-in/social` `{provider: "google", idToken: {token}}` with a Google ID token
+    whose audience is our **web** client id.
+    Every one that signs in returns the token in `set-auth-token`. Use that header, **not**
+    the `token` in the body, which is unsigned and refused.
+  - Errors are `{code, message}` (`INVALID_EMAIL_OR_PASSWORD`, `EMAIL_NOT_VERIFIED` (a new code
+    was just sent), `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`), or `429` with
+    `X-Retry-After` seconds. One address gets at most 5 emails an hour; after that the answer
+    is the same but nothing is sent.
+  - The token does not change. It lasts 90 days from the last day it was used; any API
+    request extends it. Sign out: **POST `/api/auth/sign-out`**.
+  - `GET /api/auth/get-session` returns `{session, user: {id, name, email, image}}` or `null`.
+  - Send `Accept-Language`: it picks the language of the emails.
 - **POST `/api/conversations`** — create; app reads `id` + `initialMessageId`.
 - **POST `/api/chat`** — **AI SDK UI Message Stream** (SSE, protocol `v1`; the
   server runs ai@7, the app parses it with ai@6 — verified compatible in 0.12.85)
@@ -63,18 +89,16 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   Store / Play. Bearer auth, no body, `204` on success, `502 { error }` on failure
   (safe to retry). First cancels any website (Stripe) subscription
   immediately (no proration/refund handling), then erases all stored user data
-  and the Clerk user; transient caches (Redis usage counters, remember keys,
+  and the account; transient caches (Redis usage counters, remember keys,
   resumable streams, logs) expire on their own TTL. On `204` the app must drop
   its token and cancel in-flight requests. Consumed by the native apps in
   `../chatlds-app`, not the old Expo app.
 - **POST `/api/billing/handoff`** (0.12.90) — Bearer auth, no body, `401 { error }`
-  if not signed in, else `200 { url }`: a `/sign-in?__clerk_ticket=…&redirect_url=/billing`
-  link on the server's own origin (dev.chatlds.it -> dev.chatlds.it). The ticket is
-  single-use and expires in 60s, so open it in the system browser immediately. If
-  that browser is already signed in as the same user (`uid` in the URL), the server
-  skips the ticket and sends it straight to `/billing`; if it is signed in as a
-  different user, it stays on that account's home (no purchase on the wrong
-  account). Consumed by `../chatlds-app`.
+  if not signed in, else `200 { url }`: a
+  link on the server's own origin (dev.chatlds.it -> dev.chatlds.it) that signs the browser
+  in and opens `/billing`. Single-use, 60s, so open it in the system browser immediately.
+  A browser already signed in keeps its own account (no purchase on the wrong one).
+  Consumed by `../chatlds-app`.
 - **Sensitive-data consent: removed in 0.12.135** (added in 0.12.114). `GET /api/settings`
   no longer returns `sensitiveDataConsent` (released Android builds read a missing field
   as "no consent on this server" and ask nothing), `PUT /api/settings` still accepts the
@@ -88,7 +112,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 Package `it.chatlds.app`, subscription `chatlds_pro` (1.99 EUR/month, 18.99 EUR/year,
 7-day trial). The server verifies and **acknowledges**; the app never acknowledges.
 
-**Account id (required).** Pass `setObfuscatedAccountId(sha256(clerkUserId))`, UTF-8,
+**Account id (required).** Pass `setObfuscatedAccountId(sha256(userId))`, UTF-8,
 lowercase hex, 64 chars, on **every** purchase and plan change. A different value
 means `409`; a missing one makes the purchase belong to whoever verifies it first.
 Don't use `DEFERRED` replacement mode for plan changes until it has been checked with

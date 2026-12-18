@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
+import { useUser } from "@/lib/auth/client";
 import { Popover } from "@base-ui/react/popover";
 import { track } from "@vercel/analytics";
 import { useLanguage } from "@/components/chat/language-context";
@@ -111,8 +111,8 @@ export function OnboardingTour() {
   const { language } = useLanguage();
   const text = uiText(language).onboarding;
   // Guests never auto-start the tour, and a guest replay never marks it seen.
-  const { isLoaded: authLoaded, isSignedIn, user } = useUser();
-  const signedIn = authLoaded && !!isSignedIn;
+  const { user } = useUser();
+  const signedIn = !!user;
   const userId = user?.id;
   const userIdRef = useRef(userId);
   const signedInRef = useRef(signedIn);

@@ -26,11 +26,11 @@ export async function clearChatBrowserData(
 
 /**
  * Decides, for each auth state the root layout sees, whether to clear. The
- * layout stays mounted across Clerk's soft (router.push) sign-out, so this
- * watches the signed-in user change instead of a URL read once on mount:
+ * layout stays mounted when another tab signs out, so this watches the
+ * signed-in user change and not only a URL read once on mount:
  * a signed-in user going away (sign-out, deletion) or being replaced clears.
  * On the first loaded state it clears only for a full page load that carries
- * `?signed_out` (the account-deletion fallback uses window.location).
+ * `?signed_out`, which our own sign-out always does.
  */
 export function createSignOutWatcher(signedOutParam: boolean) {
   let previous: string | null | undefined;

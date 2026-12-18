@@ -1,8 +1,8 @@
-import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, messageFeedback } from "@/lib/db/schema";
+import { getUserId } from "./user";
 
 // Signed-out visitors get a random id in an httpOnly cookie (set by the proxy)
 // and use it as their `clerkUserId`, so conversations, caches and ownership
@@ -19,9 +19,9 @@ export function guestIdFromCookie(value: string | undefined): string | null {
   return value && UUID_RE.test(value) ? GUEST_PREFIX + value : null;
 }
 
-// The signed-in Clerk user, else the guest from the cookie, else null.
+// The signed-in user, else the guest from the cookie, else null.
 export async function getViewer(): Promise<{ userId: string | null }> {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (userId) return { userId };
   return { userId: guestIdFromCookie((await cookies()).get(GUEST_COOKIE)?.value) };
 }

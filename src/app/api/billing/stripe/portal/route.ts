@@ -1,11 +1,11 @@
-import { auth } from "@clerk/nextjs/server";
+import { getUserId } from "@/lib/auth/user";
 import { isStripeConfigured, portalUrl } from "@/lib/billing/stripe";
 
 export const runtime = "nodejs";
 
 // POST /api/billing/stripe/portal: the Stripe page to manage a website subscription.
 export async function POST(req: Request) {
-  const { userId } = await auth();
+  const userId = await getUserId();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   if (!isStripeConfigured()) return Response.json({ error: "not_configured" }, { status: 503 });
