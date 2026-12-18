@@ -4,11 +4,11 @@ import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import { getUserMemorySnapshot } from "@/lib/memory/conversation-memory";
 
 export default async function MemoryPage() {
-  const { userId, has } = await auth.protect();
+  const { userId } = await auth.protect();
 
   const [snapshot, entitlements] = await Promise.all([
     getUserMemorySnapshot(userId),
-    getBillingEntitlements(userId, { hasPlan: (plan) => has({ plan }) }),
+    getBillingEntitlements(userId),
   ]);
 
   return <MemoryPageClient snapshot={snapshot} isPro={entitlements.isPro} />;

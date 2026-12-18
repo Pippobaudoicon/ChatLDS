@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.144
+
+- **Pro on the website is sold directly through Stripe**, no longer through Clerk Billing:
+  €1.99 a month or €18.99 a year, VAT included, with the price shown on the billing page.
+  Stripe is the seller (Managed Payments): it handles VAT, receipts and refund requests.
+  Cancelling, changing card and invoices are on Stripe's page ("Gestisci abbonamento").
+- Pro is now read from our own tables on every request (`rag_stripe_subscriptions`,
+  `rag_play_subscriptions`), so a purchase or a cancellation counts at once instead of
+  within a minute. Deleting an account also cancels the Stripe subscription.
+- Nobody had a paid Clerk plan, so none is carried over. Google Play purchases do not change.
+- **Before deploying:** apply migration `0014_stripe_subscriptions.sql`, then set
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Without the two variables the website
+  offers no purchase and everything else works. The `CLERK_BILLING_*` variables are no
+  longer read.
+- Native apps: `GET /api/billing/subscription` keeps its shape. `billingConfigured` is now
+  true when Stripe or Google Play is set up; `?refresh=1` is ignored, nothing is cached.
+
 ## 0.12.143
 
 - **Fewer English answers to Italian questions after a scripture lookup.** After a tool step the

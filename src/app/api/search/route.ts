@@ -24,7 +24,7 @@ const CHAT_MODEL = process.env.CHAT_MODEL ?? "deepseek/deepseek-v4.1-flash";
 // GET /api/search?q=...&language=ita&sources=scriptures,conference&topK=10
 // Semantic search only — no LLM generation
 export async function GET(req: Request) {
-  const { userId, has } = await auth();
+  const { userId } = await auth();
   if (!userId) return new Response("Unauthorized", { status: 401 });
   const { searchParams } = new URL(req.url);
   const parsedParams = searchParamsSchema.safeParse({
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   }
 
   const { q: query, sources, language: uiLanguage, topK } = parsedParams.data;
-  const entitlements = await getSessionEntitlements(userId, (plan) => has({ plan }));
+  const entitlements = await getSessionEntitlements(userId);
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
   const rateLimit = getSlidingWindowRateLimit(
     `search:${entitlements.plan}`,

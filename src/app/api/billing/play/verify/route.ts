@@ -17,7 +17,7 @@ const STATUS: Record<PlayError["code"], number> = {
 // Play purchase; the server checks it with Google, stores it for this account and
 // acknowledges it. Idempotent. Real users only (guests have no account).
 export async function POST(req: Request) {
-  const { userId, has } = await auth();
+  const { userId } = await auth();
   if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = playVerifySchema.safeParse(await req.json().catch(() => null));
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       );
     }
     await syncPurchase(body.data.purchaseToken, userId);
-    return Response.json(await getBillingOverview(userId, (plan) => has({ plan })));
+    return Response.json(await getBillingOverview(userId));
   } catch (error) {
     logPlayError("verify", error);
     // Codes only: Google's error body never reaches the client.

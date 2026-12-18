@@ -11,11 +11,7 @@ import { readFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { POST as rtdn } from "@/app/api/billing/play/rtdn/route";
-import {
-  clearBillingEntitlementsCache,
-  getBillingEntitlements,
-  getSessionEntitlements,
-} from "@/lib/billing/entitlements";
+import { getBillingEntitlements, getSessionEntitlements } from "@/lib/billing/entitlements";
 import { getBillingOverview } from "@/lib/billing/overview";
 import {
   accountHash,
@@ -27,7 +23,7 @@ import {
   syncPurchase,
   type PlayPurchase,
 } from "@/lib/billing/play";
-import { hasWebPlan, offersWebCheckout, playStatus } from "@/lib/billing/play-status";
+import { offersWebCheckout, playStatus } from "@/lib/billing/play-status";
 import * as schema from "@/lib/db/schema";
 import { captureConsole } from "./capture-console";
 
@@ -369,59 +365,82 @@ void (async () => {
     check("slow Google: the late failure is logged", logged.length === 1 && logged[0].startsWith("[play] refresh failed"));
   }
 
-  // Entitlements: Play is OR'd in, and not even queried when Clerk says Pro.
+  // Entitlements: Pro from either table, website (Stripe) or Google Play.
   {
     const { store } = memoryStore();
     purchases.t = fixtures.active;
     await syncPurchase("t", "user_a", store);
-    const play = await getSessionEntitlements("user_a", () => false, store);
-    const none = await getSessionEntitlements("user_b", () => false, store);
-    const unqueried = await getSessionEntitlements("user_a", () => true, {
-      ...store,
-      findByUser: () => Promise.reject(new Error("queried")),
-    });
-    const { result: down, logged: downLogs } = await captureConsole(() =>
-      getSessionEntitlements("user_a", () => false, {
-        ...store,
-        findByUser: () => Promise.reject(new Error("down")),
-      })
-    );
-    check("a failed Play lookup is logged", downLogs.length === 1 && downLogs[0].startsWith("[play] entitlement failed"));
+    const DAY = 24 * 60 * 60 * 1000;
+    const web = (status: string, endsInDays: number) => async () => [
+      {
+        subscriptionId: "sub_1",
+        clerkUserId: "user_a",
+        customerId: "cus_1",
+        status,
+        currentPeriodEnd: new Date(Date.now() + endsInDays * DAY),
+        updatedAt: new Date(),
+      },
+    ];
+    const noWeb = async () => [];
+    const down = () => Promise.reject(new Error("database down"));
+    const noPlay = { ...store, findByUser: noWeb };
+
+    const play = await getSessionEntitlements("user_a", store, noWeb);
+    const none = await getSessionEntitlements("user_b", store, noWeb);
     check(
-      "session entitlements",
-      play.isPro && play.source === "play" && play.limits.chatRequests === 300 &&
-        !none.isPro && unqueried.source === "web" && !down.isPro
+      "session entitlements: Play",
+      play.isPro && play.source === "play" && play.limits.chatRequests === 300 && !none.isPro
+    );
+    const source = async (status: string, days: number) =>
+      (await getSessionEntitlements("user_a", noPlay, web(status, days))).source;
+    check(
+      "session entitlements: website subscription by status and period",
+      (await source("active", 20)) === "web" &&
+        (await source("past_due", 20)) === "web" &&
+        (await source("active", -2)) === "web" && // renewal webhook late
+        (await source("active", -4)) === null &&
+        (await source("canceled", 20)) === null &&
+        (await source("incomplete", 20)) === null &&
+        (await source("unpaid", 20)) === null
+    );
+    const { result: free, logged } = await captureConsole(() =>
+      getSessionEntitlements("user_a", { ...store, findByUser: down }, down)
+    );
+    check(
+      "a failed lookup reads as free and is logged",
+      !free.isPro && logged.length === 2 && logged.some((line) => line.startsWith("[play] entitlement failed"))
     );
 
-    delete process.env.CLERK_SECRET_KEY; // Clerk lookup fails: web half is free or from has()
-    const log = console.error;
-    console.error = () => {};
-    const full = await getBillingEntitlements("user_a", {}, store);
-    clearBillingEntitlementsCache("user_a");
-    const both = await getBillingEntitlements("user_a", { hasPlan: () => true }, store);
-    const lookupDown = await getBillingEntitlements("user_c", {}, {
-      ...store,
-      findByUser: async () => Promise.reject(new Error("database down")),
-    });
+    const full = await getBillingEntitlements("user_a", store, noWeb);
+    const both = await getBillingEntitlements("user_a", store, web("active", 20));
+    const { result: lookups } = await captureConsole(async () => [
+      await getBillingEntitlements("user_c", { ...store, findByUser: down }, noWeb),
+      await getBillingEntitlements("user_c", store, down),
+    ]);
+    check(
+      "a failed lookup offers no web checkout; a successful one with no rows does",
+      lookups.every((e) => !offersWebCheckout(e)) &&
+        !full.lookupFailed && offersWebCheckout({ source: null, play: null })
+    );
+    check(
+      "billing entitlements: source, play and web details",
+      full.plan === "pro" && full.source === "play" && full.play?.basePlanId === "monthly" &&
+        full.play.autoRenewing && typeof full.play.expiresAt === "number" &&
+        both.source === "both" && both.subscription.id === "sub_1"
+    );
+
     process.env.DATABASE_URL = "postgresql://u:p@localhost/db"; // never reached: fetch is stubbed
     const key = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
-    const configured = await getBillingOverview("user_a", () => true);
-    delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
-    const unconfigured = await getBillingOverview("user_a", () => true);
+    const { result: overviews } = await captureConsole(async () => {
+      const configured = await getBillingOverview("user_a");
+      delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+      return { configured, unconfigured: await getBillingOverview("user_a") };
+    });
     process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = key;
-    console.error = log;
     check(
       "`source` is sent only when Play is configured",
-      configured.source === "web" && !("source" in unconfigured) && unconfigured.plan === "pro"
-    );
-    check(
-      "a failed Play lookup offers no web checkout; a successful one with no rows does",
-      !offersWebCheckout(lookupDown) && !full.playUnknown && offersWebCheckout({ source: null, play: null })
-    );
-    check(
-      "billing entitlements: source and play",
-      full.plan === "pro" && full.source === "play" && full.play?.basePlanId === "monthly" &&
-        full.play.autoRenewing && typeof full.play.expiresAt === "number" && both.source === "both"
+      "source" in overviews.configured && overviews.configured.billingConfigured &&
+        !("source" in overviews.unconfigured) && !overviews.unconfigured.billingConfigured
     );
   }
 
@@ -535,14 +554,6 @@ void (async () => {
       status("web", "PAUSED") === "paused" &&
       status(null, "PENDING", false) === "pending" &&
       status(null, "ACTIVE") === "inactive"
-  );
-
-  const buttons = (source: "web" | "play" | "both" | null, status = "active") =>
-    hasWebPlan({ source, subscription: { status } as never });
-  check(
-    "account window plan buttons: web, both and past due only",
-    buttons("web") && buttons("both") && buttons(null, "past_due") &&
-      !buttons("play") && !buttons(null) && !hasWebPlan(null)
   );
 
   const checkout = (state: string | null, source: "web" | null = null) =>

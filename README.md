@@ -25,7 +25,7 @@ conversations available for continued study.
 - **Access on mobile:** an installable web app, with a separate native client
   consuming the same hosted API.
 - **Guest and account access:** quota-limited guest chat, Clerk authentication,
-  and Free/Pro entitlements through Clerk Billing.
+  and Free/Pro entitlements through Stripe and Google Play.
 
 AI answers can contain mistakes. Check the linked original sources when studying
 or sharing an answer.
@@ -35,7 +35,8 @@ or sharing an answer.
 | Layer | Technology |
 | --- | --- |
 | Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| Authentication and subscriptions | Clerk and Clerk Billing |
+| Authentication | Clerk |
+| Subscriptions | Stripe (web), Google Play Billing (Android) |
 | Conversation storage | Neon Postgres and Drizzle ORM |
 | Retrieval | Qdrant and Voyage AI embeddings |
 | Answer generation | Vercel AI SDK through AI Gateway |

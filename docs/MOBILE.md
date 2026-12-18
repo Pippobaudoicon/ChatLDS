@@ -61,7 +61,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 - Realtime voice (`/api/realtime/*`, 0.12.86) is web-only for now; the app does not use it.
 - **DELETE `/api/account`** (0.12.88) — in-app account deletion required by App
   Store / Play. Bearer auth, no body, `204` on success, `502 { error }` on failure
-  (safe to retry). First cancels any paid Clerk Billing subscription items
+  (safe to retry). First cancels any website (Stripe) subscription
   immediately (no proration/refund handling), then erases all stored user data
   and the Clerk user; transient caches (Redis usage counters, remember keys,
   resumable streams, logs) expire on their own TTL. On `204` the app must drop
@@ -108,7 +108,7 @@ a license tester.
     "expiresAt": 1799999999000,            // epoch ms | null
     "autoRenewing": true
   }
-  // billingConfigured, billingStatus, subscription (web/Clerk only), limits,
+  // billingConfigured, billingStatus, subscription (website only), limits,
   // usage, usageAvailable, configuredPlans: unchanged
 }
 ```
@@ -161,5 +161,5 @@ create-conversation response). **If you change those shapes, update the copy.**
 
 - Don't require CORS for native — native `fetch` has no CORS. But keep the current
   LAN dev IP in `next.config` `allowedDevOrigins` so phone testing works.
-- Don't surface the web Stripe/Clerk checkout inside a store build (App/Play IAP
+- Don't surface the web Stripe checkout inside a store build (App/Play IAP
   rules — see `docs/MOBILE_APP_PLAN.md` billing).

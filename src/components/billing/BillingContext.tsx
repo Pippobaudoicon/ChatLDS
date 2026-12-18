@@ -17,7 +17,7 @@ export type BillingOverview = BillingEntitlements & { usage: BillingUsageSummary
 
 interface BillingContextValue {
   billingOverview: BillingOverview | null;
-  refreshBillingOverview: (options?: { force?: boolean }) => Promise<void>;
+  refreshBillingOverview: () => Promise<void>;
 }
 
 const BillingContext = createContext<BillingContextValue | null>(null);
@@ -29,8 +29,8 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
 
-  const refreshBillingOverview = useCallback((options: { force?: boolean } = {}) => {
-    if (!options.force && inFlightRef.current) {
+  const refreshBillingOverview = useCallback(() => {
+    if (inFlightRef.current) {
       return inFlightRef.current;
     }
 
@@ -41,10 +41,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
 
     const request = (async () => {
       try {
-        const endpoint = options.force
-          ? "/api/billing/subscription?refresh=1"
-          : "/api/billing/subscription";
-        const response = await fetch(endpoint, {
+        const response = await fetch("/api/billing/subscription", {
           cache: "no-store",
           signal: controller.signal,
         });

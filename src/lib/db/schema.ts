@@ -224,6 +224,22 @@ export const playSubscriptions = pgTable(
   ]
 );
 
+// One row per Stripe subscription (Pro bought on the website), written only by
+// src/lib/billing/stripe.ts.
+export const stripeSubscriptions = pgTable(
+  "rag_stripe_subscriptions",
+  {
+    subscriptionId: text("subscription_id").primaryKey(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    customerId: text("customer_id").notNull(),
+    status: text("status").notNull(), // Stripe's: active, past_due, canceled, ...
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }).notNull(),
+    // When Stripe was asked: an older answer never overwrites a newer one.
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("rag_stripe_subscriptions_user_idx").on(table.clerkUserId)]
+);
+
 // Verse-level scripture text (lds-scraper `export-verses`, loaded by
 // scripts/db/load-scripture-verses.ts). Read by get_verses / lookup_scripture_passage
 // so a requested passage is quoted whole and numbered, never cut from a vector chunk.
@@ -295,6 +311,7 @@ export type UserMemoryPeriod = typeof userMemoryPeriods.$inferSelect;
 export type NewUserMemoryPeriod = typeof userMemoryPeriods.$inferInsert;
 export type PlaySubscription = typeof playSubscriptions.$inferSelect;
 export type NewPlaySubscription = typeof playSubscriptions.$inferInsert;
+export type StripeSubscription = typeof stripeSubscriptions.$inferSelect;
 export type ScriptureBook = typeof scriptureBooks.$inferSelect;
 export type ScriptureBookName = typeof scriptureBookNames.$inferSelect;
 export type ScriptureVerse = typeof scriptureVerses.$inferSelect;
