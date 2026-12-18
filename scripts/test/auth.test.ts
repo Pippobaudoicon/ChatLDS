@@ -25,6 +25,8 @@ const check = (label: string, ok: boolean) => {
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
 for (const name of ["REDIS_REST", "KV_REST_API"]) delete process.env[`UPSTASH_${name}_URL`];
 delete process.env.RESEND_API_KEY;
+// Fake users must never reach the Better Auth dashboard.
+delete process.env.BETTER_AUTH_API_KEY;
 delete process.env.CLERK_BRIDGE_UNTIL;
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date();

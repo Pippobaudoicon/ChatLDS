@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.148
+
+- Sign-in now reads the visitor's IP from `x-vercel-forwarded-for` (set by Vercel, never taken
+  from the client) for Better Auth's rate limit, the session `ip_address` and the dashboard,
+  which showed "Unknown IP". The guest per-IP chat limit uses the same header. Locally, where
+  the header is absent, nothing changes.
+- `test:auth` runs with `BETTER_AUTH_API_KEY` unset, so test users stop reaching the dashboard.
+
 ## 0.12.147
 
 - Dev only, same `BETTER_AUTH_API_KEY` switch: the Better Auth dashboard now also gets
