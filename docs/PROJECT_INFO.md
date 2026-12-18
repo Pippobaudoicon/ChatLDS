@@ -131,7 +131,9 @@ Read this first before deep code exploration.
     id, so `clerk_user_id` columns and Play's account hash still match.
   - Passwords: scrypt; bcrypt hashes brought over from Clerk still verify.
   - Rate limits: Better Auth's defaults (3 sign-ins per 10 s, 3 codes per minute, per IP),
-    counted in Upstash; off in `next dev`. In production without Redis every sign-in
+    counted in Upstash per the visitor's IP from `x-vercel-forwarded-for` (`client-ip.ts`, set by
+    Vercel, never the client's; also the session `ip_address`, the dashboard and the guest chat
+    limit); off in `next dev`. In production without Redis every sign-in
     endpoint answers 429. One address gets at most 5 emails an hour (`email.ts`): the next
     ones are logged and not sent, with the same answer, so nobody learns who has an account.
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
@@ -1231,8 +1233,8 @@ Reference template: `.env.example`.
   rebuilds the `lookup_scripture_passage` payload for 8 reference questions before
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
-- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It sets
-  `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
+- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It unsets
+  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard) and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
   and Resend are required.
 - Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
   check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from

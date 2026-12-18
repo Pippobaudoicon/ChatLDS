@@ -15,6 +15,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { endClerkAccess } from "./clerk-bridge";
+import { CLIENT_IP_HEADER } from "./client-ip";
 import { sendCode, sendExistingAccount } from "./email";
 import { authAccounts, authSessions, authUsers, authVerifications } from "./schema";
 
@@ -116,7 +117,8 @@ export function createAuth(
         },
       },
     },
-    advanced: { cookiePrefix: COOKIE_PREFIX },
+    // The same header for Better Auth's rate limit, session ip_address and the dashboard.
+    advanced: { cookiePrefix: COOKIE_PREFIX, ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
     plugins: [
       // The app's token is the `set-auth-token` response header: signed, so a leaked
       // sessions table opens nothing.
