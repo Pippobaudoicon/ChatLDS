@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.151
+
+- **Privacy fix:** the Better Auth Sentinel browser client (since 0.12.147) was in every build,
+  production included. On each page load it sends a device fingerprint and the page URL to
+  Better Auth Inc. (kv.better-auth.com), whether or not `BETTER_AUTH_API_KEY` is set. It now
+  needs `NEXT_PUBLIC_BETTER_AUTH_SENTINEL=1`, set on Preview and Development only; without it
+  the build leaves the code out. 0.12.150 was live on chatlds.it for a few minutes on
+  2026-12-19 and was rolled back for this.
+
 ## 0.12.150
 
 - Web Pro's inline Stripe product uses tax code `txcd_10105001` (AI as a service, personal use; eligible for Managed Payments) instead of `txcd_10103000`.
