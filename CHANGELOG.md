@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.155
+
+- Tests only: `test:auth` failed in the Vercel build of `development` (0.12.154 never got to dev.chatlds.it) and would have failed in production's. There the session cookie is shared with the admin app, so each sign-in also deletes the old cookie, and the test sent that deleted cookie back, which a browser doesn't. It now runs both ways, whatever build it is in.
+
 ## 0.12.154
 
 Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.chatlds.it).

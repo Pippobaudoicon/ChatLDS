@@ -12,6 +12,7 @@ import { userLimits } from "@/lib/billing/limits";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
+import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
 
 let failures = 0;
@@ -66,16 +67,6 @@ const call = async (path: string, body?: object, headers: Record<string, string>
   );
   const text = await res.text();
   return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
-};
-/** What a browser would send back: the last value of each name, without the expired ones. */
-const cookieOf = (headers: Headers) => {
-  const jar = new Map<string, string>();
-  for (const cookie of headers.getSetCookie()) {
-    if (/max-age=0/i.test(cookie)) continue;
-    const [pair] = cookie.split(";");
-    jar.set(pair.slice(0, pair.indexOf("=")), pair);
-  }
-  return [...jar.values()].join("; ");
 };
 /** Signed in without a password, as by Google, an emailed code or the Clerk bridge. */
 const sessionOf = async (id: string) => ({ cookie: cookieOf(await startSession(id, new Headers(), auth)) });

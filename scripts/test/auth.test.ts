@@ -3,7 +3,9 @@
  * passwords brought over from Clerk, the billing link, and the Clerk bridge. Better
  * Auth runs for real on its in-memory adapter; Clerk and Redis are fakes.
  *
- * Run: `pnpm run test:auth`
+ * Run: `pnpm run test:auth`. Twice: as a preview, with the session cookie on its own host, and
+ * as dev.chatlds.it, where it is shared with the admin app. package.json sets which, so the
+ * Vercel build it runs in makes no difference.
  */
 import { hashSync } from "bcryptjs";
 import { memoryAdapter } from "better-auth/adapters/memory";
@@ -14,6 +16,7 @@ import { REMEMBER_COOKIE, forgetAllRemembered } from "@/lib/auth/remember";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
+import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
 
 let failures = 0;
@@ -50,8 +53,6 @@ const call = (path: string, init: RequestInit = {}) =>
       headers: { host: "chatlds.it", origin: ORIGIN, "content-type": "application/json", ...init.headers },
     })
   );
-const cookieOf = (headers: Headers) =>
-  headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
 
 // What Clerk's API returns, as far as the import reads it.
 const clerkUser = {

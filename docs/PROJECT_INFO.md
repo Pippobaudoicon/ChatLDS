@@ -1279,7 +1279,9 @@ Reference template: `.env.example`.
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
 - Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It unsets
-  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard) and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
+  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard), runs twice, with the session
+  cookie on its own host and shared with the admin app (`package.json` sets the `VERCEL_*` variables
+  that decide it, so the build it runs in makes no difference), and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
   and Resend are required.
 - Admin: `pnpm run test:admin` runs the same way: who is refused, what opens the admin endpoints,
   what is logged, the shared cookie.
