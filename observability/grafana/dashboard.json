@@ -9,9 +9,9 @@
       "pluginName": "PostgreSQL"
     }
   ],
-  "title": "rag-chat latency",
+  "title": "ChatLDS latency",
   "description": "Per-turn chat latency baseline. Cold-path metrics filter path='generated'; answer-cache returns are excluded so percentiles aren't skewed.",
-  "tags": ["rag-chat", "latency"],
+  "tags": ["chatlds", "latency"],
   "timezone": "browser",
   "schemaVersion": 39,
   "refresh": "5m",

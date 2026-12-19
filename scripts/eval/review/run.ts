@@ -1,5 +1,5 @@
 /**
- * End-to-end eval of the CURRENT rag-chat tool loop (read-only; the system under test).
+ * End-to-end eval of the CURRENT ChatLDS tool loop (read-only; the system under test).
  * Mirrors src/app/api/chat/route.ts: buildSystemPrompt + buildUserMessage + createRagTools +
  * prepareChatToolStep + streamText over the AI Gateway (so it costs real money: ~$0.3 per 100 turns).
  * No DB, no Clerk, no memory tools; Upstash is disabled so nothing is cached or written anywhere.

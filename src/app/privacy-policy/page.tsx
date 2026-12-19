@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
 };
 
-// Every statement here should match what the code does (rag-chat + chatlds-app).
+// Every statement here should match what the code does (ChatLDS web + chatlds-app).
 // Change the policy in the same PR as any change to what data is collected or who receives it.
 
 const H2 = "text-2xl font-semibold tracking-tight text-white";
