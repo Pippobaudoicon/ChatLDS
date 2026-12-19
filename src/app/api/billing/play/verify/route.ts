@@ -2,7 +2,7 @@ import { getUserId } from "@/lib/auth/user";
 import { badRequestFromZod, playVerifySchema } from "@/lib/api/validation";
 import { getBillingOverview } from "@/lib/billing/overview";
 import { logPlayError, PlayError, syncPurchase } from "@/lib/billing/play";
-import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { playVerifyLimiter } from "@/lib/billing/limits";
 
 export const runtime = "nodejs";
 
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   try {
     // Every call spends Google API quota, which notifications and acknowledges need.
     // Generous: the app verifies on start and on every foreground while not Pro.
-    const limit = await getSlidingWindowRateLimit("play-verify", 120, "1 h")?.limit(userId);
+    const limit = await playVerifyLimiter()?.limit(userId);
     if (limit && !limit.success) {
       const retryAfter = Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000));
       return Response.json(

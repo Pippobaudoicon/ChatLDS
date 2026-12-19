@@ -1,0 +1,91 @@
+/**
+ * The limits counted per person, and how an admin reads them. The routes that enforce a limit
+ * take its limiter from here, so both look at the same counter.
+ */
+import { desc, eq, gt, max } from "drizzle-orm";
+import { authUsers } from "@/lib/auth/schema";
+import { emailLimiter } from "@/lib/auth/email";
+import { getDb } from "@/lib/db";
+import { conversations } from "@/lib/db/schema";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import {
+  getSessionEntitlements,
+  maxResponseSources,
+  rateLimitWindow,
+  type BillingEntitlements,
+} from "./entitlements";
+import { getWindowMs, type BillingUsageKind } from "./usage";
+
+/** The plan's limiter for chat or search (voice search counts as search). Null without Redis. */
+export function planLimiter(kind: BillingUsageKind, { plan, limits }: BillingEntitlements) {
+  const limit = kind === "chat" ? limits.chatRequests : limits.searchRequests;
+  return getSlidingWindowRateLimit(`${kind}:${plan}`, limit, limits.window);
+}
+export const planKey = (kind: BillingUsageKind, { plan }: BillingEntitlements, userId: string) =>
+  `${kind}:${plan}:${userId}`;
+
+const PLAY_VERIFY = { limit: 120, window: "1 h" };
+export const playVerifyLimiter = () =>
+  getSlidingWindowRateLimit("play-verify", PLAY_VERIFY.limit, PLAY_VERIFY.window);
+
+type Limiter = ReturnType<typeof getSlidingWindowRateLimit>;
+
+/** Reads a counter without counting. `used` is null without Redis. */
+async function read(limiter: Limiter, key: string, limit: number, window: string) {
+  const now = await limiter?.getRemaining(key);
+  const used = now ? limit - now.remaining : null;
+  return {
+    limit,
+    used,
+    percentUsed: used === null ? null : Math.round((used / limit) * 100),
+    window,
+    windowMs: getWindowMs(window),
+    // As the app tells the user. The window slides, so a part comes back before and the rest after.
+    resetAt: now?.reset ?? null,
+  };
+}
+
+/** Plan and current limits of one person, as chat and search apply them. Writes nothing. */
+export async function userLimits(
+  user: { id: string; email: string },
+  entitlements: Promise<BillingEntitlements> = getSessionEntitlements(user.id)
+) {
+  const plan = await entitlements;
+  const { limits } = plan;
+  const email = emailLimiter(user.email);
+  const [chat, search, signInEmails, playVerify] = await Promise.all([
+    read(planLimiter("chat", plan), planKey("chat", plan, user.id), limits.chatRequests, limits.window),
+    read(planLimiter("search", plan), planKey("search", plan, user.id), limits.searchRequests, limits.window),
+    read(email.limiter, email.key, email.limit, email.window),
+    read(playVerifyLimiter(), user.id, PLAY_VERIFY.limit, PLAY_VERIFY.window),
+  ]);
+  return {
+    userId: user.id,
+    plan: plan.plan,
+    source: plan.source,
+    limits: { chat, search, signInEmails, playVerify },
+    perRequest: { maxTopK: limits.maxTopK, maxResponseSources: maxResponseSources(plan.isPro) },
+  };
+}
+
+/**
+ * People at `percent` or more of their chat or search limit, the closest first.
+ * ponytail: looks only at the 100 who chatted last within two windows, as Redis can't be asked
+ * who is near a limit; someone who only searches is missed. Keep a sorted set if that matters.
+ */
+export async function usersNearLimit(percent: number, db = getDb()) {
+  const since = new Date(Date.now() - 2 * getWindowMs(rateLimitWindow()));
+  const active = await db
+    .select({ id: authUsers.id, email: authUsers.email })
+    .from(conversations)
+    .innerJoin(authUsers, eq(authUsers.id, conversations.clerkUserId))
+    .where(gt(conversations.updatedAt, since))
+    .groupBy(authUsers.id)
+    .orderBy(desc(max(conversations.updatedAt)))
+    .limit(100);
+  const closest = ({ limits }: Awaited<ReturnType<typeof userLimits>>) =>
+    Math.max(limits.chat.percentUsed ?? 0, limits.search.percentUsed ?? 0);
+  return (await Promise.all(active.map((user) => userLimits(user))))
+    .filter((user) => closest(user) >= percent)
+    .sort((a, b) => closest(b) - closest(a));
+}

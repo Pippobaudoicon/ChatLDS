@@ -15,7 +15,7 @@ import {
   recordBillingUsage,
   setBillingUsageSnapshot,
 } from "@/lib/billing/usage";
-import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { planKey, planLimiter } from "@/lib/billing/limits";
 
 export const runtime = "nodejs";
 
@@ -40,14 +40,10 @@ export async function GET(req: Request) {
   const { q: query, sources, language: uiLanguage, topK } = parsedParams.data;
   const entitlements = await getSessionEntitlements(userId);
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
-  const rateLimit = getSlidingWindowRateLimit(
-    `search:${entitlements.plan}`,
-    entitlements.limits.searchRequests,
-    entitlements.limits.window
-  );
+  const rateLimit = planLimiter("search", entitlements);
 
   if (rateLimit) {
-    const rateLimitResult = await rateLimit.limit(`search:${entitlements.plan}:${userId}`);
+    const rateLimitResult = await rateLimit.limit(planKey("search", entitlements, userId));
     if (!rateLimitResult.success) {
       return Response.json(
         {

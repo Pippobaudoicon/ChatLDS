@@ -10,6 +10,9 @@ Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.c
   someone also bans them in Clerk while the bridge is open. Deleting users is left out on purpose:
   it must go through `deleteAccount()`.
 - **Two-factor sign-in** (TOTP), for admins only. `/sign-in` asks for the code after the password.
+- **Limits per person** for admins: `GET /api/auth/admin/user-limits?userId=` (plan, and each limit
+  with maximum, used, window and reset) and `GET /api/auth/admin/users-near-limit?percent=80`. They
+  read the app's own counters and never change them.
 - **`pnpm run db:make-admin -- <email> [--write]`** makes the first admin.
 - **Sign-in log:** `auth_events` (90 days) and `security_events` (what was refused or challenged, 180
   days), with IP address, country, city and device. A failed write never stops a sign-in. New daily

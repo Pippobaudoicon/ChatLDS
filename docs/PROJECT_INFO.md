@@ -157,6 +157,13 @@ Read this first before deep code exploration.
     `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
     `stop-impersonating`. Not create, update, delete or set-password: deleting a user must go
     through `deleteAccount()`.
+  - Our own, behind the same guard (`src/lib/billing/limits.ts`): `GET user-limits?userId=` gives
+    `{userId, plan, source, limits: {chat, search, signInEmails, playVerify}, perRequest:
+    {maxTopK, maxResponseSources}}`, each limit as `{limit, used, percentUsed, window, windowMs,
+    resetAt}` (`used`, `percentUsed` and `resetAt` are null without Redis). `GET
+    users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
+    among the 100 who chatted last. They read the Upstash counters that enforce the limits
+    (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
   - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
     takes the account's password. Turning it off, new backup codes and reading the secret need a
     session that gave a code.

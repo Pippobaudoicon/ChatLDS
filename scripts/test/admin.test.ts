@@ -7,6 +7,8 @@
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { symmetricDecrypt } from "better-auth/crypto";
 import type { AuthEvent } from "@/lib/auth/events";
+import { getSessionEntitlements } from "@/lib/billing/entitlements";
+import { userLimits } from "@/lib/billing/limits";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { captureConsole } from "./capture-console";
@@ -109,6 +111,14 @@ void (async () => {
   );
   const noTotp = await list(boss);
   check("admin without two-factor → 403", noTotp.status === 403 && noTotp.json.code === "TWO_FACTOR_NOT_ENABLED");
+  const limitPaths = ["/admin/user-limits?userId=anna", "/admin/users-near-limit"];
+  const codes = async (as: Record<string, string>) =>
+    (await Promise.all(limitPaths.map((path) => call(path, undefined, as)))).map((r) => r.json.code).join();
+  check(
+    "the limits too: not for others, nor for an admin without two-factor",
+    (await codes(anna)) === "ADMIN_ONLY,ADMIN_ONLY" &&
+      (await codes(boss)) === "TWO_FACTOR_NOT_ENABLED,TWO_FACTOR_NOT_ENABLED"
+  );
   check(
     "only admins can turn two-factor on",
     (await call("/two-factor/enable", { password: "anna password" }, anna)).json.code === "ADMIN_ONLY"
@@ -128,6 +138,14 @@ void (async () => {
   boss = { cookie: cookieOf(verified.headers) };
   const listed = await list(boss);
   check("after the first code → the list", listed.status === 200 && listed.json.users.length === 3);
+  const { result: limits } = await captureConsole(async () => [
+    await call(limitPaths[0], undefined, boss),
+    await call("/admin/user-limits?userId=nobody", undefined, boss),
+  ]);
+  check(
+    "and one user's limits; an unknown user → 404",
+    limits[0].status === 200 && limits[0].json.limits.chat.limit === 30 && limits[1].status === 404
+  );
   const bearer = verified.headers.get("set-auth-token")!;
   check("never with a bearer token", (await list({ authorization: `Bearer ${bearer}` })).status === 401);
 
@@ -231,6 +249,45 @@ void (async () => {
     safeRedirect(`${ADMIN_APP}/users?x=1`, ADMIN_APP) === `${ADMIN_APP}/users?x=1` &&
       safeRedirect(`${ADMIN_APP}.evil.com/`, ADMIN_APP) === "/chat" &&
       safeRedirect(`${ADMIN_APP}/`, null) === "/chat"
+  );
+
+  // Limits: the app's own counters, only read.
+  process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
+  process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+  const commands: string[][] = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    // What getRemaining()'s script answers: left, limit. Here 6 were used of any limit.
+    const answer = (command: string[]) => {
+      commands.push(command.map(String));
+      return { result: [Number(command[6]) - 6, Number(command[6])] };
+    };
+    return Response.json(Array.isArray(body[0]) ? body.map(answer) : answer(body));
+  };
+  const free = getSessionEntitlements("anna", { findByUser: async () => [] } as never, async () => []);
+  const seen = await userLimits({ id: "anna", email: "anna@example.com" }, free);
+  const { chat, search, signInEmails, playVerify } = seen.limits;
+  check(
+    "limits of a free user: maximum, used, window, reset",
+    seen.plan === "free" &&
+      seen.source === null &&
+      chat.limit === 30 &&
+      chat.used === 6 &&
+      chat.percentUsed === 20 &&
+      chat.windowMs === 3_600_000 &&
+      chat.resetAt! > Date.now() &&
+      search.limit === 60 &&
+      signInEmails.limit === 5 &&
+      playVerify.limit === 120 &&
+      seen.perRequest.maxTopK === 10 &&
+      seen.perRequest.maxResponseSources === 10
+  );
+  // The hash of getRemaining()'s script, which only GETs.
+  check(
+    "reading the limits counts nothing",
+    commands.length === 4 &&
+      commands.every(([name, hash]) => /^evalsha$/i.test(name) && hash.startsWith("ee3a3265")) &&
+      commands.some((c) => c[3].startsWith("rag:ratelimit:chat:free:chat:free:anna:"))
   );
 
   if (failures > 0) {

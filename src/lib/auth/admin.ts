@@ -5,9 +5,11 @@
  * the session remembers it (`twoFactorAt`) and the guard wants it there.
  */
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
+import { z } from "zod";
+import { userLimits, usersNearLimit } from "@/lib/billing/limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { logEvent, type SaveEvent } from "./events";
 
@@ -28,6 +30,23 @@ const adminGuard = (save?: SaveEvent) =>
     id: "chatlds-admin-guard",
     schema: {
       session: { fields: { twoFactorAt: { type: "date", required: false, input: false } } },
+    },
+    // Ours, next to the plugin's own: under /admin/, so behind the same guard.
+    endpoints: {
+      adminUserLimits: createAuthEndpoint(
+        "/admin/user-limits",
+        { method: "GET", query: z.object({ userId: z.string() }) },
+        async (ctx) => {
+          const user = await ctx.context.internalAdapter.findUserById(ctx.query.userId);
+          if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+          return ctx.json(await userLimits(user));
+        }
+      ),
+      adminUsersNearLimit: createAuthEndpoint(
+        "/admin/users-near-limit",
+        { method: "GET", query: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }) },
+        async (ctx) => ctx.json({ users: await usersNearLimit(ctx.query.percent) })
+      ),
     },
     hooks: {
       before: [
