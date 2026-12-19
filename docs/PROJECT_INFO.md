@@ -446,7 +446,7 @@ Read this first before deep code exploration.
     refusal for one Google no longer renews, is ignored. Then
     every Stripe subscription that has not ended is cancelled immediately, with no
     proration/refund handling, so a billing failure leaves nothing deleted. `204` on
-    success, `502 { error }` if a step fails; retry-safe (Stripe's `resource_missing`
+    success, `502 { error }` if a step before the wipe, or the wipe, fails; a failed Clerk delete (last step) is only logged (0.12.153); retry-safe (Stripe's `resource_missing`
     and Clerk's 404 count as done). Required by App Store / Play for the native apps.
   - Web UI: public `/delete-account` page (`src/app/delete-account/page.tsx`,
     `src/components/legal/DeleteAccountAction.tsx`; copy in the locales'

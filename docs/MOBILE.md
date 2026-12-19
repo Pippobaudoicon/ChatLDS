@@ -87,7 +87,9 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 - Realtime voice (`/api/realtime/*`, 0.12.86) is web-only for now; the app does not use it.
 - **DELETE `/api/account`** (0.12.88) — in-app account deletion required by App
   Store / Play. Bearer auth, no body, `204` on success, `502 { error }` on failure
-  (safe to retry). First cancels any website (Stripe) subscription
+  (the account and its data are still there, so a retry is safe). Since 0.12.153 a failed Clerk
+  delete, the last step, is only logged: by then everything here is gone and the answer is `204`.
+  A retry after a lost `204` gets `401`. First cancels any website (Stripe) subscription
   immediately (no proration/refund handling), then erases all stored user data
   and the account; transient caches (Redis usage counters, remember keys,
   resumable streams, logs) expire on their own TTL. On `204` the app must drop
