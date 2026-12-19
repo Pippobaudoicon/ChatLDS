@@ -93,7 +93,7 @@ export function AuthForm({
     let needsCode = false;
     const ok = await run(async () => {
       const res = await authClient.signIn.email({ email, password });
-      needsCode = !!res.data && "twoFactorRedirect" in res.data;
+      needsCode = !!res.data && "twoFactorRedirect" in res.data && !!res.data.twoFactorRedirect;
       return res;
     });
     if (!ok) return;

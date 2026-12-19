@@ -140,6 +140,10 @@ Read this first before deep code exploration.
     the sign-up form, Google or the Clerk bridge.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
+  - Plugin order in `server.ts` matters for the apps' token (`set-auth-token`, added by `bearer`):
+    after `twoFactor`, which takes back a session that still needs a code, and before
+    `dropHostCookiePlugin`, whose expired cookie would hide the real one. `test:admin` checks the
+    token from every way the app signs in, with the shared cookie on.
   - `allowedHosts` in `server.ts` are also the origins allowed to send authenticated
     requests: list only our own hosts.
   - The session cookie is set for all of `chatlds.it` on production and on the `development`

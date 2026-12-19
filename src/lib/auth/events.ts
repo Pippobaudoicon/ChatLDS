@@ -23,13 +23,21 @@ async function saveEvent(event: AuthEvent) {
   return db.batch([all, db.insert(securityEvents).values(event)]);
 }
 
+function decodeCity(city: string) {
+  try {
+    return decodeURIComponent(city);
+  } catch {
+    return city;
+  }
+}
+
 /** Where a request comes from. Vercel sets these headers; locally only the user agent is there. */
 function origin(headers: Headers | undefined) {
   const city = headers?.get("x-vercel-ip-city");
   return {
-    ip: headers?.get(CLIENT_IP_HEADER),
+    ip: headers?.get(CLIENT_IP_HEADER)?.split(",")[0].trim(),
     country: headers?.get("x-vercel-ip-country"),
-    city: city && decodeURIComponent(city),
+    city: city && decodeCity(city),
     userAgent: headers?.get("user-agent")?.slice(0, 500),
   };
 }
@@ -83,6 +91,16 @@ const TYPES: Record<string, string> = {
   "/admin/revoke-user-sessions": "admin-revoke-sessions",
 };
 
+/** The second step of a password sign-in has no session yet: the plugin's own cookie says who. */
+async function secondStepUserId(ctx: HookEndpointContext) {
+  const { name } = ctx.context.createAuthCookie("two_factor");
+  const pending = await ctx.getSignedCookie?.(name, ctx.context.secret);
+  return pending ? (await ctx.context.internalAdapter.findVerificationValue(pending))?.value : undefined;
+}
+
+// Whose session an admin ends: only its token is sent, and afterwards it is gone.
+const endedSessionOf = new WeakMap<object, string>();
+
 /** The event a finished request makes, if any. */
 async function eventOf(ctx: HookEndpointContext) {
   const { returned, newSession, session, internalAdapter } = ctx.context;
@@ -103,6 +121,8 @@ async function eventOf(ctx: HookEndpointContext) {
     userId = (await internalAdapter.findUserByEmail(body.email.toLowerCase()))?.user.id;
   }
 
+  if (!userId && type === "two-factor") userId = await secondStepUserId(ctx);
+
   let outcome = "ok";
   let reason: string | undefined;
   if (error) {
@@ -119,7 +139,11 @@ async function eventOf(ctx: HookEndpointContext) {
     outcome = "failed";
     reason = "EMAIL_EXISTS";
   }
-  const targetUserId = isAdminAction && typeof body.userId === "string" ? body.userId : null;
+  const targetUserId = !isAdminAction
+    ? null
+    : typeof body.userId === "string"
+      ? body.userId
+      : endedSessionOf.get(ctx.context);
   return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : path };
 }
 
@@ -134,6 +158,15 @@ export const eventsPlugin = (save?: SaveEvent) =>
           matcher: (ctx) => ctx.path === "/sign-out",
           handler: createAuthMiddleware(async (ctx) => {
             await getSessionFromCtx(ctx, { disableRefresh: true });
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === "/admin/revoke-user-session",
+          handler: createAuthMiddleware(async (ctx) => {
+            const token = (ctx.body as { sessionToken?: unknown } | undefined)?.sessionToken;
+            if (typeof token !== "string") return;
+            const found = await ctx.context.internalAdapter.findSession(token).catch(() => null);
+            if (found) endedSessionOf.set(ctx.context, found.user.id);
           }),
         },
       ],

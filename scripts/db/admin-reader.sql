@@ -86,6 +86,16 @@ BEGIN
         has_table_privilege('admin_reader', oid, 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
         OR has_any_column_privilege('admin_reader', oid, 'INSERT, UPDATE')
       )
+  ) OR EXISTS (
+    SELECT FROM pg_class
+    WHERE relnamespace::regnamespace::text !~ '^(pg_|information_schema)'
+      -- CASE, or it may be asked about a table, which is an error.
+      AND CASE WHEN relkind = 'S' THEN has_sequence_privilege('admin_reader', oid, 'USAGE, UPDATE') END
+  ) OR EXISTS (
+    SELECT FROM pg_namespace
+    WHERE nspname !~ '^(pg_|information_schema)' AND has_schema_privilege('admin_reader', oid, 'CREATE')
+  ) OR EXISTS (
+    SELECT FROM pg_class WHERE relowner = 'admin_reader'::regrole
   ) THEN
     RAISE EXCEPTION 'admin_reader can do more than read: nothing was changed, look at the queries below';
   END IF;

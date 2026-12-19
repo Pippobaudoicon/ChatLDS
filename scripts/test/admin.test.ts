@@ -11,6 +11,7 @@ import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { userLimits } from "@/lib/billing/limits";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { createAuth, startSession } from "@/lib/auth/server";
+import { sessionUserId } from "@/lib/auth/user";
 import { captureConsole } from "./capture-console";
 
 let failures = 0;
@@ -79,6 +80,11 @@ const cookieOf = (headers: Headers) => {
 /** Signed in without a password, as by Google, an emailed code or the Clerk bridge. */
 const sessionOf = async (id: string) => ({ cookie: cookieOf(await startSession(id, new Headers(), auth)) });
 const last = () => events.at(-1)!;
+/** Whose the app's token is: it signs in with this header, on the hosts that share the cookie. */
+const tokenOf = async (headers: Headers) => {
+  const token = headers.get("set-auth-token");
+  return token && sessionUserId(new Headers({ authorization: `Bearer ${token}` }), auth);
+};
 
 void (async () => {
   const { password } = await auth.$context;
@@ -146,8 +152,11 @@ void (async () => {
     "and one user's limits; an unknown user → 404",
     limits[0].status === 200 && limits[0].json.limits.chat.limit === 30 && limits[1].status === 404
   );
-  const bearer = verified.headers.get("set-auth-token")!;
-  check("never with a bearer token", (await list({ authorization: `Bearer ${bearer}` })).status === 401);
+  check(
+    "never with a bearer token, though it is a good one",
+    (await tokenOf(verified.headers)) === "boss" &&
+      (await list({ authorization: `Bearer ${verified.headers.get("set-auth-token")}` })).status === 401
+  );
 
   // Enrolled is not enough: this session has given no code.
   const other = await sessionOf("boss");
@@ -175,6 +184,14 @@ void (async () => {
   };
   codeAge(other.cookie, 12 * HOUR - 60_000);
   const almost = (await list(other)).status;
+  codeAge(other.cookie, -HOUR);
+  const future = await list(other);
+  codeAge(other.cookie, NaN);
+  const broken = await list(other);
+  check(
+    "a time in the future or that is none doesn't count",
+    future.json.code === "TWO_FACTOR_REQUIRED" && broken.json.code === "TWO_FACTOR_REQUIRED"
+  );
   codeAge(other.cookie, 12 * HOUR + 60_000);
   const stale = await list(other);
   const staleSecret = await call("/two-factor/get-totp-uri", { password: "boss password" }, other);
@@ -213,6 +230,9 @@ void (async () => {
     "password sign-in of an admin waits for the code, logged as challenged",
     half.json.twoFactorRedirect === true && last().outcome === "challenged" && last().userId === "boss"
   );
+  check("and gives the app no token yet", !half.headers.has("set-auth-token"));
+  await call("/two-factor/verify-totp", { code: "000000" }, { cookie: cookieOf(half.headers) });
+  check("a wrong code at sign-in is logged with whose", last().outcome === "failed" && last().userId === "boss");
   const full = await call("/two-factor/verify-totp", { code: await code() }, { cookie: cookieOf(half.headers) });
   check("then the code signs in and opens the admin", (await list({ cookie: cookieOf(full.headers) })).status === 200);
 
@@ -255,6 +275,19 @@ void (async () => {
     (await call("/admin/remove-user", { userId: "anna" }, boss)).status === 403 &&
       (await call("/admin/set-user-password", { userId: "anna", newPassword: "12345678" }, boss)).status === 403
   );
+  await sessionOf("user_bob");
+  const sessionToken = db.session.at(-1)!.token;
+  await call("/admin/revoke-user-session", { sessionToken }, boss);
+  check(
+    "ending one session logged with whose",
+    !db.session.some((s) => s.token === sessionToken) && last().targetUserId === "user_bob"
+  );
+  const bossRow = db.user.find((u) => u.id === "boss")!;
+  bossRow.banned = true;
+  check("a banned admin → 403", (await list(boss)).json.code === "BANNED_USER");
+  bossRow.banned = false;
+  const oddCity = await call("/admin/list-users?limit=1", undefined, { "x-vercel-ip-city": "%ZZ", ...(await sessionOf("anna")) });
+  check("a city that can't be decoded is logged as it is", oddCity.status === 403 && last().city === "%ZZ");
   const posing = await call("/admin/impersonate-user", { userId: "anna" }, boss);
   const asAnna = { cookie: cookieOf(posing.headers) };
   const logged1 = last();
@@ -292,6 +325,30 @@ void (async () => {
       safeRedirect(`${ADMIN_APP}.evil.com/`, ADMIN_APP) === "/chat" &&
       safeRedirect(`${ADMIN_APP}/`, null) === "/chat"
   );
+
+  // The app's token, from every way it signs in.
+  check("token: email and password", (await tokenOf((await signIn("user_bob")).headers)) === "user_bob");
+  const inbox: string[] = [];
+  const { info } = console;
+  console.info = (line: string) => void inbox.push(line);
+  await call("/email-otp/send-verification-otp", { email: "user_bob@example.com", type: "sign-in" });
+  console.info = info;
+  const otp = inbox[0]?.match(/\b\d{6}\b/)?.[0];
+  const byCode = await call("/sign-in/email-otp", { email: "user_bob@example.com", otp });
+  check("token: emailed code", (await tokenOf(byCode.headers)) === "user_bob");
+  const bridge = require.resolve("@/lib/auth/clerk-bridge");
+  require.cache[bridge] = {
+    id: bridge,
+    filename: bridge,
+    loaded: true,
+    exports: {
+      clerkUserId: async () => "user_bob",
+      sessionForClerkUser: (id: string, headers: Headers) => startSession(id, headers, auth),
+    },
+  } as NodeJS.Module;
+  const { POST: swap } = await import("@/app/api/auth/clerk/route");
+  const swapped = await swap(new Request("https://chatlds.it/api/auth/clerk", { method: "POST" }));
+  check("token: swapped for a Clerk one", swapped.status === 204 && (await tokenOf(swapped.headers)) === "user_bob");
 
   // Limits: the app's own counters, only read.
   process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";

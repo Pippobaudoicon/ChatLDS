@@ -23,6 +23,12 @@ const ac = createAccessControl({
 /** How long a code opens the admin endpoints, so a stolen cookie doesn't for 90 days. */
 const CODE_LASTS_MS = 12 * 60 * 60 * 1000;
 
+/** No date, a broken one or one in the future (but for a clock a minute off) is not recent. */
+function isRecent(at: Date | null | undefined) {
+  const age = at ? Date.now() - new Date(at).getTime() : NaN;
+  return age >= -60_000 && age <= CODE_LASTS_MS;
+}
+
 const VERIFY = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 const isGuarded = (path = "") =>
   (path.startsWith("/admin/") && path !== "/admin/stop-impersonating") ||
@@ -67,8 +73,9 @@ const adminGuard = (save?: SaveEvent) =>
               if (verifies && !headers?.has("authorization")) return;
               throw new APIError("UNAUTHORIZED", { code: "UNAUTHORIZED", message: "Sign in first" });
             }
-            const { id, role, twoFactorEnabled } = session.user as typeof session.user & {
+            const { id, role, banned, twoFactorEnabled } = session.user as typeof session.user & {
               role?: string | null;
+              banned?: boolean | null;
               twoFactorEnabled?: boolean | null;
             };
             const refuse = async (status: "FORBIDDEN" | "TOO_MANY_REQUESTS", code: string, message: string) => {
@@ -80,6 +87,8 @@ const adminGuard = (save?: SaveEvent) =>
               throw new APIError(status, { code, message });
             };
 
+            // A ban ends the sessions; this is for one set by hand in the database.
+            if (banned) await refuse("FORBIDDEN", "BANNED_USER", "This account is banned");
             if (verifies) {
               // With a session the plugin counts no wrong codes, so they could all be tried.
               const limit = await getSlidingWindowRateLimit("auth-totp", 5, "15 m")?.limit(id);
@@ -96,9 +105,16 @@ const adminGuard = (save?: SaveEvent) =>
               await refuse("FORBIDDEN", "TWO_FACTOR_NOT_ENABLED", "Turn on two-factor sign-in first");
             }
             const { twoFactorAt } = session.session as { twoFactorAt?: Date | null };
-            if (!twoFactorAt || Date.now() - new Date(twoFactorAt).getTime() > CODE_LASTS_MS) {
+            if (!isRecent(twoFactorAt)) {
               await refuse("FORBIDDEN", "TWO_FACTOR_REQUIRED", "Enter a code from your authenticator app");
             }
+          }),
+        },
+        {
+          // For the hook below: afterwards there is no session left to read.
+          matcher: (ctx) => ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            await getSessionFromCtx(ctx, { disableRefresh: true });
           }),
         },
       ],

@@ -44,6 +44,30 @@ const startSessionPlugin = {
   },
 } satisfies BetterAuthPlugin;
 
+/**
+ * Sessions from before the cookie was shared with the admin app have one for this host only.
+ * Left there, it would hide the new one (the first of two equal names is read), so it goes
+ * whenever the new one is set. Only after `bearer`, which takes the app's token from the last
+ * cookie with this name: `hooks.after` would run before it.
+ */
+const dropHostCookiePlugin = {
+  id: "chatlds-drop-host-cookie",
+  hooks: {
+    after: [
+      {
+        matcher: () => true,
+        handler: createAuthMiddleware(async (ctx) => {
+          const { name, attributes } = ctx.context.authCookies.sessionToken;
+          const cookies = ctx.context.responseHeaders?.getSetCookie() ?? [];
+          if (cookies.some((cookie) => cookie.startsWith(`${name}=`))) {
+            ctx.setCookie(name, "", { ...attributes, domain: undefined, maxAge: 0 });
+          }
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
 // ponytail: parameters only so the test can use an in-memory database and a fake Clerk.
 export function createAuth(
   database: BetterAuthOptions["database"],
@@ -87,16 +111,8 @@ export function createAuth(
     },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
-        const { returned, responseHeaders, authCookies } = ctx.context;
-        // Sessions from before the cookie was shared with the admin app have one for this host
-        // only. Left there, it would hide the new one (the first of two equal names is read).
-        const { name, attributes } = authCookies.sessionToken;
-        if (adminOrigin && responseHeaders?.getSetCookie().some((c) => c.startsWith(`${name}=`))) {
-          ctx.setCookie(name, "", { ...attributes, domain: undefined, maxAge: 0 });
-        }
-
         // What ends someone's access here also ends it for those still signed in through Clerk.
-        if (isAPIError(returned)) return;
+        if (isAPIError(ctx.context.returned)) return;
         const userId = (ctx.body as { userId?: string } | undefined)?.userId;
         if (ctx.path === "/revoke-other-sessions") {
           const session = await getSessionFromCtx(ctx, { disableRefresh: true });
@@ -142,13 +158,13 @@ export function createAuth(
     advanced: {
       cookiePrefix: COOKIE_PREFIX,
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      // The default, said aloud: with the shared cookie it would be guessed per request, and a
+      // page and an endpoint that guess differently would look for two different cookies.
+      useSecureCookies: process.env.NODE_ENV === "production",
       // So the admin app, on another host of chatlds.it, gets the session too.
       crossSubDomainCookies: adminOrigin ? { enabled: true, domain: "chatlds.it" } : undefined,
     },
     plugins: [
-      // The app's token is the `set-auth-token` response header: signed, so a leaked
-      // sessions table opens nothing.
-      bearer({ requireSignature: true }),
       emailOTP({
         expiresIn: 10 * 60,
         storeOTP: "hashed",
@@ -160,6 +176,11 @@ export function createAuth(
       }),
       startSessionPlugin,
       ...adminPlugins(saveEvent),
+      // The app's token is the `set-auth-token` response header: signed, so a leaked
+      // sessions table opens nothing. After twoFactor, which takes back the session of a
+      // password sign-in that still needs a code.
+      bearer({ requireSignature: true }),
+      ...(adminOrigin ? [dropHostCookiePlugin] : []),
       // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking,
       // and security detections. Only where the key is set; production has none.
       // Detections just log, except repeated failed sign-ins, which get a proof-of-work
