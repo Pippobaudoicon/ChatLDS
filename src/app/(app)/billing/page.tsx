@@ -1,14 +1,12 @@
-import { auth } from "@clerk/nextjs/server";
+import { requireUserId } from "@/lib/auth/user";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import { getBillingUsageSummary } from "@/lib/billing/usage";
 import { BillingPageClient } from "@/components/billing/BillingPageClient";
 
 export default async function BillingPage() {
-  const { userId, has } = await auth.protect();
+  const userId = await requireUserId("/billing");
 
-  const entitlements = await getBillingEntitlements(userId, {
-    hasPlan: (plan) => has({ plan }),
-  });
+  const entitlements = await getBillingEntitlements(userId);
   const usage = await getBillingUsageSummary(userId, entitlements);
 
   return <BillingPageClient entitlements={entitlements} usage={usage} />;

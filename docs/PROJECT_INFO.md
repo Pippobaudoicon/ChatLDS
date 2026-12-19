@@ -8,7 +8,7 @@ Read this first before deep code exploration.
 ## 1) What this app is
 
 - A Next.js app that provides LDS-focused RAG chat.
-- It is authenticated (Clerk) with a quota-limited guest mode for signed-out
+- It is authenticated (Better Auth) with a quota-limited guest mode for signed-out
   visitors, stores conversation history (Postgres via Drizzle),
   retrieves context from Qdrant, and generates responses via AI SDK.
 - It is independent from the Python backend in `hymns/`, but intentionally mirrors
@@ -20,8 +20,8 @@ Read this first before deep code exploration.
 - Package manager: pnpm 10.34.5, pinned through `packageManager`; installs are
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
   auto-detects pnpm 10 for dependency installation.
-- Auth: Clerk.
-- Billing: Clerk Billing (web, Stripe only processes payments) and Google Play Billing (Android).
+- Auth: Better Auth, in our own database (`src/lib/auth/`). Clerk only through the temporary bridge.
+- Billing: Stripe, directly (web, Managed Payments), and Google Play Billing (Android).
 - DB: Neon Postgres + Drizzle ORM.
 - Vector DB: Qdrant (Pinecone was the original backend; commented out since 0.12.136 — see the HOWTO in `src/lib/rag/vector-store.ts`).
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
@@ -77,7 +77,7 @@ Read this first before deep code exploration.
 - Native mobile direction: keep this Next.js app as the web PWA and hosted API
   backend, unchanged. The native iOS/Android client is a **separate Expo / React
   Native app** (sibling repo `chatlds-mobile/`) that talks to this API with a
-  Clerk **bearer** token — no backend changes for the happy path, and native
+  **bearer** token — no backend changes for the happy path, and native
   `fetch` needs no CORS. The decision, contracts, and milestones live in
   `docs/MOBILE_APP_PLAN.md`. (The earlier Capacitor/WebView plan was superseded
   on 2026-07-21.)
@@ -93,7 +93,7 @@ Read this first before deep code exploration.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.
 - Dedicated semantic search page (`/search`) for authenticated retrieval-only source inspection.
-- Subscription-aware Free/Pro entitlements through Clerk Billing or Google Play.
+- Subscription-aware Free/Pro entitlements through Stripe (web) or Google Play.
 - **Guest access** (`src/lib/auth/guest.ts`): signed-out visitors can use
   `/chat` without logging in. `src/proxy.ts` gives them a random-UUID httpOnly
   `chatlds_guest` cookie; `getViewer()` resolves it to the id `guest:<uuid>`,
@@ -104,53 +104,74 @@ Read this first before deep code exploration.
   `upgradeUrl: "/sign-up"`. Super search scope is signed-in only (UI toggle
   locked with a sign-up tooltip that also opens on tap; `/api/chat` clamps guest sources to
   `ALL_SOURCES`). Guests get no long-term memory (memory writers and the
-  cron skip `guest:` ids). On the first request after sign-in/up, the proxy moves
-  the guest's conversations and feedback to the Clerk user and clears the
+  cron skip `guest:` ids). On the first page load after sign-in/up, the proxy moves
+  the guest's conversations and feedback to the account and clears the
   cookie. The proxy hands out the guest cookie only on `/chat*`, `/api/chat*`,
   `/api/conversations*`, `/api/feedback`, `/api/settings`,
   `/api/billing/subscription` (`GUEST_PATHS`, plain path check). It does no
-  auth checks: per Clerk's resource-based guidance (`createRouteMatcher` is
-  deprecated), every page and route checks auth where it reads data, via
-  `getViewer()` (guest-capable) or `auth.protect()` / `auth()` (signed-in only:
+  auth checks: every page and route checks auth where it reads data, via
+  `getViewer()` (guest-capable) or `requireUserId(path)` / `getUserId()` (signed-in only:
   Search, Memory, Billing pages redirect to sign-in with a return URL;
   `/api/memory` and `/api/search` return 401). A new page or route that reads
   user data must add its own check. In the sidebar, guests get locked
   Search/Memory/Billing buttons (`FeatureGate`, `src/components/ui/feature-gate.tsx`, reusable for Pro-only buttons) that open a sign-up card instead
   of navigating.
-- **Remember-me** (`src/lib/auth/remember.ts`): Clerk's free plan caps sessions
-  at 7 days, so the proxy gives signed-in browsers a 1-year httpOnly
-  `chatlds_remember` cookie (`<userId>:<secret>`; Redis key
-  `remember:<sha256(secret)>` → userId; not issued to requests with an
-  `Authorization` header, i.e. native bearer clients). On a signed-out full page load
-  (`sec-fetch-mode: navigate`, not `/sign-in*`/`/sign-up*`) with that cookie,
-  the proxy GETDELs the key, mints a Clerk sign-in token and redirects to
-  `/sign-in?__clerk_ticket=…&redirect_url=<original>`; `<SignIn/>` redeems it
-  and the cookie is rotated. `afterSignOutUrl="/sign-in?signed_out=1"` makes the
-  proxy delete the token. Web only (mobile uses bearer tokens).
-- Auth pages (`/sign-in`, `/sign-up`) render `src/components/auth/AuthShell.tsx`:
-  a ChatLDS split layout around Clerk's `<SignIn/>`/`<SignUp/>` components.
-  There are no custom auth hooks: styling is `appearance.elements` Tailwind
-  classes (effective because of `cssLayerName: "clerk"` + the layer order at
-  the top of `globals.css`), and copy is `localization` on `ClerkProvider`.
-  With no language picker before login, the root layout reads `Accept-Language`
-  (`deviceLanguage()` in `AuthShell.tsx`) and picks the first language that has
-  copy in `UI_TEXT` (it/en/es, fallback English). That choice drives Clerk's text
-  (`@clerk/localizations`, which must stay on the same `@clerk/shared` as
-  `@clerk/nextjs`, so bump them together), our auth copy (`UI_TEXT[lang].auth`)
-  and the SSR `<html lang>`. The app's `LanguageProvider` and the PWA install
+- **Sign-in** (`src/lib/auth/`, Better Auth). Email and password, a 6-digit emailed code, or
+  Google. Nothing outside the module knows the library: routes and pages ask `user.ts`
+  (`getUserId()`, `requireUserId(path)`), browser code uses `client.ts` (`useUser()`,
+  `authClient`, `signOut()`), and the website and the app use only the standard
+  `/api/auth/*` endpoints, so it can move to its own service.
+  - `server.ts` is the configuration. Sessions last 90 days and move forward once a day
+    while in use. In a browser only `GET /api/auth/get-session` (called by `useUser()` on
+    every page load) extends one, because it also renews the cookie; a server render must
+    not (`disableRefresh`), or the cookie would expire under an active user. For a bearer
+    token any API request extends it.
+  - Tables `auth_users`, `auth_sessions`, `auth_accounts`, `auth_verifications`
+    (`schema.ts`, migration `0015_better_auth.sql`). People from Clerk keep their `user_…`
+    id, so `clerk_user_id` columns and Play's account hash still match.
+  - Passwords: scrypt; bcrypt hashes brought over from Clerk still verify.
+  - Rate limits: Better Auth's defaults (3 sign-ins per 10 s, 3 codes per minute, per IP),
+    counted in Upstash per the visitor's IP from `x-vercel-forwarded-for` (`client-ip.ts`, set by
+    Vercel, never the client's; also the session `ip_address`, the dashboard and the guest chat
+    limit); off in `next dev`. In production without Redis every sign-in
+    endpoint answers 429. One address gets at most 5 emails an hour (`email.ts`): the next
+    ones are logged and not sent, with the same answer, so nobody learns who has an account.
+  - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
+    the sign-up form, Google or the Clerk bridge.
+  - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
+    `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
+  - `allowedHosts` in `server.ts` are also the origins allowed to send authenticated
+    requests: list only our own hosts.
+- **Clerk bridge** (`clerk-bridge.ts`, temporary; its header lists what to delete with it).
+  From `CLERK_BRIDGE_UNTIL` on, Clerk tokens and old cookies are refused. Until then nobody is
+  signed out by the move:
+  - Browser: on a page load without our cookie, the proxy turns a valid Clerk session or an
+    old `chatlds_remember` cookie into our session for the same user id, then ends both (left
+    alive, they would undo a sign-out) and reloads the page.
+  - API: `getUserId()` also accepts a Clerk cookie or bearer token.
+  - App: `POST /api/auth/clerk` swaps a Clerk bearer token for ours.
+  - A Clerk user missing from `auth_users` is copied over on first use, without password.
+    Banned users, and those whose email already belongs to another id, are refused: logged
+    once, tried again after a day (Redis `bridge-refused:<id>`). Their Clerk session keeps
+    working until the end date; `POST /api/auth/clerk` answers 409.
+  - Only tokens made for our own sites are accepted (`azp`), and those without `azp`, like the
+    app's. Don't use `authorizedParties` of `clerkMiddleware`: it refuses the app's tokens.
+  - A password reset and "sign out other devices" also revoke the user's Clerk sessions and
+    old cookies (`endClerkAccess()`; a failure is only logged). A Clerk token
+    already issued lives up to a minute more.
+- Auth pages (`/sign-in`, `/sign-up`) render `src/components/auth/AuthShell.tsx` around
+  `AuthForm.tsx` (start, code and new-password steps). `?redirect_url=` takes only a path of
+  this site (`safe-redirect.ts`). With no language picker before login, the root layout
+  reads `Accept-Language` (`deviceLanguage()` in `AuthShell.tsx`) and picks the first
+  language that has copy in `UI_TEXT` (it/en/es, fallback English), also for the SSR
+  `<html lang>`. The app's `LanguageProvider` and the PWA install
   prompt use the same matcher (`pickLanguage()` in `src/components/chat/i18n.ts`,
   fed `navigator.languages`) as the default until the user picks a language;
   only an explicit pick is saved (`chat:language`).
-  Both pages offer "Continue as a guest" (`/chat`). Sign-out redirects to
-  `/sign-in` (`afterSignOutUrl`). `/` has no page; `next.config.ts` redirects
-  it to `/chat`.
-- Google One Tap (`<GoogleOneTap cancelOnTapOutside={false} />` in
-  `src/app/(app)/layout.tsx`) offers one-tap re-login to signed-out visitors of
-  the app pages: Clerk's free plan caps sessions at 7 days and an expired user
-  lands on `/chat` as a guest. Not on the auth pages (their Google button is
-  right there). Needs custom Google credentials in Clerk, with every app origin
-  in the Google client's Authorized JavaScript origins (locally both
-  `http://localhost` and `http://localhost:3000`).
+  Both pages offer "Continue as a guest" (`/chat`). Sign-out goes to
+  `/sign-in?signed_out=1`. `/` has no page; `next.config.ts` redirects it to `/chat`.
+- `/account`: name, change or set the password (through an emailed code), sign out the
+  other devices, link to account deletion.
 - The sidebar account row always shows the confirmed subscription tier beside
   the account avatar: a gold Pro badge or a neutral, explicit Free badge. The
   account, plan, language, memory, and billing controls remain on one line
@@ -197,10 +218,9 @@ Read this first before deep code exploration.
 2. The client immediately exposes that conversation in the sidebar, switches the
    URL to `/chat/[id]`, and calls `POST /api/chat` with the same user content,
    `conversationId`, and `persistedUserMessageId`.
-3. The chat route verifies auth (Clerk user or guest cookie), extracts the latest user question, derives
-   the plan from the session claims alone (`getSessionEntitlements`: `auth().has({ plan })`
-   against the configured Pro plan keys, no Clerk Backend API call; only when that
-   says not Pro, one query on `rag_play_subscriptions`), and
+3. The chat route verifies auth (signed-in user or guest cookie), extracts the latest user question, derives
+   the plan (`getSessionEntitlements`: one query on `rag_stripe_subscriptions` and one
+   on `rag_play_subscriptions`, in parallel), and
    applies plan-aware chat rate limits plus a `topK` cap. These auth/ratelimit gates
    resolve first so a rejected request never pays for model/retrieval work; a rejected
    pending first turn is moved to `error` instead of remaining active.
@@ -329,17 +349,31 @@ Read this first before deep code exploration.
   - Plan-aware rate limiting and `topK` caps (same plan lookup as chat).
 - `GET /api/billing/subscription`
   - Auth required.
-  - Returns normalized Free/Pro entitlements from Clerk Billing **or** Google Play
+  - Returns normalized Free/Pro entitlements from Stripe **or** Google Play
     plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
     absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
     offers no purchase `verify` could not check. Refetches from Google the user's Play
     periods that lapsed in the last 7 days, waiting at most 3 s.
-  - Optional `?refresh=1` clears the current user's short-lived entitlement
-    cache before resolving. Clerk's checkout-complete and subscription-cancel
-    callbacks use it so the badge reflects a billing change immediately.
+  - Nothing is cached. `?refresh=1` from released apps is ignored.
+- `POST /api/billing/stripe/checkout` `{ period: "month" | "year" }`
+  - Signed-in user only. Returns `{ url }`, the Stripe Checkout page to open.
+    `409 { error: "already_subscribed" }` with Pro already, with a Play subscription
+    on hold, paused or pending, when a subscription lookup failed, or when Stripe already
+    has a live subscription for them (paid, but no webhook yet: it is stored on the way).
+    `503 { error: "not_configured" }` without `STRIPE_SECRET_KEY`, `502 { error: "stripe" }`
+    when Stripe refuses; the portal route answers the same two.
+  - `GET …?session_id=cs_…` is where Stripe sends the browser after paying: stores the
+    subscription, then redirects to `/billing`. No sign-in: the owner comes from Stripe.
+- `POST /api/billing/stripe/portal`
+  - Signed-in user only. Returns `{ url }`, Stripe's page to cancel, change card and see
+    invoices; `404 { error: "no_subscription" }` for someone who never bought on the web.
+- `POST /api/billing/stripe/webhook`
+  - Stripe's `customer.subscription.*` events; only the signature
+    (`STRIPE_WEBHOOK_SECRET`) opens it. The subscription is refetched, so event order
+    does not matter. `400` bad signature, `503` not configured, `500` makes Stripe retry.
 - `POST /api/billing/play/verify` `{ purchaseToken }`
-  - Real Clerk user only (cookie or bearer). Runs `syncPurchase` for the caller and
+  - Signed-in user only (cookie or bearer). Runs `syncPurchase` for the caller and
     returns the same body as `GET /api/billing/subscription`.
   - Errors are `{ error: <code> }`, never Google's body: `400 unknown_product`,
     `409 owned_by_other_account`, `503 not_configured`, `502 google` (re-read the
@@ -348,7 +382,7 @@ Read this first before deep code exploration.
     configured), since each spends Google API quota: `429 { error: "rate_limited",
     reset }` with `Retry-After`.
 - `POST /api/billing/play/rtdn?secret=…`
-  - Google Pub/Sub push, no Clerk auth (not a guest path, so the proxy passes it
+  - Google Pub/Sub push, no user auth (not a guest path, so the proxy passes it
     through). `401` unless `secret` equals `PLAY_RTDN_SECRET` (constant-time; unset
     rejects all).
   - Syncs the token of a `subscriptionNotification` or a subscription
@@ -402,27 +436,26 @@ Read this first before deep code exploration.
     response style, onboarding tour state); at least one field is required.
     `sensitiveDataConsent` is still accepted and ignored (released Android builds).
 - `DELETE /api/account`
-  - Real Clerk user only (`auth()`, cookie or bearer; guests get `401`).
+  - Signed-in user only (cookie or bearer; guests get `401`).
     Deletes the user's rows in every `clerk_user_id` table (conversations,
     which cascade to messages; feedback; settings; memory profile, periods and
-    conversation memory; Play subscriptions) in one `db.batch`, then deletes the
-    Clerk user. Before anything else, every Play subscription that can still renew
+    conversation memory; Play and Stripe subscriptions) and the account itself (`auth_users`, with its sessions
+    and sign-in methods) in one `db.batch`, then the Clerk user while Clerk is open. Before anything else, every Play subscription that can still renew
     (not replaced, auto-renewing, not expired or pending; on hold and paused count)
     is cancelled with `DEVELOPER_REQUESTED_STOP_PAYMENTS` (no refund). A `410`, or a
-    refusal for one Google no longer renews, is ignored. Paid
-    Clerk Billing subscription items (active/upcoming/past_due, non-default
-    plan) are cancelled immediately first, with no proration/refund handling, so
-    a billing failure leaves nothing deleted. `204` on success, `502 { error }`
-    if a step fails; retry-safe (Clerk 404/403 on lookup, 404 on delete count
-    as done). Required by App Store / Play for the native apps.
+    refusal for one Google no longer renews, is ignored. Then
+    every Stripe subscription that has not ended is cancelled immediately, with no
+    proration/refund handling, so a billing failure leaves nothing deleted. `204` on
+    success, `502 { error }` if a step fails; retry-safe (Stripe's `resource_missing`
+    and Clerk's 404 count as done). Required by App Store / Play for the native apps.
   - Web UI: public `/delete-account` page (`src/app/delete-account/page.tsx`,
     `src/components/legal/DeleteAccountAction.tsx`; copy in the locales'
     `deleteAccount` section, language from `Accept-Language`). It is the
     Google Play "delete account URL": explains what is deleted/kept, links
     signed-out visitors to `/sign-in?redirect_url=/delete-account`, and for
     signed-in users confirms, calls this endpoint, then signs out to
-    `/delete-account?deleted=1&signed_out=1` (confirmation; `signed_out` burns
-    the remember-me cookie). Linked from the privacy policy and legal footer.
+    `/delete-account?deleted=1&signed_out=1` (confirmation; `signed_out` clears
+    the chats this browser kept). Linked from the privacy policy and legal footer.
   - `/privacy-policy` (English, `src/app/privacy-policy/page.tsx`) describes
     what the web and Android apps really collect and which providers receive
     it (Clerk, AI Gateway models, Voyage, vector DB, Neon, Upstash, Vercel,
@@ -441,9 +474,9 @@ Read this first before deep code exploration.
   under the sign-in/sign-up form, and in the legal-page footer
   (`LegalPageLayout` `notice` prop).
 - `POST /api/billing/handoff`
-  - Real Clerk user only (cookie or bearer; `401 { error }` otherwise). Mints a
-    60s single-use Clerk sign-in token and returns `{ url }` =
-    `<request origin>/sign-in?__clerk_ticket=…&redirect_url=/billing` for the
+  - Signed-in user only (cookie or bearer; `401 { error }` otherwise). Returns `{ url }`, a
+    single-use link valid for 60 s (`GET /api/auth/handoff?token=…`) that signs the browser
+    in and opens `/billing`, for the
     native apps to open in the system browser (`src/lib/auth/billing-handoff.ts`).
 
 ## 6) Data model summary
@@ -499,6 +532,13 @@ Read this first before deep code exploration.
   - Written only by `syncPurchase` (`src/lib/billing/play.ts`); `updated_at` is when
     the stored snapshot was fetched from Google, and an older one never overwrites it.
     Deleted with the account.
+- `rag_stripe_subscriptions` (migration `0014_stripe_subscriptions.sql`)
+  - One row per Stripe subscription (primary key): owner (`clerk_user_id`, from the
+    subscription's `userId` metadata), `customer_id`, Stripe `status`,
+    `current_period_end`, `cancel_at_period_end`, `updated_at` (when Stripe was asked).
+  - Written only by `syncSubscription` (`src/lib/billing/stripe.ts`). An ended
+    subscription only updates an existing row, so the last webhook of a deleted account
+    does not bring it back.
 
 Notes:
 
@@ -818,9 +858,18 @@ Notes:
 
 ## 8) Environment variables
 
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-- `NEXT_PUBLIC_CLERK_SIGN_IN_URL`
+- `BETTER_AUTH_SECRET` (`openssl rand -hex 32`, different per environment; changing it signs
+  everyone out)
+- `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
+  `src/lib/auth/server.ts`: `dash()` with activity tracking + `sentinel()` detections; Preview and
+  Development only, never Production: unset = plugins off and the `auth_users.last_active_at`
+  column (migration `0016`, applied on dev only) is not in the schema)
+- `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
+  button is hidden)
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` (only for the Clerk bridge)
+- `CLERK_BRIDGE_UNTIL` (ISO date, e.g. `2027-02-15`: when the Clerk bridge closes. Set it at the
+  cutover, 30 days ahead; unset = open)
 - `REALTIME_GATEWAY_API_KEY` is required by realtime voice: `getToken` rejects Vercel
   OIDC tokens with `403 Client secrets can only be minted with a Gateway API key`.
   Only the realtime token minting uses it (`createGateway({ apiKey })` in
@@ -830,7 +879,6 @@ Notes:
 - `NEXT_PUBLIC_REALTIME_VOICE` (`1` shows the composer mic button and enables
   `/api/realtime/*`; absent = off) and `REALTIME_MODEL` (default
   `openai/gpt-realtime-mini`; `next.config.ts` inlines it for the browser codec).
-- `NEXT_PUBLIC_CLERK_SIGN_UP_URL`
 - `DATABASE_URL`
 - `UPSTASH_KV_REST_API_URL` / `UPSTASH_KV_REST_API_TOKEN` (set by the Vercel
   Upstash integration; `UPSTASH_REDIS_REST_URL` / `_TOKEN` take precedence when
@@ -871,9 +919,10 @@ Notes:
   `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
 - `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
   `/api/billing/play/rtdn`; unset rejects every notification. Server only)
-- `CLERK_BILLING_PRO_PLAN_ID` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_ID` (optional explicit Clerk Pro plan ID)
-- `CLERK_BILLING_PRO_PLAN_KEY` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_KEY` (optional Clerk Pro plan key; defaults to `pro_user`)
-- `CLERK_BILLING_PRO_PLAN_SLUG` / `NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_SLUG` (optional; defaults include `pro_user` and `pro`)
+- `STRIPE_SECRET_KEY` (without it the website sells nothing; the test key everywhere
+  except production. Server only)
+- `STRIPE_WEBHOOK_SECRET` (signing secret of that environment's webhook endpoint;
+  unset answers 503. Server only)
 - `SUBSCRIPTION_RATE_LIMIT_WINDOW` (optional; defaults to `CHAT_RATE_LIMIT_WINDOW` or `1h`)
 - `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT` (optional; defaults to 300)
 - `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT` (optional; defaults to 60)
@@ -922,7 +971,9 @@ Reference template: `.env.example`.
   - `src/app/api/conversations/[id]/route.ts`
   - `src/app/api/settings/route.ts` (per-user prefs: response style + onboarding state)
   - `src/app/api/account/route.ts` + `src/lib/auth/delete-account.ts` (account deletion)
-  - `src/app/api/billing/handoff/route.ts` + `src/lib/auth/billing-handoff.ts` (native billing handoff)
+  - `src/app/api/billing/handoff/route.ts` + `src/lib/auth/billing-handoff.ts` +
+    `src/app/api/auth/handoff/route.ts` (native billing handoff)
+  - `src/app/api/auth/[...all]/route.ts` (Better Auth), `src/app/api/auth/clerk/route.ts` (token swap)
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
@@ -982,6 +1033,8 @@ Reference template: `.env.example`.
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
+  - `src/lib/billing/stripe.ts`, `src/lib/billing/prices.ts` (website subscriptions, see §10)
+  - `src/app/api/billing/stripe/{checkout,portal,webhook}/route.ts`
   - `src/lib/billing/overview.ts` (body of the subscription and verify routes)
   - `src/app/api/billing/play/verify/route.ts`, `src/app/api/billing/play/rtdn/route.ts`
   - `src/app/(app)/billing/page.tsx`
@@ -992,7 +1045,22 @@ Reference template: `.env.example`.
 ## 10) Known constraints and non-features
 
 - Current generation model defaults to `deepseek/deepseek-v4.1-flash` and can be overridden with `CHAT_MODEL`.
-- Pro comes from Clerk Billing (web) or Google Play (Android). Clerk Billing Plans and Subscriptions are not synced to Stripe; Stripe is only the payment processor. The default Pro plan key is `pro_user`.
+- Pro comes from Stripe (web) or Google Play (Android).
+- **Website subscriptions (0.12.144).** `src/lib/billing/stripe.ts`, with the `stripe`
+  SDK (it pins the API version and checks webhook signatures).
+  Tests must not inherit Stripe env from the build (Vercel Preview sets it): `play-billing.test.ts` unsets `STRIPE_*` first.
+  - €1.99 a month or €18.99 a year, VAT included (`prices.ts`, sent inline with each
+    Checkout session: there is no product to set up in Stripe; tax code `txcd_10105001`, AI as a service, personal use).
+  - **Managed Payments**: Stripe is the seller ("Sold through Link"), collects and files
+    the VAT, sends receipts and may refund within 60 days. It must be activated in each
+    Stripe environment, or creating a Checkout session fails.
+  - **Entitlement** (`isStripeEntitled`): `active`, `trialing` or `past_due`, until three
+    days after `current_period_end` (room for a late renewal webhook), or exactly then for
+    a subscription that was cancelled.
+  - The Stripe customer is created before the first checkout, with a per-user idempotency
+    key, so a second try finds a payment whose webhook has not arrived yet.
+  - Migration `0014` must be applied before deploying: without the table Pro lookups read
+    as "not Pro" and account deletion answers 502.
 - **Google Play Billing (0.12.117).** `src/lib/billing/play.ts`
   calls the Android Publisher API with `fetch` and a service-account RS256 JWT
   signed with `node:crypto` (no SDK; access token cached 55 min per instance):
@@ -1002,7 +1070,7 @@ Reference template: `.env.example`.
   stores the row and acknowledges (the app never does). `entitled_until` is the
   latest expiry for `ACTIVE`, `IN_GRACE_PERIOD` and `CANCELED`, otherwise null.
   Ownership: a stored token keeps its user; a new one must match
-  `obfuscatedExternalAccountId` = sha256 hex of the Clerk user id (the app passes it
+  `obfuscatedExternalAccountId` = sha256 hex of the user id (the app passes it
   to `setObfuscatedAccountId`); without it, it stays with the linked/expired token's
   user, else the first claim wins; violations throw
   `PlayError("owned_by_other_account")`. A replaced token is turned off for good,
@@ -1014,11 +1082,10 @@ Reference template: `.env.example`.
   - **Entitlement** (`isEntitled`): `entitled_until` in the future, plus 24 h for a
     renewing `ACTIVE` row (Play's silent grace period does not extend the expiry).
     The cost: a lost "on hold"/"expired" notification keeps Pro at most 24 h longer.
-  - `getBillingEntitlements` caches only the Clerk half (60 s per instance), so a
-    Play purchase shows at once; it refetches rows lapsed in the last 7 days. After
+  - `getBillingEntitlements` refetches rows lapsed in the last 7 days. After
     3 s it answers with the stored rows and leaves the refetch running.
-  - A database error in the Play lookup reads as "not Pro"; `getBillingEntitlements`
-    also sets `playUnknown` (not in the API body), and the billing page then offers a
+  - A database error in a Play or Stripe lookup reads as "not Pro"; `getBillingEntitlements`
+    also sets `lookupFailed` (not in the API body), and the billing page then offers a
     non-Pro user no web checkout. Account deletion does
     not swallow it, so migration `0012` must be applied before deploying (applied to
     the shared database on 2026-12-01; Play Billing reached production in 0.12.121,
@@ -1026,28 +1093,16 @@ Reference template: `.env.example`.
   - **Web billing page.** When the API returns `play`, `BillingPageClient` shows a
     "Managed in Google Play" card (status line from `playStatus`,
     `src/lib/billing/play-status.ts`; link to Play's subscription management).
-    `source=play` hides Clerk's manage button and billing period; `both` shows them
+    `source=play` hides the Stripe manage button and billing period; `both` shows them
     and the card. A free user with an on-hold, paused or pending Play subscription
     is offered no web checkout (`offersWebCheckout`: it could bill them twice),
     only the card.
-  - **Clerk account window.** Its billing page sells Pro past the check above, so
-    `SidebarFooter` hides `profileSectionPrimaryButton__subscriptionsList` ("Switch
-    plans" and "Manage" share it) unless `hasWebPlan` (source `web`/`both`, or a
-    past-due web subscription). Clerk's hosted Account Portal ignores `appearance`.
-    Do not use the plan's "Publicly available" switch instead: Clerk refuses checkout
-    of a hidden plan.
   - Delete-account copy and the privacy policy cover Play: renewal is cancelled with
     no refund before anything is deleted, and stays off if the deletion then fails.
-- Clerk Billing is beta/experimental, so `@clerk/nextjs` is pinned in `package.json` instead of using a semver range.
-- Chat, search and voice take the plan from the session token's `pla` claim via
-  `has({ plan })`, then the Play table if that is not Pro (`getSessionEntitlements`,
-  latency phase `entitlements` in chat), never the Clerk Backend API; only
-  billing/usage display (`/api/billing/subscription`, `/billing`, `/memory`) does the
-  full subscription lookup. The claim holds plan **keys** (`u:pro_user`), never a
-  `cplan_…` ID, so the Pro plan's key must be `CLERK_BILLING_PRO_PLAN_KEY`/`_SLUG`
-  or a `pro_user`/`pro` default, and a plan change can take up to ~60 s (token
-  refresh) to reach chat limits.
-- Clerk's subscription detail API is best-effort. If user billing is not enabled in the Clerk instance, the app falls back to Free entitlements without logging noisy expected 403 errors.
+- Chat, search and voice read the plan with one query on each subscription table
+  (`getSessionEntitlements`, latency phase `entitlements` in chat), never Stripe or
+  Google; `/api/billing/subscription`, `/billing` and `/memory` add the details and the
+  Play refetch.
 - Chat and search usage display uses Redis sorted-set counters keyed per user and rolling window. If Redis is unavailable, enforcement and usage display gracefully degrade.
 - Chat generation and stream-resume routes have a 180-second execution limit.
   Navigation or closing the browser does not by itself cancel an active producer,
@@ -1102,10 +1157,10 @@ Reference template: `.env.example`.
   criterion); and per-message `lang` (WCAG 3.1.2) is unset for answers whose
   language differs from the UI preference.
 - This Next.js app is the hosted API + web PWA, not a bundled mobile artifact. It
-  relies on request-time Clerk auth, server-rendered database reads, dynamic
+  relies on request-time auth, server-rendered database reads, dynamic
   conversation routes, response headers, and POST/streaming Route Handlers. The
   native client (Expo / React Native, sibling repo `chatlds-mobile/`) consumes
-  these as a thin client over Clerk bearer auth — same-origin/cookie for the web,
+  these as a thin client over bearer auth — same-origin/cookie for the web,
   bearer for native. Native work follows `docs/MOBILE_APP_PLAN.md` and preserves
   the hosted backend boundary.
 - Embedding model must remain compatible with index dimensions.
@@ -1179,6 +1234,16 @@ Reference template: `.env.example`.
   rebuilds the `lookup_scripture_passage` payload for 8 reference questions before
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
+- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It unsets
+  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard) and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
+  and Resend are required.
+- Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
+  check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from
+  the Clerk dashboard (the only source of password hashes) and the `CLERK_SECRET_KEY` of the
+  same instance. Can run again. Leaves out banned users, users without an email and all but
+  the most recently active of those sharing one; a user that can't be stored is printed and
+  doesn't stop the others. Two-factor users come over with one factor. Writing to production
+  is the owner's decision.
 - Verse tables: `pnpm run db:load-verses -- <lds-scraper>/data/verses` loads
   `scripture_books`, `scripture_book_names` and `scripture_verses` (needs migration 0013
   and `DATABASE_URL`). It first refuses an export with duplicate primary keys or with

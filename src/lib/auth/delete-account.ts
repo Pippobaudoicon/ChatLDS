@@ -7,51 +7,47 @@ import {
   messageFeedback,
   userMemoryPeriods,
   playSubscriptions,
+  stripeSubscriptions,
   userMemoryProfiles,
   userSettings,
 } from "@/lib/db/schema";
+import { authUsers } from "./schema";
 import { cancelRenewable, playStore } from "@/lib/billing/play";
+import { cancelStripe, stripeRows } from "@/lib/billing/stripe";
 
-const CANCELLABLE = ["active", "upcoming", "past_due"];
-
-// Cancel paid billing first, Google Play then Clerk (a deleted user can't sign in
+// Cancel paid billing first, Google Play then Stripe (a deleted user can't sign in
 // to cancel later, and a failure here leaves nothing half-deleted), then wipe
-// every table keyed by clerk_user_id, then the Clerk user. Deleting conversations
+// every table keyed by clerk_user_id with the account itself, then the Clerk user
+// (until Clerk is closed: people who signed up here have none, which is a 404). Deleting conversations
 // also cascades to rag_messages (and any feedback still pointing at them).
-// ponytail: db/clerk are parameters only so the test can pass fakes; cancels
-// immediately, no proration/refund handling.
+// ponytail: db/clerk/cancelWeb are parameters only so the test can pass fakes;
+// cancels immediately, no proration/refund handling.
 export async function deleteAccount(
   userId: string,
   db = getDb(),
-  clerk: typeof clerkClient = clerkClient
+  clerk: typeof clerkClient = clerkClient,
+  cancelWeb?: Parameters<typeof cancelStripe>[1]
 ) {
-  await cancelRenewable(await playStore(db).findByUser(userId));
-
-  const client = await clerk();
-
-  const sub = await client.billing.getUserBillingSubscription(userId).catch((err) => {
-    const status = (err as { status?: number }).status;
-    if (status === 404 || status === 403) return null; // user gone on retry / billing not enabled
-    throw err;
-  });
-  for (const item of sub?.subscriptionItems ?? []) {
-    if (item.plan && !item.plan.isDefault && CANCELLABLE.includes(item.status)) {
-      await client.billing.cancelSubscriptionItem(item.id, { endNow: true });
-    }
-  }
+  // Both lookups first: a failed one must stop before anything is cancelled.
+  const [play, web] = await Promise.all([playStore(db).findByUser(userId), stripeRows(userId, db)]);
+  await cancelRenewable(play);
+  await cancelStripe(web, cancelWeb);
 
   await db.batch([
     db.delete(playSubscriptions).where(eq(playSubscriptions.clerkUserId, userId)),
+    db.delete(stripeSubscriptions).where(eq(stripeSubscriptions.clerkUserId, userId)),
     db.delete(messageFeedback).where(eq(messageFeedback.clerkUserId, userId)),
     db.delete(userMemoryPeriods).where(eq(userMemoryPeriods.clerkUserId, userId)),
     db.delete(conversationMemories).where(eq(conversationMemories.clerkUserId, userId)),
     db.delete(userMemoryProfiles).where(eq(userMemoryProfiles.clerkUserId, userId)),
     db.delete(userSettings).where(eq(userSettings.clerkUserId, userId)),
     db.delete(conversations).where(eq(conversations.clerkUserId, userId)),
+    // Sessions and sign-in methods go with it (cascade).
+    db.delete(authUsers).where(eq(authUsers.id, userId)),
   ]);
 
   try {
-    await client.users.deleteUser(userId);
+    await (await clerk()).users.deleteUser(userId);
   } catch (err) {
     // Already gone (retry) is success.
     if ((err as { status?: number }).status !== 404) throw err;

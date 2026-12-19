@@ -1,27 +1,31 @@
 "use client";
 
-import { BadgeCheckIcon, BrainIcon, CircleHelpIcon, CreditCardIcon } from "lucide-react";
+import {
+  BadgeCheckIcon,
+  BrainIcon,
+  CircleHelpIcon,
+  CreditCardIcon,
+  LogOutIcon,
+  UserIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { useBillingOverview } from "@/components/billing/BillingContext";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { FeatureGate } from "@/components/ui/feature-gate";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { signOut, useUser } from "@/lib/auth/client";
 import type { SubscriptionPlan } from "@/lib/billing/entitlements";
-import { hasWebPlan } from "@/lib/billing/play-status";
 import { cn } from "@/lib/utils";
-import { UserButton } from "@clerk/nextjs";
 
 import { uiText } from "../i18n";
 
 type UiText = ReturnType<typeof uiText>;
-
-// No buying Pro from the account window: checkout lives on /billing only.
-const NO_PLAN_BUTTONS = {
-  appearance: {
-    elements: { profileSectionPrimaryButton__subscriptionsList: { display: "none" } },
-  },
-};
 
 /** Account, plan badge, memory and billing. */
 export function SidebarFooter({
@@ -37,10 +41,10 @@ export function SidebarFooter({
   isPending: boolean;
   subscriptionPlan: SubscriptionPlan | null;
   onReplayTutorial: () => void;
-  onNavigate: (path: "/memory" | "/billing") => void;
+  onNavigate: (path: "/memory" | "/billing" | "/account") => void;
 }) {
   const router = useRouter();
-  const { billingOverview } = useBillingOverview();
+  const { user } = useUser();
   const subscriptionPlanLabel =
     subscriptionPlan === "pro" ? text.billing.proPlan : text.billing.freePlan;
 
@@ -60,17 +64,33 @@ export function SidebarFooter({
         ) : (
           <>
             <span className="shrink-0">
-              <UserButton
-                userProfileProps={hasWebPlan(billingOverview) ? undefined : NO_PLAN_BUTTONS}
-              >
-                <UserButton.MenuItems>
-                  <UserButton.Action
-                    label={text.onboarding.replayLabel}
-                    labelIcon={<CircleHelpIcon className="h-4 w-4" />}
-                    onClick={onReplayTutorial}
-                  />
-                </UserButton.MenuItems>
-              </UserButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={text.account.menu}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase text-foreground transition-colors hover:bg-accent"
+                    >
+                      {(user?.name || user?.email || "").slice(0, 1)}
+                    </button>
+                  }
+                />
+                <DropdownMenuContent side="top" className="w-auto">
+                  <DropdownMenuItem onClick={() => onNavigate("/account")}>
+                    <UserIcon />
+                    {text.account.title}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onReplayTutorial}>
+                    <CircleHelpIcon />
+                    {text.onboarding.replayLabel}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void signOut()}>
+                    <LogOutIcon />
+                    {text.account.signOut}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </span>
             {subscriptionPlan ? (
               <Tooltip>

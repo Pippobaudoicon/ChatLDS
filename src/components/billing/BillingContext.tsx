@@ -1,6 +1,5 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import {
   createContext,
   useCallback,
@@ -10,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useUser } from "@/lib/auth/client";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
 import type { BillingUsageSummary } from "@/lib/billing/usage";
 
@@ -17,20 +17,21 @@ export type BillingOverview = BillingEntitlements & { usage: BillingUsageSummary
 
 interface BillingContextValue {
   billingOverview: BillingOverview | null;
-  refreshBillingOverview: (options?: { force?: boolean }) => Promise<void>;
+  refreshBillingOverview: () => Promise<void>;
 }
 
 const BillingContext = createContext<BillingContextValue | null>(null);
 
 export function BillingProvider({ children }: { children: React.ReactNode }) {
-  const { isLoaded, userId } = useAuth();
+  const { isLoaded, user } = useUser();
+  const userId = user?.id;
   const [billingOverview, setBillingOverview] = useState<BillingOverview | null>(null);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
 
-  const refreshBillingOverview = useCallback((options: { force?: boolean } = {}) => {
-    if (!options.force && inFlightRef.current) {
+  const refreshBillingOverview = useCallback(() => {
+    if (inFlightRef.current) {
       return inFlightRef.current;
     }
 
@@ -41,10 +42,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
 
     const request = (async () => {
       try {
-        const endpoint = options.force
-          ? "/api/billing/subscription?refresh=1"
-          : "/api/billing/subscription";
-        const response = await fetch(endpoint, {
+        const response = await fetch("/api/billing/subscription", {
           cache: "no-store",
           signal: controller.signal,
         });
@@ -70,8 +68,8 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     return request;
   }, []);
 
-  // Refetch whenever the signed-in user changes: Clerk signs in/out without a
-  // reload, so a guest overview would otherwise stick until refresh.
+  // Refetch whenever the signed-in user changes (a sign-out in another
+  // tab needs no reload), or a guest overview would otherwise stick until refresh.
   useEffect(() => {
     if (!isLoaded) return;
     void refreshBillingOverview();

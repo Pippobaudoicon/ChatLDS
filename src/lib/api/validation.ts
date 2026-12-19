@@ -117,6 +117,9 @@ export const playVerifySchema = z.object({
   purchaseToken: z.string().min(1).max(2000),
 });
 
+// POST /api/billing/stripe/checkout
+export const stripeCheckoutSchema = z.object({ period: z.enum(["month", "year"]) });
+
 export const feedbackRequestSchema = z.object({
   conversationId: uuidSchema,
   assistantMessageId: z.number().int().positive().nullable().optional(),

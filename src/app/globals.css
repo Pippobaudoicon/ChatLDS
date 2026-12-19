@@ -1,6 +1,3 @@
-/* Clerk's styles go in their own layer (cssLayerName on ClerkProvider) so
- * Tailwind utilities passed via `appearance.elements` win over them. */
-@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

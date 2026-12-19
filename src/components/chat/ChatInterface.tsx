@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useChat } from "@ai-sdk/react";
-import { useUser } from "@clerk/nextjs";
+import { useUser } from "@/lib/auth/client";
 import { DefaultChatTransport, generateId } from "ai";
 import type { UIMessage } from "ai";
 import {
@@ -319,12 +319,7 @@ export function ChatInterface({
   // The status row stands in for the empty answer until it has text.
   const shownMessages = messages.filter((message) => !isBlankAnswer(message));
   const showPendingAssistant = shouldShowPendingAssistant(messages, isStreaming);
-  const userDisplayName =
-    user?.firstName ||
-    user?.fullName ||
-    user?.username ||
-    user?.primaryEmailAddress?.emailAddress ||
-    null;
+  const userDisplayName = user?.name.split(" ")[0] || user?.email || null;
   const chatUsage = billingOverview?.usage.chat;
   const shouldShowUsageWarning =
     chatUsage?.available &&

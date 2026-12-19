@@ -26,7 +26,7 @@ import {
   type ConversationItem,
 } from '@/lib/chat/conversation-list';
 import { cn } from '@/lib/utils';
-import { useUser } from '@clerk/nextjs';
+import { useUser } from '@/lib/auth/client';
 
 import { version } from '../../../package.json';
 import { uiText } from './i18n';
@@ -132,7 +132,7 @@ export function ChatSidebar({
     });
   }
 
-  function handlePageNavigation(path: "/memory" | "/billing") {
+  function handlePageNavigation(path: "/memory" | "/billing" | "/account") {
     if (isGuest) return;
     if (currentPath === path) {
       onClose?.();

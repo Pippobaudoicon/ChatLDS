@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.12.150
+
+- Web Pro's inline Stripe product uses tax code `txcd_10105001` (AI as a service, personal use; eligible for Managed Payments) instead of `txcd_10103000`.
+- Privacy policy (Payments) and the delete-account refund line (EN/IT/ES) say Stripe may refund a web purchase within 60 days in some cases; "no refund on account deletion" is kept. Policy date: December 19, 2026.
+
+## 0.12.149
+
+- `test:play-billing` unsets `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET`, so the Vercel build (Preview has Stripe set) no longer fails `pnpm run check`.
+
+## 0.12.148
+
+- Sign-in now reads the visitor's IP from `x-vercel-forwarded-for` (set by Vercel, never taken
+  from the client) for Better Auth's rate limit, the session `ip_address` and the dashboard,
+  which showed "Unknown IP". The guest per-IP chat limit uses the same header. Locally, where
+  the header is absent, nothing changes.
+- `test:auth` runs with `BETTER_AUTH_API_KEY` unset, so test users stop reaching the dashboard.
+
+## 0.12.147
+
+- Dev only, same `BETTER_AUTH_API_KEY` switch: the Better Auth dashboard now also gets
+  activity tracking (last active, online users) and security detections (impossible travel,
+  bots, suspicious IPs, leaked passwords, throwaway emails, dormant accounts coming back),
+  all logged only. Repeated failed sign-ins get a proof-of-work challenge after 3 and a block
+  after 5. Audit logs come with the plugin.
+- Migration `0016_auth_last_active.sql` (nullable `auth_users.last_active_at`) is applied on
+  dev only; the column is in our schema only where the key is set, so production does not
+  need it and is unchanged.
+
+## 0.12.146
+
+- Dev only: connected to the Better Auth Infrastructure dashboard (`dash()`), to use as a
+  reference for our own admin. Active only where `BETTER_AUTH_API_KEY` is set (Preview and
+  Development on Vercel); production has no key and is unchanged. It sends sign-in events and
+  user data to Better Auth Inc.
+
+## 0.12.145
+
+- **Sign-in is now our own** (Better Auth, in our database) instead of Clerk: email and
+  password, a code by email, or Google. Sessions last 90 days from the last visit, so people
+  who use ChatLDS stay signed in. New sign-in forms and emails in Italian, English and
+  Spanish, and a new `/account` page (name, password, sign out other devices).
+- **Nobody is signed out by the change.** A browser signed in with Clerk, or remembered by the
+  old "stay signed in" cookie, gets the new session for the same account at its next page
+  load. For 30 days the API also accepts Clerk tokens, then `CLERK_BRIDGE_UNTIL` ends it.
+- A password reset ends every open session, old Clerk ones included; so does "sign out other
+  devices", except this one. One address gets at most
+  5 emails an hour. Without Redis, production refuses sign-ins instead of leaving them
+  unlimited. Google One Tap is gone: the sign-in page has the Google button.
+- Accounts keep their id, so chats, memory, settings and Google Play purchases stay attached.
+  Clerk passwords keep working once imported (`pnpm run db:import-clerk`, dry run by default).
+- **Before deploying:** apply migration `0015_better_auth.sql`, then set `BETTER_AUTH_SECRET`,
+  `RESEND_API_KEY`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Before
+  production, import the users first and set `CLERK_BRIDGE_UNTIL` to 30 days after the release.
+- Native apps: released versions keep working. The next one calls `POST /api/auth/clerk` once
+  to swap its Clerk token; the sign-in endpoints are in `docs/MOBILE.md`. The billing link is
+  now `/api/auth/handoff?token=…`.
+
+## 0.12.144
+
+- **Pro on the website is sold directly through Stripe**, no longer through Clerk Billing:
+  €1.99 a month or €18.99 a year, VAT included, with the price shown on the billing page.
+  Stripe is the seller (Managed Payments): it handles VAT, receipts and refund requests.
+  Cancelling, changing card and invoices are on Stripe's page ("Gestisci abbonamento").
+- Pro is now read from our own tables on every request (`rag_stripe_subscriptions`,
+  `rag_play_subscriptions`), so a purchase or a cancellation counts at once instead of
+  within a minute. Deleting an account also cancels the Stripe subscription.
+- Nobody had a paid Clerk plan, so none is carried over. Google Play purchases do not change.
+- **Before deploying:** apply migration `0014_stripe_subscriptions.sql`, then set
+  `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Without the two variables the website
+  offers no purchase and everything else works. The `CLERK_BILLING_*` variables are no
+  longer read.
+- Native apps: `GET /api/billing/subscription` keeps its shape. `billingConfigured` is now
+  true when Stripe or Google Play is set up; `?refresh=1` is ignored, nothing is cached.
+
 ## 0.12.143
 
 - **Fewer English answers to Italian questions after a scripture lookup.** After a tool step the

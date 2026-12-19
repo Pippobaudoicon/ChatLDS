@@ -157,8 +157,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
     offerCheckout &&
     entitlements.plan === "free" &&
     (usage.chat.percentUsed >= 75 || usage.search.percentUsed >= 75);
-  const disabledReason =
-    entitlements.billingStatus === "disabled" ? "billing-disabled" : undefined;
+  const checkoutDisabled = entitlements.billingStatus === "disabled";
 
   return (
     <div className="h-full overflow-y-auto bg-background">
@@ -174,11 +173,11 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
               {text.description}
             </p>
           </div>
-          {/* Clerk's controls can't manage a Google Play subscription. */}
+          {/* Stripe's pages can't manage a Google Play subscription. */}
           {entitlements.source !== "play" && offerCheckout && (
             <BillingActions
               isPro={entitlements.isPro}
-              disabledReason={disabledReason}
+              disabled={checkoutDisabled}
               labels={text.actions}
             />
           )}
@@ -188,7 +187,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
           <PlayCard source={entitlements.source} play={entitlements.play} />
         )}
 
-        {entitlements.billingStatus === "disabled" && offerCheckout && (
+        {checkoutDisabled && offerCheckout && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
             {text.billingDisabled}
           </div>
@@ -202,7 +201,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             </div>
             <BillingActions
               isPro={false}
-              disabledReason={disabledReason}
+              disabled={checkoutDisabled}
               labels={text.actions}
             />
           </div>
@@ -212,10 +211,15 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
           <div className="rounded-lg border border-border/60 bg-card p-5">
             <h2 className="text-sm font-medium text-muted-foreground">{text.currentPlan}</h2>
             <p className="mt-2 text-4xl font-semibold capitalize">{entitlements.plan}</p>
-            {/* Clerk's period: the Google Play card above has its own. */}
+            {/* The website's period: the Google Play card above has its own. */}
             {entitlements.source !== "play" && (
               <p className="mt-3 text-sm text-muted-foreground">
-                {resetDate ? text.periodEnds.replace("{date}", resetDate) : text.noSubscription}
+                {resetDate
+                  ? (entitlements.subscription.autoRenewing ? text.renews : text.ends).replace(
+                      "{date}",
+                      resetDate
+                    )
+                  : text.noSubscription}
               </p>
             )}
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
@@ -291,7 +295,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
               </div>
               <BillingActions
                 isPro={false}
-                disabledReason={disabledReason}
+                disabled={checkoutDisabled}
                 labels={text.actions}
               />
             </div>

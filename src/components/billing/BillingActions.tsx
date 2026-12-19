@@ -1,59 +1,87 @@
 "use client";
 
 import { useState } from "react";
-import { CheckoutButton, SubscriptionDetailsButton } from "@clerk/nextjs/experimental";
 import { CreditCardIcon, ExternalLinkIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useBillingOverview } from "@/components/billing/BillingContext";
-
-type BillingPeriod = "month" | "annual";
+import { useLanguage } from "@/components/chat/language-context";
+import { PRO_PRICE_CENTS, type BillingPeriod } from "@/lib/billing/prices";
+import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 
 type BillingActionsProps = {
   isPro: boolean;
-  disabledReason?: "not-configured" | "billing-disabled";
+  /** The website checkout is not set up. */
+  disabled: boolean;
   labels: {
-    billingNotConfigured: string;
-    billingDisabledAction: string;
+    unavailable: string;
     manageSubscription: string;
     upgradeToPro: string;
     billingPeriod: string;
     monthly: string;
     annual: string;
+    vatIncluded: string;
+    openError: string;
   };
 };
 
-const PRO_PLAN_ID = process.env.NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_ID;
-const PRO_PLAN_KEY = process.env.NEXT_PUBLIC_CLERK_BILLING_PRO_PLAN_KEY ?? "pro_user";
-const CHECKOUT_PLAN_ID = PRO_PLAN_ID ?? PRO_PLAN_KEY;
-
-export function BillingActions({ isPro, disabledReason, labels }: BillingActionsProps) {
+export function BillingActions({ isPro, disabled, labels }: BillingActionsProps) {
+  const { language } = useLanguage();
   const [period, setPeriod] = useState<BillingPeriod>("month");
-  const { refreshBillingOverview } = useBillingOverview();
-  const refreshAfterBillingChange = () => {
-    void refreshBillingOverview({ force: true });
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Both pages are Stripe's: the route returns the address to open.
+  const open = async (page: "checkout" | "portal", body: object = {}) => {
+    setPending(true);
+    setFailed(false);
+    try {
+      const response = await fetch(`/api/billing/stripe/${page}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      // Already subscribed (paid in another tab, say): show it.
+      if (response.status === 409) return window.location.reload();
+      if (!response.ok) throw new Error(String(response.status));
+      window.location.assign((await response.json()).url);
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
   };
 
-  if (!CHECKOUT_PLAN_ID || disabledReason) {
+  if (disabled) {
     return (
       <Button variant="outline" disabled>
         <CreditCardIcon />
-        {disabledReason === "billing-disabled"
-          ? labels.billingNotConfigured
-          : labels.billingDisabledAction}
+        {labels.unavailable}
       </Button>
     );
   }
 
+  const error = failed && (
+    <p role="alert" className="w-full text-right text-xs text-destructive">
+      {labels.openError}
+    </p>
+  );
+
   if (isPro) {
     return (
-      <SubscriptionDetailsButton onSubscriptionCancel={refreshAfterBillingChange}>
-        <Button variant="outline">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" disabled={pending} onClick={() => open("portal")}>
           <CreditCardIcon />
           {labels.manageSubscription}
         </Button>
-      </SubscriptionDetailsButton>
+        {error}
+      </div>
     );
   }
+
+  const price = (value: BillingPeriod) =>
+    new Intl.NumberFormat(UI_LANGUAGE_BCP47[language], {
+      style: "currency",
+      currency: "EUR",
+    }).format(PRO_PRICE_CENTS[value] / 100);
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -62,7 +90,7 @@ export function BillingActions({ isPro, disabledReason, labels }: BillingActions
         role="group"
         aria-label={labels.billingPeriod}
       >
-        {(["month", "annual"] as const).map((value) => {
+        {(["month", "year"] as const).map((value) => {
           const selected = period === value;
           return (
             <button
@@ -76,21 +104,17 @@ export function BillingActions({ isPro, disabledReason, labels }: BillingActions
               }`}
               onClick={() => setPeriod(value)}
             >
-              {value === "month" ? labels.monthly : labels.annual}
+              {value === "month" ? labels.monthly : labels.annual} · {price(value)}
             </button>
           );
         })}
       </div>
-      <CheckoutButton
-        planId={CHECKOUT_PLAN_ID}
-        planPeriod={period}
-        onSubscriptionComplete={refreshAfterBillingChange}
-      >
-        <Button>
-          <ExternalLinkIcon />
-          {labels.upgradeToPro}
-        </Button>
-      </CheckoutButton>
+      <Button disabled={pending} onClick={() => open("checkout", { period })}>
+        <ExternalLinkIcon />
+        {labels.upgradeToPro}
+      </Button>
+      <p className="w-full text-right text-xs text-muted-foreground">{labels.vatIncluded}</p>
+      {error}
     </div>
   );
 }
