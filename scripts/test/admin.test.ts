@@ -167,6 +167,44 @@ void (async () => {
   await call("/two-factor/verify-totp", { code: await code() }, other);
   check("with a code it opens", (await list(other)).status === 200);
 
+  // A code is good for 12 hours.
+  const HOUR = 60 * 60 * 1000;
+  const codeAge = (cookie: string, age: number) => {
+    const row = db.session.find((s) => cookie.includes(s.token as string))!;
+    row.twoFactorAt = new Date(Date.now() - age);
+  };
+  codeAge(other.cookie, 12 * HOUR - 60_000);
+  const almost = (await list(other)).status;
+  codeAge(other.cookie, 12 * HOUR + 60_000);
+  const stale = await list(other);
+  const staleSecret = await call("/two-factor/get-totp-uri", { password: "boss password" }, other);
+  await call("/two-factor/verify-totp", { code: await code() }, other);
+  check(
+    "a code opens the admin for 12 hours, then another is asked for",
+    almost === 200 &&
+      stale.json.code === "TWO_FACTOR_REQUIRED" &&
+      staleSecret.json.code === "TWO_FACTOR_REQUIRED" &&
+      (await list(other)).status === 200
+  );
+  const change = (current: string, next: string) =>
+    call("/change-password", { currentPassword: current, newPassword: next }, boss);
+  await change("not it", "new boss password");
+  const afterWrong = (await list(other)).status;
+  await change("boss password", "new boss password");
+  check(
+    "a new password asks every session for a code again; a failed change doesn't",
+    afterWrong === 200 &&
+      (await list(boss)).json.code === "TWO_FACTOR_REQUIRED" &&
+      (await list(other)).json.code === "TWO_FACTOR_REQUIRED"
+  );
+  await change("new boss password", "boss password");
+  for (const session of [boss, other]) await call("/two-factor/verify-totp", { code: await code() }, session);
+  await call("/sign-out", {}, other);
+  check(
+    "signing out ends the session with its code, not the other sessions'",
+    (await list(other)).status === 401 && (await list(boss)).status === 200
+  );
+
   // Password sign-in asks for the code first.
   const signIn = (id: string, pass = `${id} password`) =>
     call("/sign-in/email", { email: `${id}@example.com`, password: pass });
@@ -228,6 +266,10 @@ void (async () => {
       (await list(asAnna)).json.code === "ADMIN_ONLY" &&
       (await call("/admin/stop-impersonating", {}, asAnna)).json.user.id === "boss"
   );
+  const again = await call("/admin/impersonate-user", { userId: "anna" }, boss);
+  await call("/sign-out", {}, { cookie: cookieOf(again.headers) });
+  check("signing out as someone else closes the admin too", (await list(boss)).json.code === "TWO_FACTOR_REQUIRED");
+  await call("/two-factor/verify-totp", { code: await code() }, boss);
   await call("/admin/set-role", { userId: "anna", role: "admin" }, boss);
   check("set role", db.user.find((u) => u.id === "anna")!.role === "admin");
 

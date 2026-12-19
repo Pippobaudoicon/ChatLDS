@@ -148,11 +148,11 @@ Read this first before deep code exploration.
     `development` deployment can be signed in to only on dev.chatlds.it, not on its vercel.app URL.
 - **Admin** (`admin.ts`; the app is the separate repo chatlds-admin, on admin.chatlds.it and
   dev.admin.chatlds.it). It uses the session cookie and Better Auth's `/api/auth/admin/*`.
-  - The guard wants role `admin`, two-factor on, and a session that gave a code
-    (`auth_sessions.two_factor_at`): Better Auth asks for the code only after a password, not after
-    Google, an emailed code or the Clerk bridge. Never a bearer token. Refusals are `403` with
-    `ADMIN_ONLY`, `TWO_FACTOR_NOT_ENABLED` (turn it on) or `TWO_FACTOR_REQUIRED`
-    (`POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes).
+  - The guard wants role `admin`, two-factor on, and a session that gave a code in the last 12 hours
+    (`auth_sessions.two_factor_at`, `CODE_LASTS_MS`; a new password or signing out clears it): Better Auth
+    asks for the code only after a password, not after Google, an emailed code or the Clerk bridge. Never a bearer token. Refusals are `403` with
+    `ADMIN_ONLY`, `TWO_FACTOR_NOT_ENABLED` (turn it on) or `TWO_FACTOR_REQUIRED` (no code yet, or too old:
+    `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes).
   - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
     `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
     `stop-impersonating`. Not create, update, delete or set-password: deleting a user must go
@@ -1283,8 +1283,9 @@ Reference template: `.env.example`.
   `--write` sets `role = admin` in `DATABASE_URL`. They then turn two-factor on in the admin app,
   with their password. Lost phone and backup codes: delete their `auth_two_factors` row, set
   `auth_users.two_factor_enabled` to false, and turn it on again.
-- Read-only role of the admin app: `scripts/db/admin-reader.sql`, by hand in Neon's SQL editor, once
-  per database, after migration 0017. No secrets, no chat texts; `admin_message_stats` is
+- Read-only role of the admin app: `scripts/db/admin-reader.sql`, by hand in Neon's SQL editor, after
+  migration 0017. It can run again: one block that takes every grant away, gives the listed ones,
+  keeps the password, and fails if the role could still write; then it prints what the role can do. No secrets, no chat texts; `admin_message_stats` is
   `rag_messages` with only model, tokens, cost and latency. Grants are by column: a new column needs one.
 - Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
   check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from

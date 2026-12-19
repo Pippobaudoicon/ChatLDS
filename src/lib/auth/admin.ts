@@ -2,7 +2,7 @@
  * Who may use Better Auth's /admin/* endpoints (the chatlds-admin app calls them): role
  * `admin`, in a browser session that gave a TOTP code. Better Auth itself asks for the code
  * only after a password; Google, an emailed code and the Clerk bridge would go around it, so
- * the session remembers it (`twoFactorAt`) and the guard wants it there.
+ * the session remembers when (`twoFactorAt`) and the guard wants it recent.
  */
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
@@ -19,6 +19,9 @@ const ac = createAccessControl({
   user: ["list", "get", "ban", "set-role", "impersonate"],
   session: ["list", "revoke"],
 });
+
+/** How long a code opens the admin endpoints, so a stolen cookie doesn't for 90 days. */
+const CODE_LASTS_MS = 12 * 60 * 60 * 1000;
 
 const VERIFY = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 const isGuarded = (path = "") =>
@@ -92,7 +95,8 @@ const adminGuard = (save?: SaveEvent) =>
             if (!twoFactorEnabled) {
               await refuse("FORBIDDEN", "TWO_FACTOR_NOT_ENABLED", "Turn on two-factor sign-in first");
             }
-            if (!(session.session as { twoFactorAt?: Date | null }).twoFactorAt) {
+            const { twoFactorAt } = session.session as { twoFactorAt?: Date | null };
+            if (!twoFactorAt || Date.now() - new Date(twoFactorAt).getTime() > CODE_LASTS_MS) {
               await refuse("FORBIDDEN", "TWO_FACTOR_REQUIRED", "Enter a code from your authenticator app");
             }
           }),
@@ -107,6 +111,24 @@ const adminGuard = (save?: SaveEvent) =>
             // The first code ever replaces the session, and the answer still names the old one.
             const token = newSession?.session.token ?? (returned as { token?: string } | undefined)?.token;
             if (token) await internalAdapter.updateSession(token, { twoFactorAt: new Date() });
+          }),
+        },
+        {
+          // A new password: every session of theirs gives a code again (a reset by email ends
+          // them all). Signing out deletes the session, but as someone else it would leave the
+          // admin's own behind.
+          matcher: (ctx) => ctx.path === "/change-password" || ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned, session, adapter } = ctx.context;
+            if (isAPIError(returned) || !session) return;
+            const admin = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+            const userId = ctx.path === "/sign-out" ? admin : session.user.id;
+            if (!userId) return;
+            await adapter.updateMany({
+              model: "session",
+              where: [{ field: "userId", value: userId }],
+              update: { twoFactorAt: null },
+            });
           }),
         },
       ],

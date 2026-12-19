@@ -5,8 +5,9 @@
 Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.chatlds.it).
 
 - **Admin endpoints** (`/api/auth/admin/*`): list users and sessions, ban, unban, end sessions, set
-  role, impersonate. Only for role `admin`, in a browser session that gave a TOTP code: Google, an
-  emailed code and the Clerk bridge don't ask for one, so being enrolled is not enough. Banning
+  role, impersonate. Only for role `admin`, in a browser session that gave a TOTP code in the last 12
+  hours: Google, an emailed code and the Clerk bridge don't ask for one, so being enrolled is not
+  enough. A new password asks for the code again. Banning
   someone also bans them in Clerk while the bridge is open. Deleting users is left out on purpose:
   it must go through `deleteAccount()`.
 - **Two-factor sign-in** (TOTP), for admins only. `/sign-in` asks for the code after the password.
@@ -20,9 +21,10 @@ Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.c
 - **Session cookie for all of chatlds.it**, so the admin app gets it. On dev it is now called
   `chatlds-dev.*`, or it would clash with production's: everyone on dev.chatlds.it signs in once more.
   Nobody is signed out on chatlds.it.
-- `scripts/db/admin-reader.sql`: read-only Postgres role for the admin app, without secrets or chat texts.
-- Migration `0017_admin_and_auth_events.sql`, applied on dev only. **Apply it on production before the
-  release: without it nobody can sign in.**
+- `scripts/db/admin-reader.sql`: read-only Postgres role for the admin app, without secrets or chat
+  texts. Can run again.
+- Migration `0017_admin_and_auth_events.sql`, applied on dev only. **On production apply it first,
+  check it, then deploy: without it nobody can sign in. The old version works with it applied.**
 - Apps: no change needed, `docs/MOBILE.md` updated.
 
 ## 0.12.153

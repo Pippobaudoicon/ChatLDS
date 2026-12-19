@@ -46,7 +46,7 @@ export const authSessions = pgTable(
     userAgent: text("user_agent"),
     // The admin signed in as this user.
     impersonatedBy: text("impersonated_by"),
-    // When this session gave a TOTP or backup code (admin.ts).
+    // When this session last gave a TOTP or backup code: good for 12 hours (admin.ts).
     twoFactorAt: at("two_factor_at"),
     createdAt: at("created_at").notNull().defaultNow(),
     updatedAt: at("updated_at").notNull().defaultNow(),

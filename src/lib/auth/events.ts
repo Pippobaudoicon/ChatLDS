@@ -65,6 +65,7 @@ const TYPES: Record<string, string> = {
   "/sign-out": "sign-out",
   "/email-otp/verify-email": "verify-email",
   "/email-otp/reset-password": "reset-password",
+  "/change-password": "change-password",
   "/revoke-session": "revoke-sessions",
   "/revoke-sessions": "revoke-sessions",
   "/revoke-other-sessions": "revoke-sessions",
