@@ -1,6 +1,6 @@
 {
   "name": "chatlds",
-  "version": "0.12.154",
+  "version": "0.12.155",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",
@@ -40,8 +40,8 @@
     "test:memory": "tsx scripts/test/memory.test.ts",
     "test:follow-ups": "tsx scripts/test/follow-ups.test.ts",
     "test:delete-account": "tsx scripts/test/delete-account.test.ts",
-    "test:auth": "NODE_ENV=test tsx scripts/test/auth.test.ts",
-    "test:admin": "NODE_ENV=test tsx scripts/test/admin.test.ts",
+    "test:auth": "NODE_ENV=test VERCEL_ENV=preview VERCEL_GIT_COMMIT_REF= tsx scripts/test/auth.test.ts && NODE_ENV=test VERCEL_ENV=preview VERCEL_GIT_COMMIT_REF=development tsx scripts/test/auth.test.ts",
+    "test:admin": "NODE_ENV=test VERCEL_ENV=production tsx scripts/test/admin.test.ts",
     "test:play-billing": "tsx scripts/test/play-billing.test.ts",
     "test:stripe-billing": "tsx scripts/test/stripe-billing.test.ts",
     "test:resumable-stream": "tsx scripts/test/resumable-stream.test.ts",
