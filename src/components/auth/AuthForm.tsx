@@ -12,7 +12,9 @@ type Copy = (typeof UI_TEXT)[TextLanguage]["auth"];
 export type AuthMode = "sign-in" | "sign-up" | "reset";
 // start: email and password (reset: only email). The others wait for an emailed code:
 // verify = confirm a new account, code = sign in without password, newPassword = reset.
-type Step = "start" | "verify" | "code" | "newPassword";
+// totp: after the password, the authenticator app's code (admins only).
+type EmailStep = "verify" | "code" | "newPassword";
+type Step = "start" | EmailStep | "totp";
 
 const LINK =
   "font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50";
@@ -25,9 +27,11 @@ function errorText(t: Copy["form"], error: { code?: string; status?: number }) {
     case "INVALID_EMAIL_OR_PASSWORD":
       return t.errors.credentials;
     case "INVALID_OTP":
+    case "INVALID_CODE":
     case "OTP_EXPIRED":
       return t.errors.code;
     case "TOO_MANY_ATTEMPTS":
+    case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
       return t.errors.attempts;
     case "INVALID_EMAIL":
       return t.errors.email;
@@ -84,7 +88,21 @@ export function AuthForm({
     return false;
   }
 
-  const sendCode = (next: Exclude<Step, "start">) =>
+  /** With the password; admins still have to give their app's code. */
+  async function signIn() {
+    let needsCode = false;
+    const ok = await run(async () => {
+      const res = await authClient.signIn.email({ email, password });
+      needsCode = !!res.data && "twoFactorRedirect" in res.data;
+      return res;
+    });
+    if (!ok) return;
+    if (!needsCode) return done();
+    setCode("");
+    setStep("totp");
+  }
+
+  const sendCode = (next: EmailStep) =>
     run(() =>
       next === "newPassword"
         ? authClient.emailOtp.requestPasswordReset({ email })
@@ -94,7 +112,7 @@ export function AuthForm({
           })
     );
 
-  async function openStep(next: Exclude<Step, "start">) {
+  async function openStep(next: EmailStep) {
     if (!(await sendCode(next))) return;
     setCode("");
     setPassword("");
@@ -106,10 +124,7 @@ export function AuthForm({
     const otp = code.trim();
     if (step === "start") {
       if (mode === "reset") return openStep("newPassword");
-      if (mode === "sign-in") {
-        if (await run(() => authClient.signIn.email({ email, password }))) done();
-        return;
-      }
+      if (mode === "sign-in") return signIn();
       if (await run(() => authClient.signUp.email({ email, password, name: name.trim() }))) {
         setCode("");
         setStep("verify");
@@ -120,11 +135,10 @@ export function AuthForm({
       if (await run(() => authClient.emailOtp.verifyEmail({ email, otp }))) done();
     } else if (step === "code") {
       if (await run(() => authClient.signIn.emailOtp({ email, otp }))) done();
-    } else if (
-      (await run(() => authClient.emailOtp.resetPassword({ email, otp, password }))) &&
-      (await run(() => authClient.signIn.email({ email, password })))
-    ) {
-      done();
+    } else if (step === "totp") {
+      if (await run(() => authClient.twoFactor.verifyTotp({ code: otp }))) done();
+    } else if (await run(() => authClient.emailOtp.resetPassword({ email, otp, password }))) {
+      await signIn();
     }
   }
 
@@ -144,13 +158,16 @@ export function AuthForm({
   };
 
   const starting = step === "start";
-  const heading = !starting
-    ? { title: t.form.codeTitle, subtitle: t.form.codeSent.replace("{email}", email) }
-    : mode === "reset"
-      ? { title: t.form.resetTitle, subtitle: t.form.resetSubtitle }
-      : mode === "sign-up"
-        ? t.signUp
-        : t.signIn;
+  const heading =
+    step === "totp"
+      ? { title: t.form.totpTitle, subtitle: t.form.totpSubtitle }
+      : !starting
+        ? { title: t.form.codeTitle, subtitle: t.form.codeSent.replace("{email}", email) }
+        : mode === "reset"
+          ? { title: t.form.resetTitle, subtitle: t.form.resetSubtitle }
+          : mode === "sign-up"
+            ? t.signUp
+            : t.signIn;
   const submitLabel = starting
     ? mode === "reset"
       ? t.form.sendCode
@@ -254,9 +271,11 @@ export function AuthForm({
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 text-sm text-muted-foreground">
         {!starting ? (
           <>
-            <button type="button" className={LINK} disabled={busy} onClick={() => sendCode(step)}>
-              {t.form.resend}
-            </button>
+            {step !== "totp" && (
+              <button type="button" className={LINK} disabled={busy} onClick={() => sendCode(step)}>
+                {t.form.resend}
+              </button>
+            )}
             <button type="button" className={LINK} onClick={() => switchMode(mode)}>
               {t.form.back}
             </button>

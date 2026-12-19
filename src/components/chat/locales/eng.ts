@@ -381,6 +381,8 @@ export const eng = {
       sendCode: "Send the code",
       codeTitle: "Check your email.",
       codeSent: "If {email} is right, you'll get a 6-digit code. Check your spam folder too.",
+      totpTitle: "Two-step sign-in.",
+      totpSubtitle: "Enter the 6-digit code from your authenticator app.",
       code: "Code",
       codeHint: "6 digits",
       confirm: "Confirm",

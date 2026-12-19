@@ -2,7 +2,8 @@ import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { clerkUserId } from "./clerk-bridge";
-import { COOKIE_PREFIX, getAuth } from "./server";
+import { COOKIE_PREFIX } from "./hosts";
+import { getAuth } from "./server";
 
 /** The session behind our own cookie or bearer token. No token: no database read. */
 async function findSession(headers: Headers, auth = getAuth()) {

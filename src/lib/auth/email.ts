@@ -60,12 +60,22 @@ function copyFor(headers: Headers | undefined) {
   return COPY[pickLanguage(accepted.split(",").map((tag) => tag.split(";")[0]))];
 }
 
+/** The limit on emails to one address. */
+export function emailLimiter(to: string) {
+  return {
+    limiter: getSlidingWindowRateLimit("auth-email", EMAILS_PER_HOUR, "1 h"),
+    key: createHash("sha256").update(to).digest("hex"),
+    limit: EMAILS_PER_HOUR,
+    window: "1 h",
+  };
+}
+
 // Resend's REST API: one call, so no SDK.
 async function send(to: string, subject: string, text: string) {
   // Better Auth's own limits are per IP: this one stops many of them flooding one inbox.
   // It logs the error and answers as usual, so it doesn't reveal who has an account.
-  const inbox = createHash("sha256").update(to).digest("hex");
-  const limit = await getSlidingWindowRateLimit("auth-email", EMAILS_PER_HOUR, "1 h")?.limit(inbox);
+  const { limiter, key: inbox } = emailLimiter(to);
+  const limit = await limiter?.limit(inbox);
   if (limit && !limit.success) throw new Error("Too many emails to one address this hour");
   const key = process.env.RESEND_API_KEY;
   if (!key) {

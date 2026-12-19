@@ -32,7 +32,7 @@ import {
   createMemoryTools,
   getUserMemoryBrief,
 } from "@/lib/memory/conversation-memory";
-import { getSessionEntitlements } from "@/lib/billing/entitlements";
+import { getSessionEntitlements, maxResponseSources } from "@/lib/billing/entitlements";
 import {
   recordBillingUsage,
   setBillingUsageSnapshot,
@@ -89,8 +89,6 @@ const V6_ON_CHUNK_TYPES = new Set([
   "raw",
 ]);
 const DEFAULT_MAX_OUTPUT_TOKENS = 6000;
-const DEFAULT_MAX_RESPONSE_SOURCES = 50;
-const DEFAULT_FREE_MAX_RESPONSE_SOURCES = 10;
 const MAX_RETRIEVAL_CALLS = 2;
 
 const getPositiveInt = (value: string | undefined, fallback: number): number => {
@@ -102,14 +100,6 @@ const CHAT_MODEL = process.env.CHAT_MODEL ?? "deepseek/deepseek-v4.1-flash";
 const MAX_OUTPUT_TOKENS = getPositiveInt(
   process.env.CHAT_MAX_OUTPUT_TOKENS,
   DEFAULT_MAX_OUTPUT_TOKENS
-);
-const MAX_RESPONSE_SOURCES = getPositiveInt(
-  process.env.CHAT_MAX_RESPONSE_SOURCES,
-  DEFAULT_MAX_RESPONSE_SOURCES
-);
-const FREE_MAX_RESPONSE_SOURCES = getPositiveInt(
-  process.env.SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES,
-  DEFAULT_FREE_MAX_RESPONSE_SOURCES
 );
 
 export async function POST(req: Request) {
@@ -151,10 +141,7 @@ export async function POST(req: Request) {
     getSessionEntitlements(userId)
   );
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
-  // Free and guest answers show at most FREE_MAX_RESPONSE_SOURCES sources in total, across every retrieval in the turn.
-  const maxResponseSources = entitlements.isPro
-    ? MAX_RESPONSE_SOURCES
-    : Math.min(MAX_RESPONSE_SOURCES, FREE_MAX_RESPONSE_SOURCES);
+  const maxSources = maxResponseSources(entitlements.isPro);
   // "Super" (every namespace) is a signed-in feature; guests stay on the standard set.
   const sources =
     entitlements.plan === "guest"
@@ -217,7 +204,7 @@ export async function POST(req: Request) {
   const hasFixedChunks =
     Array.isArray(fixedChunks) && fixedChunks.length > 0;
   const validatedFixedChunks: SourceChunk[] = hasFixedChunks
-    ? fitFixedChunks(fixedChunks.slice(0, maxResponseSources))
+    ? fitFixedChunks(fixedChunks.slice(0, maxSources))
     : [];
 
   // Chunks injected into the user message: only the fixed-chunks regenerate
@@ -466,7 +453,7 @@ export async function POST(req: Request) {
     }
   }
   const history = buildChatHistory(earlierMessages);
-  const answerSources = createAnswerSources(history, maxResponseSources);
+  const answerSources = createAnswerSources(history, maxSources);
 
   // ── 6. Build (optionally) RAG-augmented message ───────────────────────────
   // Verses the user names ("Zac 9:9-11", or "dal 9 all'11" after "Zaccaria 9")
@@ -481,7 +468,7 @@ export async function POST(req: Request) {
         store: getVerseStore(),
       })
     );
-    initialChunks = preloaded.slice(0, maxResponseSources);
+    initialChunks = preloaded.slice(0, maxSources);
   }
   answerSources.add(initialChunks);
 
@@ -519,7 +506,7 @@ export async function POST(req: Request) {
         sources,
         topK: effectiveTopK,
         initialChunks,
-        maxChunks: maxResponseSources,
+        maxChunks: maxSources,
         // semantic_search calls per turn: one for free/guest. Specific scripture/talk lookups
         // always run; parallel calls split the source cap (see claimChunks).
         maxRetrievalCalls: entitlements.isPro ? MAX_RETRIEVAL_CALLS : 1,

@@ -507,6 +507,7 @@ void (async () => {
         },
       }),
     });
+    delete require.cache[require.resolve("@/lib/billing/limits")]; // loaded above with the real one
     const { POST: verify } = await import("@/app/api/billing/play/verify/route");
     const post = () =>
       verify(new Request("https://chatlds.it", { method: "POST", body: '{"purchaseToken":"missing"}' }));
