@@ -1,0 +1,169 @@
+/**
+ * Who may use Better Auth's /admin/* endpoints (the chatlds-admin app calls them): role
+ * `admin`, in a browser session that gave a TOTP code. Better Auth itself asks for the code
+ * only after a password; Google, an emailed code and the Clerk bridge would go around it, so
+ * the session remembers when (`twoFactorAt`) and the guard wants it recent.
+ */
+import type { BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { admin, twoFactor } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { z } from "zod";
+import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { logEvent, type SaveEvent } from "./events";
+
+// No create, delete, update or set-password: deleting has to go through deleteAccount(),
+// which cancels what they pay for and wipes their data.
+const ac = createAccessControl({
+  user: ["list", "get", "ban", "set-role", "impersonate"],
+  session: ["list", "revoke"],
+});
+
+/** How long a code opens the admin endpoints, so a stolen cookie doesn't for 90 days. */
+const CODE_LASTS_MS = 12 * 60 * 60 * 1000;
+
+/** No date, a broken one or one in the future (but for a clock a minute off) is not recent. */
+function isRecent(at: Date | null | undefined) {
+  const age = at ? Date.now() - new Date(at).getTime() : NaN;
+  return age >= -60_000 && age <= CODE_LASTS_MS;
+}
+
+const VERIFY = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+const isGuarded = (path = "") =>
+  (path.startsWith("/admin/") && path !== "/admin/stop-impersonating") ||
+  path.startsWith("/two-factor/");
+
+const adminGuard = (save?: SaveEvent) =>
+  ({
+    id: "chatlds-admin-guard",
+    schema: {
+      session: { fields: { twoFactorAt: { type: "date", required: false, input: false } } },
+    },
+    // Ours, next to the plugin's own: under /admin/, so behind the same guard.
+    endpoints: {
+      adminUserLimits: createAuthEndpoint(
+        "/admin/user-limits",
+        { method: "GET", query: z.object({ userId: z.string() }) },
+        async (ctx) => {
+          const user = await ctx.context.internalAdapter.findUserById(ctx.query.userId);
+          if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+          return ctx.json(await userLimits(user));
+        }
+      ),
+      adminUsersNearLimit: createAuthEndpoint(
+        "/admin/users-near-limit",
+        { method: "GET", query: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }) },
+        async (ctx) => ctx.json({ users: await usersNearLimit(ctx.query.percent) })
+      ),
+    },
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) => isGuarded(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            const headers = ctx.headers ?? ctx.request?.headers;
+            // The bearer plugin swaps the session after this hook has looked at the cookie's.
+            const session = headers?.has("authorization")
+              ? null
+              : await getSessionFromCtx(ctx, { disableRefresh: true });
+            const verifies = VERIFY.includes(ctx.path);
+            if (!session) {
+              // The second step of a password sign-in: the plugin checks its own cookie.
+              if (verifies && !headers?.has("authorization")) return;
+              throw new APIError("UNAUTHORIZED", { code: "UNAUTHORIZED", message: "Sign in first" });
+            }
+            const { id, role, banned, twoFactorEnabled } = session.user as typeof session.user & {
+              role?: string | null;
+              banned?: boolean | null;
+              twoFactorEnabled?: boolean | null;
+            };
+            const refuse = async (status: "FORBIDDEN" | "TOO_MANY_REQUESTS", code: string, message: string) => {
+              await logEvent(
+                headers,
+                { type: "admin-refused", outcome: "blocked", reason: code, userId: id, path: ctx.path },
+                save
+              );
+              throw new APIError(status, { code, message });
+            };
+
+            // A ban ends the sessions; this is for one set by hand in the database.
+            if (banned) await refuse("FORBIDDEN", "BANNED_USER", "This account is banned");
+            if (verifies) {
+              // With a session the plugin counts no wrong codes, so they could all be tried.
+              const limit = await getSlidingWindowRateLimit("auth-totp", 5, "15 m")?.limit(id);
+              if (limit && !limit.success) await refuse("TOO_MANY_REQUESTS", "TOO_MANY_ATTEMPTS", "Try again later");
+              return;
+            }
+            // Others can't turn it on: the apps have no screen for the code.
+            const isEnable = ctx.path === "/two-factor/enable";
+            if ((isEnable || ctx.path.startsWith("/admin/")) && !role?.split(",").includes("admin")) {
+              await refuse("FORBIDDEN", "ADMIN_ONLY", "Admins only");
+            }
+            if (isEnable && !twoFactorEnabled) return;
+            if (!twoFactorEnabled) {
+              await refuse("FORBIDDEN", "TWO_FACTOR_NOT_ENABLED", "Turn on two-factor sign-in first");
+            }
+            const { twoFactorAt } = session.session as { twoFactorAt?: Date | null };
+            if (!isRecent(twoFactorAt)) {
+              await refuse("FORBIDDEN", "TWO_FACTOR_REQUIRED", "Enter a code from your authenticator app");
+            }
+          }),
+        },
+        {
+          // For the hook below: afterwards there is no session left to read.
+          matcher: (ctx) => ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            await getSessionFromCtx(ctx, { disableRefresh: true });
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) => VERIFY.includes(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned, newSession, internalAdapter } = ctx.context;
+            if (isAPIError(returned)) return;
+            // The first code ever replaces the session, and the answer still names the old one.
+            const token = newSession?.session.token ?? (returned as { token?: string } | undefined)?.token;
+            if (token) await internalAdapter.updateSession(token, { twoFactorAt: new Date() });
+          }),
+        },
+        {
+          // A new password: every session of theirs gives a code again (a reset by email ends
+          // them all). Signing out deletes the session, but as someone else it would leave the
+          // admin's own behind.
+          matcher: (ctx) => ctx.path === "/change-password" || ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned, session, adapter } = ctx.context;
+            if (isAPIError(returned) || !session) return;
+            const admin = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+            const userId = ctx.path === "/sign-out" ? admin : session.user.id;
+            if (!userId) return;
+            await adapter.updateMany({
+              model: "session",
+              where: [{ field: "userId", value: userId }],
+              update: { twoFactorAt: null },
+            });
+          }),
+        },
+      ],
+    },
+  }) satisfies BetterAuthPlugin;
+
+export const adminPlugins = (save?: SaveEvent) =>
+  [
+    admin({
+      ac,
+      roles: {
+        admin: ac.newRole({
+          user: ["list", "get", "ban", "set-role", "impersonate"],
+          session: ["list", "revoke"],
+        }),
+        user: ac.newRole({ user: [], session: [] }),
+      },
+    }),
+    // TOTP only: no codes by email, and turning it on or off takes the account's password.
+    twoFactor({ issuer: "ChatLDS" }),
+    adminGuard(save),
+  ] as const;

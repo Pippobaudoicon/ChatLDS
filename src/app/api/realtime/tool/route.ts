@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
-import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { planKey, planLimiter } from "@/lib/billing/limits";
 import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { REALTIME_VOICE_ENABLED } from "@/lib/realtime/config";
 import { runVoiceSemanticSearch } from "@/lib/realtime/voice";
@@ -15,13 +15,9 @@ export async function POST(req: Request) {
   if (isGuestId(userId)) return new Response("Voice requires an account", { status: 403 });
   // Same per-plan bucket as /api/search, so voice cannot double the allowance.
   const entitlements = await getSessionEntitlements(userId);
-  const rateLimit = getSlidingWindowRateLimit(
-    `search:${entitlements.plan}`,
-    entitlements.limits.searchRequests,
-    entitlements.limits.window
-  );
+  const rateLimit = planLimiter("search", entitlements);
   if (rateLimit) {
-    const result = await rateLimit.limit(`search:${entitlements.plan}:${userId}`);
+    const result = await rateLimit.limit(planKey("search", entitlements, userId));
     if (!result.success) {
       return Response.json(
         {

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { ADMIN_ORIGIN } from './src/lib/auth/hosts';
 
 const nextConfig: NextConfig = {
   env: {
@@ -19,6 +20,20 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // The admin app calls Better Auth from the browser, with the session cookie.
+      ...(ADMIN_ORIGIN
+        ? [
+            {
+              source: "/api/auth/:path*",
+              headers: [
+                { key: "Access-Control-Allow-Origin", value: ADMIN_ORIGIN },
+                { key: "Access-Control-Allow-Credentials", value: "true" },
+                { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
+                { key: "Access-Control-Allow-Headers", value: "content-type" },
+              ],
+            },
+          ]
+        : []),
       {
         source: "/(.*)",
         headers: [

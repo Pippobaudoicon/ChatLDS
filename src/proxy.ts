@@ -8,7 +8,7 @@ import {
   guestIdFromCookie,
 } from "@/lib/auth/guest";
 import { REMEMBER_COOKIE } from "@/lib/auth/remember";
-import { COOKIE_PREFIX } from "@/lib/auth/server";
+import { COOKIE_PREFIX } from "@/lib/auth/hosts";
 import { sessionUserId } from "@/lib/auth/user";
 
 // Auth is checked where the data is (each page and route calls getViewer() or

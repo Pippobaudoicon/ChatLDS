@@ -4,7 +4,7 @@
  *
  * It closes by itself on CLERK_BRIDGE_UNTIL (an ISO date, 30 days after the cutover;
  * unset = open). Then delete: this file, remember.ts, /api/auth/clerk, the clerkUserId()
- * fallback in user.ts, onPasswordReset and hooks in server.ts, clerkMiddleware in proxy.ts, the
+ * fallback in user.ts, onPasswordReset and the Clerk half of hooks in server.ts, clerkMiddleware in proxy.ts, the
  * Clerk call in delete-account.ts, scripts/db/import-clerk-users.ts and @clerk/nextjs.
  */
 import { auth, clerkClient, type ClerkMiddlewareAuth, type User } from "@clerk/nextjs/server";
@@ -59,6 +59,20 @@ export async function endClerkAccess(userId: string) {
   };
   for (const r of await Promise.allSettled([endSessions(), forgetAllRemembered(userId)])) {
     if (r.status === "rejected") console.error("[bridge] ending Clerk access failed", userId, r.reason);
+  }
+}
+
+/**
+ * An admin's ban, or its end, in Clerk too: our own only stops our sessions, and the iPhone app
+ * and older Android ones still sign in there. A failure is logged: the ban here holds.
+ */
+export async function setClerkBan(userId: string, banned: boolean) {
+  if (bridgeClosed() || !userId.startsWith("user_")) return;
+  try {
+    const { users } = await clerkClient();
+    await (banned ? users.banUser(userId) : users.unbanUser(userId));
+  } catch (err) {
+    console.error(`[bridge] ${banned ? "ban" : "unban"} failed in Clerk, do it there by hand`, userId, err);
   }
 }
 

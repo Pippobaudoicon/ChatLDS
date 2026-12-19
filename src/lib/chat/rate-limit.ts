@@ -1,6 +1,7 @@
 import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
 import type { Ratelimit } from "@upstash/ratelimit";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
+import { planKey, planLimiter } from "@/lib/billing/limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 
 // Plan-aware chat rate limit for POST /api/chat.
@@ -11,15 +12,11 @@ export type ChatRateLimitResult = Awaited<ReturnType<Ratelimit["limit"]>>;
 
 /** The plan's chat limiter, or null when Redis is not configured. */
 export function getChatRateLimiter(entitlements: BillingEntitlements) {
-  const rateLimit = getSlidingWindowRateLimit(
-    `chat:${entitlements.plan}`,
-    entitlements.limits.chatRequests,
-    entitlements.limits.window
-  );
+  const rateLimit = planLimiter("chat", entitlements);
   if (!rateLimit) return null;
 
   return async (req: Request, userId: string): Promise<ChatRateLimitResult> => {
-    const result = await rateLimit.limit(`chat:${entitlements.plan}:${userId}`);
+    const result = await rateLimit.limit(planKey("chat", entitlements, userId));
     // Clearing the guest cookie mints a fresh quota, so guests are also
     // capped per IP (loose, to tolerate shared/NAT networks).
     const ip = req.headers.get(CLIENT_IP_HEADER)?.split(",")[0]?.trim();

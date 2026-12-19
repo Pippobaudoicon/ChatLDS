@@ -101,6 +101,12 @@ export default function PrivacyPolicyPage() {
               we email you are stored as a hash and expire after ten minutes.
             </p>
             <p className={P}>
+              To protect accounts and find abuse, we keep a log of sign-ins,
+              sign-outs, password and security changes, and refused attempts:
+              the account, IP address, approximate location (country and city),
+              browser or app name, date, and result. Only we can see it.
+            </p>
+            <p className={P}>
               Until the move from our previous sign-in provider,{" "}
               <strong className={B}>Clerk</strong>, is complete, Clerk also holds
               the account details of people who signed up through it.
@@ -416,6 +422,12 @@ export default function PrivacyPolicyPage() {
                 Deleting a conversation removes its messages and the feedback
                 on it. It does not automatically remove what was already
                 summarized into your memory; deleting your account does.
+              </li>
+              <li>
+                The sign-in log is kept for 90 days and deleted with your
+                account. Failed, refused, or challenged attempts are kept for
+                180 days; after you delete your account they are no longer
+                linked to it.
               </li>
               <li>
                 Guest chats are not currently deleted automatically. Contact us

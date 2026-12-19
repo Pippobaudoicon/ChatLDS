@@ -1,7 +1,7 @@
 "use client";
 
 import { sentinelClient } from "@better-auth/infra/client";
-import { emailOTPClient } from "better-auth/client/plugins";
+import { emailOTPClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 // Public by design: it names our app to Google. Unset = no Google sign-in.
@@ -12,6 +12,7 @@ export const authClient = createAuthClient({
   sessionOptions: { refetchOnWindowFocus: false },
   plugins: [
     emailOTPClient(),
+    twoFactorClient(),
     // Solves the challenge a dev server may ask for. NOT inert otherwise: on every page load
     // it sends a device fingerprint and the URL to Better Auth Inc. (kv.better-auth.com).
     // Never set the flag on Production; unset, the build leaves this code out.

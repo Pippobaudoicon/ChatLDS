@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.12.154
+
+Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.chatlds.it).
+
+- **Admin endpoints** (`/api/auth/admin/*`): list users and sessions, ban, unban, end sessions, set
+  role, impersonate. Only for role `admin`, in a browser session that gave a TOTP code in the last 12
+  hours: Google, an emailed code and the Clerk bridge don't ask for one, so being enrolled is not
+  enough. A new password asks for the code again. Banning
+  someone also bans them in Clerk while the bridge is open. Deleting users is left out on purpose:
+  it must go through `deleteAccount()`.
+- **Two-factor sign-in** (TOTP), for admins only. `/sign-in` asks for the code after the password.
+- **Limits per person** for admins: `GET /api/auth/admin/user-limits?userId=` (plan, and each limit
+  with maximum, used, window and reset) and `GET /api/auth/admin/users-near-limit?percent=80`. They
+  read the app's own counters and never change them.
+- **`pnpm run db:make-admin -- <email> [--write]`** makes the first admin.
+- **Sign-in log:** `auth_events` (90 days) and `security_events` (what was refused or challenged, 180
+  days), with IP address, country, city and device. A failed write never stops a sign-in. New daily
+  cron `/api/cron/auth-events` deletes the old rows. Privacy policy updated.
+- **Session cookie for all of chatlds.it**, so the admin app gets it. On dev it is now called
+  `chatlds-dev.*`, or it would clash with production's: everyone on dev.chatlds.it signs in once more.
+  Nobody is signed out on chatlds.it.
+- `scripts/db/admin-reader.sql`: read-only Postgres role for the admin app, without secrets or chat
+  texts. Can run again.
+- Migration `0017_admin_and_auth_events.sql`, applied on dev only. **On production apply it first,
+  check it, then deploy: without it nobody can sign in. The old version works with it applied.**
+- Apps: no change needed, `docs/MOBILE.md` updated.
+
 ## 0.12.153
 
 - Account deletion: when only the last step fails (deleting the user in Clerk), `DELETE /api/account` now answers `204` and logs the user id to delete by hand. Before it answered `502` with the data and the session already gone, so the app said the deletion failed and a retry got `401`. `502` now always means the account and its data are still there. Apps need no change; `docs/MOBILE.md` updated.
