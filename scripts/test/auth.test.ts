@@ -37,7 +37,11 @@ const db: Record<string, Record<string, unknown>[]> = {
   verification: [],
 };
 const accessEnded: string[] = [];
-const auth = createAuth(memoryAdapter(db), async (userId) => void accessEnded.push(userId));
+const auth = createAuth(
+  memoryAdapter(db),
+  async (userId) => void accessEnded.push(userId),
+  async () => {} // the sign-in log: admin.test.ts
+);
 const ORIGIN = "https://chatlds.it";
 const call = (path: string, init: RequestInit = {}) =>
   auth.handler(

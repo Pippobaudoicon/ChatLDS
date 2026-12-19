@@ -1,0 +1,171 @@
+/**
+ * The sign-in log: every sign-in, sign-out, password, two-factor and admin action goes to
+ * `auth_events` (90 days), and what was refused or challenged also to `security_events`
+ * (180 days). It stays in our database. Logging never makes a request fail.
+ */
+import { lt } from "drizzle-orm";
+import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
+import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { getDb } from "@/lib/db";
+import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { CLIENT_IP_HEADER } from "./client-ip";
+import { authEvents, securityEvents } from "./schema";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+export type AuthEvent = Omit<typeof authEvents.$inferInsert, "id" | "createdAt">;
+export type SaveEvent = (event: AuthEvent) => Promise<unknown>;
+
+async function saveEvent(event: AuthEvent) {
+  const db = getDb();
+  const all = db.insert(authEvents).values(event);
+  if (event.outcome === "ok") return all;
+  return db.batch([all, db.insert(securityEvents).values(event)]);
+}
+
+/** Where a request comes from. Vercel sets these headers; locally only the user agent is there. */
+function origin(headers: Headers | undefined) {
+  const city = headers?.get("x-vercel-ip-city");
+  return {
+    ip: headers?.get(CLIENT_IP_HEADER),
+    country: headers?.get("x-vercel-ip-country"),
+    city: city && decodeURIComponent(city),
+    userAgent: headers?.get("user-agent")?.slice(0, 500),
+  };
+}
+
+// Only the code: the error itself holds the IP address.
+function notLogged(type: string, err: unknown) {
+  const { cause = err } = err as Error;
+  console.error("[auth] event not logged", type, (cause as { code?: string }).code ?? (cause as Error).name);
+}
+
+export async function logEvent(
+  headers: Headers | undefined,
+  event: Omit<AuthEvent, keyof ReturnType<typeof origin>>,
+  save: SaveEvent = saveEvent
+) {
+  try {
+    await save({ ...origin(headers), ...event });
+  } catch (err) {
+    notLogged(event.type, err);
+  }
+}
+
+// What is logged, by endpoint. NO_PATH is startSession(), which has no path: the Clerk bridge
+// and billing links.
+const NO_PATH = "/"; // what Better Auth calls it inside a hook
+const TYPES: Record<string, string> = {
+  "/sign-up/email": "sign-up",
+  "/sign-in/email": "sign-in",
+  "/sign-in/email-otp": "sign-in",
+  "/sign-in/social": "sign-in",
+  "/callback/:id": "sign-in",
+  [NO_PATH]: "sign-in",
+  "/sign-out": "sign-out",
+  "/email-otp/verify-email": "verify-email",
+  "/email-otp/reset-password": "reset-password",
+  "/revoke-session": "revoke-sessions",
+  "/revoke-sessions": "revoke-sessions",
+  "/revoke-other-sessions": "revoke-sessions",
+  "/two-factor/enable": "two-factor-enable",
+  "/two-factor/disable": "two-factor-disable",
+  "/two-factor/generate-backup-codes": "two-factor-backup-codes",
+  "/two-factor/verify-totp": "two-factor",
+  "/two-factor/verify-backup-code": "two-factor",
+  "/admin/ban-user": "admin-ban",
+  "/admin/unban-user": "admin-unban",
+  "/admin/set-role": "admin-set-role",
+  "/admin/impersonate-user": "admin-impersonate",
+  "/admin/stop-impersonating": "admin-stop-impersonating",
+  "/admin/revoke-user-session": "admin-revoke-sessions",
+  "/admin/revoke-user-sessions": "admin-revoke-sessions",
+};
+
+/** The event a finished request makes, if any. */
+async function eventOf(ctx: HookEndpointContext) {
+  const { returned, newSession, session, internalAdapter } = ctx.context;
+  const path = ctx.path ?? NO_PATH;
+  const type = TYPES[path];
+  const body = (ctx.body ?? {}) as { email?: unknown; userId?: unknown };
+  const answer = returned as { twoFactorRedirect?: boolean; user?: { id: string } } | undefined;
+  const error = isAPIError(returned) && returned.statusCode >= 400 ? returned : null;
+  // Without a session: Google's page was only asked for (the sign-in is the callback), or
+  // another endpoint without a path.
+  if ((path === "/sign-in/social" && !error) || path === NO_PATH) {
+    if (!newSession) return null;
+  }
+
+  const isAdminAction = type.startsWith("admin-");
+  let userId = (isAdminAction ? session : (newSession ?? session))?.user.id;
+  if (!userId && typeof body.email === "string") {
+    userId = (await internalAdapter.findUserByEmail(body.email.toLowerCase()))?.user.id;
+  }
+
+  let outcome = "ok";
+  let reason: string | undefined;
+  if (error) {
+    outcome = error.statusCode === 403 || error.statusCode === 429 ? "blocked" : "failed";
+    reason = error.body?.code ?? String(error.statusCode);
+  } else if (answer?.twoFactorRedirect) {
+    outcome = "challenged";
+    reason = "TWO_FACTOR";
+  } else if (path === "/callback/:id" && !newSession) {
+    outcome = "failed";
+    reason = "OAUTH";
+  } else if (type === "sign-up" && answer?.user?.id !== userId) {
+    // Better Auth answers a known email as if the account were new.
+    outcome = "failed";
+    reason = "EMAIL_EXISTS";
+  }
+  const targetUserId = isAdminAction && typeof body.userId === "string" ? body.userId : null;
+  return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : path };
+}
+
+/** Goes after every plugin that can still refuse or hold back a sign-in. */
+export const eventsPlugin = (save?: SaveEvent) =>
+  ({
+    id: "chatlds-events",
+    hooks: {
+      before: [
+        {
+          // Afterwards there is no session left to say who it was.
+          matcher: (ctx) => ctx.path === "/sign-out",
+          handler: createAuthMiddleware(async (ctx) => {
+            await getSessionFromCtx(ctx, { disableRefresh: true });
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) => (ctx.path ?? NO_PATH) in TYPES,
+          handler: createAuthMiddleware(async (ctx) => {
+            const event = await eventOf(ctx).catch((err) => notLogged(ctx.path, err));
+            if (event) await logEvent(ctx.headers ?? ctx.request?.headers, event, save);
+          }),
+        },
+      ],
+    },
+  }) satisfies BetterAuthPlugin;
+
+/**
+ * The rate limiter answers before any hook runs. One row a minute per address: a flood must
+ * not become a flood of writes.
+ */
+export async function logRateLimited(req: Request, save?: SaveEvent) {
+  const ip = req.headers.get(CLIENT_IP_HEADER) ?? "";
+  const first = await getSlidingWindowRateLimit("auth-log", 1, "1 m")?.limit(ip).catch(() => null);
+  if (!first?.success) return;
+  const path = new URL(req.url).pathname.replace(/^\/api\/auth/, "");
+  await logEvent(req.headers, { type: "rate-limit", outcome: "blocked", reason: "TOO_MANY_REQUESTS", path }, save);
+}
+
+/** Daily cron. */
+export async function deleteOldEvents(db = getDb()) {
+  const before = (days: number) => new Date(Date.now() - days * DAY);
+  const [auth, security] = await db.batch([
+    db.delete(authEvents).where(lt(authEvents.createdAt, before(90))),
+    db.delete(securityEvents).where(lt(securityEvents.createdAt, before(180))),
+  ]);
+  return { authEvents: auth.rowCount, securityEvents: security.rowCount };
+}

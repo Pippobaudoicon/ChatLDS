@@ -381,6 +381,8 @@ export const ita = {
       sendCode: "Invia il codice",
       codeTitle: "Controlla la tua email.",
       codeSent: "Se {email} è giusta, riceverai un codice di 6 cifre. Guarda anche nello spam.",
+      totpTitle: "Verifica in due passaggi.",
+      totpSubtitle: "Inserisci il codice di 6 cifre della tua app di autenticazione.",
       code: "Codice",
       codeHint: "6 cifre",
       confirm: "Conferma",

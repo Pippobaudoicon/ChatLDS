@@ -380,6 +380,8 @@ export const spa = {
       sendCode: "Enviar el código",
       codeTitle: "Revisa tu correo.",
       codeSent: "Si {email} es correcto, recibirás un código de 6 cifras. Mira también en el spam.",
+      totpTitle: "Verificación en dos pasos.",
+      totpSubtitle: "Escribe el código de 6 cifras de tu app de autenticación.",
       code: "Código",
       codeHint: "6 cifras",
       confirm: "Confirmar",

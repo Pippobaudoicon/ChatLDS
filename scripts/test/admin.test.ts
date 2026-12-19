@@ -1,0 +1,240 @@
+/**
+ * Admin endpoints, two-factor and the sign-in log: who is refused, what opens them, what is
+ * written. Better Auth runs for real on its in-memory adapter.
+ *
+ * Run: `pnpm run test:admin`
+ */
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { symmetricDecrypt } from "better-auth/crypto";
+import type { AuthEvent } from "@/lib/auth/events";
+import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { createAuth, startSession } from "@/lib/auth/server";
+import { captureConsole } from "./capture-console";
+
+let failures = 0;
+const check = (label: string, ok: boolean) => {
+  if (!ok) failures += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
+};
+
+process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
+for (const name of ["UPSTASH_REDIS_REST", "UPSTASH_KV_REST_API"]) delete process.env[`${name}_URL`];
+for (const name of ["RESEND_API_KEY", "BETTER_AUTH_API_KEY"]) delete process.env[name];
+
+const ADMIN_APP = "https://admin.chatlds.it";
+const db: Record<string, Record<string, unknown>[]> = {
+  user: [],
+  session: [],
+  account: [],
+  verification: [],
+  twoFactor: [],
+};
+const events: AuthEvent[] = [];
+const bans: string[] = [];
+const ended: string[] = [];
+let logFails = false;
+const auth = createAuth(
+  memoryAdapter(db),
+  async (id) => void ended.push(id),
+  async (event) => {
+    if (logFails) throw new Error("database down");
+    events.push(event);
+  },
+  ADMIN_APP,
+  async (id, banned) => void bans.push(`${id}:${banned}`)
+);
+
+const call = async (path: string, body?: object, headers: Record<string, string> = {}) => {
+  const res = await auth.handler(
+    new Request(`https://chatlds.it/api/auth${path}`, {
+      method: body ? "POST" : "GET",
+      body: body && JSON.stringify(body),
+      headers: {
+        host: "chatlds.it",
+        origin: ADMIN_APP,
+        "content-type": "application/json",
+        "x-vercel-forwarded-for": "203.0.113.7",
+        "x-vercel-ip-country": "IT",
+        "x-vercel-ip-city": "Forl%C3%AC",
+        "user-agent": "Test",
+        ...headers,
+      },
+    })
+  );
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
+};
+/** What a browser would send back: the last value of each name, without the expired ones. */
+const cookieOf = (headers: Headers) => {
+  const jar = new Map<string, string>();
+  for (const cookie of headers.getSetCookie()) {
+    if (/max-age=0/i.test(cookie)) continue;
+    const [pair] = cookie.split(";");
+    jar.set(pair.slice(0, pair.indexOf("=")), pair);
+  }
+  return [...jar.values()].join("; ");
+};
+/** Signed in without a password, as by Google, an emailed code or the Clerk bridge. */
+const sessionOf = async (id: string) => ({ cookie: cookieOf(await startSession(id, new Headers(), auth)) });
+const last = () => events.at(-1)!;
+
+void (async () => {
+  const { password } = await auth.$context;
+  for (const id of ["boss", "anna", "user_bob"]) {
+    const dates = { createdAt: new Date(), updatedAt: new Date() };
+    const email = `${id}@example.com`;
+    db.user.push({ id, name: id, email, emailVerified: true, role: id === "boss" ? "admin" : "user", ...dates });
+    const hash = await password.hash(`${id} password`);
+    db.account.push({ id: `${id}:c`, userId: id, providerId: "credential", accountId: id, password: hash, ...dates });
+  }
+
+  // Refused.
+  const list = (headers?: Record<string, string>) => call("/admin/list-users?limit=10", undefined, headers);
+  const anna = await sessionOf("anna");
+  let boss = await sessionOf("boss");
+  check("nobody signed in → 401", (await list()).status === 401);
+  const refused = await list(anna);
+  check(
+    "not an admin → 403, and logged with who and from where",
+    refused.status === 403 &&
+      refused.json.code === "ADMIN_ONLY" &&
+      last().type === "admin-refused" &&
+      last().outcome === "blocked" &&
+      last().userId === "anna" &&
+      last().ip === "203.0.113.7" &&
+      last().country === "IT" &&
+      last().city === "Forlì" &&
+      last().userAgent === "Test" &&
+      last().path === "/admin/list-users"
+  );
+  const noTotp = await list(boss);
+  check("admin without two-factor → 403", noTotp.status === 403 && noTotp.json.code === "TWO_FACTOR_NOT_ENABLED");
+  check(
+    "only admins can turn two-factor on",
+    (await call("/two-factor/enable", { password: "anna password" }, anna)).json.code === "ADMIN_ONLY"
+  );
+
+  // Turning it on.
+  await call("/two-factor/enable", { password: "boss password" }, boss);
+  const secret = await symmetricDecrypt({
+    key: process.env.BETTER_AUTH_SECRET!,
+    data: db.twoFactor[0].secret as string,
+  });
+  const code = async () => (await auth.api.generateTOTP({ body: { secret } })).code;
+  check("turned on but no code given yet → still refused", (await list(boss)).status === 403);
+  const wrong = await call("/two-factor/verify-totp", { code: "000000" }, boss);
+  check("wrong code → 401, logged", wrong.status === 401 && last().type === "two-factor" && last().userId === "boss");
+  const verified = await call("/two-factor/verify-totp", { code: await code() }, boss);
+  boss = { cookie: cookieOf(verified.headers) };
+  const listed = await list(boss);
+  check("after the first code → the list", listed.status === 200 && listed.json.users.length === 3);
+  const bearer = verified.headers.get("set-auth-token")!;
+  check("never with a bearer token", (await list({ authorization: `Bearer ${bearer}` })).status === 401);
+
+  // Enrolled is not enough: this session has given no code.
+  const other = await sessionOf("boss");
+  check("another session of the admin, without a code → 403", (await list(other)).json.code === "TWO_FACTOR_REQUIRED");
+  check(
+    "nor can it read the secret, make backup codes or turn two-factor off",
+    (
+      await Promise.all(
+        ["get-totp-uri", "generate-backup-codes", "disable"].map((path) =>
+          call(`/two-factor/${path}`, { password: "boss password" }, other)
+        )
+      )
+    ).every(({ json }) => json.code === "TWO_FACTOR_REQUIRED")
+  );
+  const selfMade = await call("/update-session", { twoFactorAt: new Date() }, other);
+  check("nor mark itself", selfMade.status !== 200 && (await list(other)).status === 403);
+  await call("/two-factor/verify-totp", { code: await code() }, other);
+  check("with a code it opens", (await list(other)).status === 200);
+
+  // Password sign-in asks for the code first.
+  const signIn = (id: string, pass = `${id} password`) =>
+    call("/sign-in/email", { email: `${id}@example.com`, password: pass });
+  const half = await signIn("boss");
+  check(
+    "password sign-in of an admin waits for the code, logged as challenged",
+    half.json.twoFactorRedirect === true && last().outcome === "challenged" && last().userId === "boss"
+  );
+  const full = await call("/two-factor/verify-totp", { code: await code() }, { cookie: cookieOf(half.headers) });
+  check("then the code signs in and opens the admin", (await list({ cookie: cookieOf(full.headers) })).status === 200);
+
+  // The log of ordinary sign-ins.
+  const ok = await signIn("anna");
+  check("sign-in logged", ok.status === 200 && last().type === "sign-in" && last().outcome === "ok" && last().userId === "anna");
+  await signIn("anna", "wrong");
+  check("wrong password logged, with whose", last().outcome === "failed" && last().reason === "INVALID_EMAIL_OR_PASSWORD" && last().userId === "anna");
+  await call("/sign-out", {}, { cookie: cookieOf(ok.headers) });
+  check("sign-out logged, with whose", last().type === "sign-out" && last().userId === "anna");
+  await sessionOf("anna");
+  check("a session through the Clerk bridge logged", last().type === "sign-in" && last().userId === "anna");
+  await captureConsole(() => call("/sign-up/email", { email: "anna@example.com", password: "whatever1", name: "" }));
+  check("sign-up with a known email logged as failed", last().type === "sign-up" && last().reason === "EMAIL_EXISTS");
+  logFails = true;
+  const { result: unlogged, logged } = await captureConsole(() => signIn("anna"));
+  logFails = false;
+  check("when the log fails, sign-in works", unlogged.status === 200 && logged.length === 1);
+
+  // What an admin does.
+  const bob = await sessionOf("user_bob");
+  const ban = await call("/admin/ban-user", { userId: "user_bob", banReason: "spam" }, boss);
+  check(
+    "ban: signed out here, banned in Clerk, logged with who and whom",
+    ban.status === 200 &&
+      !db.session.some((s) => s.userId === "user_bob") &&
+      (await call("/get-session", undefined, bob)).json === null &&
+      bans.join() === "user_bob:true" &&
+      last().type === "admin-ban" &&
+      last().userId === "boss" &&
+      last().targetUserId === "user_bob"
+  );
+  check("a banned user can't sign in", (await signIn("user_bob")).status === 403 && last().outcome === "blocked");
+  await call("/admin/unban-user", { userId: "user_bob" }, boss);
+  check("unban", (await signIn("user_bob")).status === 200 && bans.at(-1) === "user_bob:false");
+  await call("/admin/revoke-user-sessions", { userId: "user_bob" }, boss);
+  check("revoking sessions reaches Clerk", ended.join() === "user_bob" && !db.session.some((s) => s.userId === "user_bob"));
+  check(
+    "deleting a user or setting a password is not for this API",
+    (await call("/admin/remove-user", { userId: "anna" }, boss)).status === 403 &&
+      (await call("/admin/set-user-password", { userId: "anna", newPassword: "12345678" }, boss)).status === 403
+  );
+  const posing = await call("/admin/impersonate-user", { userId: "anna" }, boss);
+  const asAnna = { cookie: cookieOf(posing.headers) };
+  const logged1 = last();
+  check(
+    "impersonation: the user's rights only, and back",
+    posing.status === 200 &&
+      logged1.userId === "boss" &&
+      logged1.targetUserId === "anna" &&
+      (await list(asAnna)).json.code === "ADMIN_ONLY" &&
+      (await call("/admin/stop-impersonating", {}, asAnna)).json.user.id === "boss"
+  );
+  await call("/admin/set-role", { userId: "anna", role: "admin" }, boss);
+  check("set role", db.user.find((u) => u.id === "anna")!.role === "admin");
+
+  // The cookie shared with the admin app.
+  const set = ok.headers.getSetCookie().filter((c) => c.includes("session_token="));
+  check(
+    "the session cookie is for all of chatlds.it, and the old one of this host is removed",
+    set.length === 2 &&
+      /Domain=chatlds\.it/i.test(set[0]) &&
+      /Max-Age=7776000/i.test(set[0]) &&
+      /Max-Age=0/i.test(set[1]) &&
+      !/Domain/i.test(set[1])
+  );
+  const plain = createAuth(memoryAdapter(db), undefined, async () => {}, null);
+  const own = await startSession("anna", new Headers(), plain);
+  check("previews and next dev keep the cookie on their host", !own.getSetCookie().some((c) => /Domain/i.test(c)));
+  check(
+    "sign-in may go back to the admin app, only where there is one",
+    safeRedirect(`${ADMIN_APP}/users?x=1`, ADMIN_APP) === `${ADMIN_APP}/users?x=1` &&
+      safeRedirect(`${ADMIN_APP}.evil.com/`, ADMIN_APP) === "/chat" &&
+      safeRedirect(`${ADMIN_APP}/`, null) === "/chat"
+  );
+
+  if (failures > 0) {
+    console.error(`\n${failures} failure(s)`);
+    process.exit(1);
+  }
+})();
