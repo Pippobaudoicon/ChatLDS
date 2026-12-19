@@ -17,12 +17,12 @@ or major user flows, update `docs/PROJECT_INFO.md` in the same change.
 For each change, update version of the project in `package.json` (by third decimal) and add a changelog entry in `CHANGELOG.md`.
 
 If any change would impact the native apps (`../chatlds-app`, SwiftUI/Compose), make sure to update the relevant mobile docs in `docs/MOBILE.md` and add a changelog entry in `CHANGELOG.md, and update the related mobile code in `chatlds-app` in the same change if needed. 
-EXAMPLE: the apps' hand-copied models are a subset of `rag-chat/src/lib/types.ts` +
+EXAMPLE: the apps' hand-copied models are a subset of `ChatLDS/src/lib/types.ts` +
 `src/lib/api/validation.ts`. If the API contract changes server-side, update it.
 
 Also keep the Obsidian project wiki updated in
 `/Users/lopiparo/Documents/Work/LDS/chatlds-wiki`. Treat it as the main narrative
-and operational source of truth for `rag-chat`, `lds-scraper`, corpus contracts,
+and operational source of truth for ChatLDS web, `lds-scraper`, corpus contracts,
 runbooks, decisions, and agent context. When behavior, architecture, APIs,
 integrations, environment variables, source namespaces, corpus schemas, vector-index
 contracts, validation commands, or major workflows change, update the relevant

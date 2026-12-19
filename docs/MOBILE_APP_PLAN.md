@@ -106,7 +106,7 @@ flowchart LR
     UI["Native chat UI"] --> T["useChat + DefaultChatTransport\n(expo/fetch, Bearer)"]
     A["Clerk Expo SDK\n(tokenCache → SecureStore)"]
   end
-  subgraph server [rag-chat · unchanged]
+  subgraph server [ChatLDS web · unchanged]
     MW["proxy.ts · clerkMiddleware"] --> API["Route Handlers\n/api/conversations, /api/chat, …"]
     API --> RAG["RAG · Qdrant · Voyage · AI Gateway"]
     API --> DB["Neon · Redis"]
@@ -190,8 +190,8 @@ Do not surface the web Stripe/Clerk checkout inside a store build.
 
 ## Location & repo hygiene
 
-`chatlds-mobile` is a **sibling** of `rag-chat`, its own project/git repo — kept
-out of `rag-chat` so Vercel never bundles RN deps or `ios/`/`android/` into the
+`chatlds-mobile` is a **sibling** of ChatLDS web, its own project/git repo — kept
+out of ChatLDS web so Vercel never bundles RN deps or `ios/`/`android/` into the
 Next deploy. This plan lives with the backend because it is the product plan and
 references the exact API contracts above.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.152
+
+- Dropped the old name "rag-chat" (product and repo are ChatLDS): package name `chatlds`, GitHub URLs, docs, comments, `.env.example` header, Grafana dashboard title/tag (`chatlds`). No runtime change. DB tables (`rag_*`) and the Redis `rag:` prefix keep their names on purpose. Mobile apps unaffected (comments only).
+
 ## 0.12.151
 
 - **Privacy fix:** the Better Auth Sentinel browser client (since 0.12.147) was in every build,
