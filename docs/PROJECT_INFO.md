@@ -863,7 +863,11 @@ Notes:
 - `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
   `src/lib/auth/server.ts`: `dash()` with activity tracking + `sentinel()` detections; Preview and
   Development only, never Production: unset = plugins off and the `auth_users.last_active_at`
-  column (migration `0016`, applied on dev only) is not in the schema)
+  column (migration `0016`) is not in the schema)
+- `NEXT_PUBLIC_BETTER_AUTH_SENTINEL` (`1` adds `sentinelClient()` in `src/lib/auth/client.ts`,
+  which solves the challenge `sentinel()` may ask for. It also sends a device fingerprint and the
+  page URL to Better Auth Inc. on every page load, so Preview and Development only, never
+  Production: unset = the code is not in the build)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
   button is hidden)

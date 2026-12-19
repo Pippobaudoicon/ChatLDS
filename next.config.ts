@@ -1,7 +1,11 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  env: { REALTIME_MODEL: process.env.REALTIME_MODEL || "openai/gpt-realtime-mini" },
+  env: {
+    REALTIME_MODEL: process.env.REALTIME_MODEL || "openai/gpt-realtime-mini",
+    // Always inlined, also when unset, so the build drops the Sentinel client (lib/auth/client.ts).
+    NEXT_PUBLIC_BETTER_AUTH_SENTINEL: process.env.NEXT_PUBLIC_BETTER_AUTH_SENTINEL || "",
+  },
   serverExternalPackages: ["mermaid"],
   experimental: {
     optimizeCss: true,
