@@ -10,8 +10,15 @@ export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 export const authClient = createAuthClient({
   // A refetch on focus would show a signed-out visitor as "loading" again.
   sessionOptions: { refetchOnWindowFocus: false },
-  // sentinelClient only solves the challenge a dev server may ask for; inert otherwise.
-  plugins: [emailOTPClient(), sentinelClient({ autoSolveChallenge: true })],
+  plugins: [
+    emailOTPClient(),
+    // Solves the challenge a dev server may ask for. NOT inert otherwise: on every page load
+    // it sends a device fingerprint and the URL to Better Auth Inc. (kv.better-auth.com).
+    // Never set the flag on Production; unset, the build leaves this code out.
+    ...(process.env.NEXT_PUBLIC_BETTER_AUTH_SENTINEL === "1"
+      ? [sentinelClient({ autoSolveChallenge: true })]
+      : []),
+  ],
 });
 
 /** The signed-in user in the browser. `user` is null for guests once loaded. */
