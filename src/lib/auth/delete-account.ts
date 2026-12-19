@@ -49,7 +49,9 @@ export async function deleteAccount(
   try {
     await (await clerk()).users.deleteUser(userId);
   } catch (err) {
-    // Already gone (retry) is success.
-    if ((err as { status?: number }).status !== 404) throw err;
+    // Not thrown: everything here is gone, the session too, so a retry could only get a 401.
+    if ((err as { status?: number }).status !== 404) {
+      console.error("[account] deleted here, but not in Clerk: delete it there by hand", userId, err);
+    }
   }
 }

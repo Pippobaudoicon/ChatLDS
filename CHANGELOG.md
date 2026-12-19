@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.153
+
+- Account deletion: when only the last step fails (deleting the user in Clerk), `DELETE /api/account` now answers `204` and logs the user id to delete by hand. Before it answered `502` with the data and the session already gone, so the app said the deletion failed and a retry got `401`. `502` now always means the account and its data are still there. Apps need no change; `docs/MOBILE.md` updated.
+
 ## 0.12.152
 
 - Dropped the old name "rag-chat" (product and repo are ChatLDS): package name `chatlds`, GitHub URLs, docs, comments, `.env.example` header, Grafana dashboard title/tag (`chatlds`). No runtime change. DB tables (`rag_*`) and the Redis `rag:` prefix keep their names on purpose. Mobile apps unaffected (comments only).

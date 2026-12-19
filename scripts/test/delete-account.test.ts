@@ -145,7 +145,10 @@ void (async () => {
   const gone = await run({ deleteError: 404 });
   check("Clerk 404 (retry) is success after the batch", gone.error === null && gone.calls.join(",") === "batch,delete:user_1");
   const fail = await run({ deleteError: 500 });
-  check("other Clerk errors propagate", fail.error !== null);
+  check(
+    "other Clerk errors don't fail a deletion already done",
+    fail.error === null && fail.calls.join(",") === "batch,delete:user_1"
+  );
 
   const play = [
     playRow("renewing"),
