@@ -170,7 +170,9 @@ Read this first before deep code exploration.
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
   - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
     takes the account's password. Turning it off, new backup codes and reading the secret need a
-    session that gave a code.
+    session that gave a code. The page is `/two-factor?redirect_url=` (signed-in admins only):
+    password, QR code and backup codes the first time, then a code (or a backup code) whenever the
+    last one is over 12 hours old; then back to `redirect_url` (the admin app).
   - A ban or its end is repeated in Clerk while the bridge is open (`setClerkBan()`).
   - The first admin: `pnpm run db:make-admin` (section 11). Better Auth's answers to the admin
     origin carry CORS headers (`next.config.ts`); `/sign-in?redirect_url=` accepts that origin.
@@ -1286,8 +1288,8 @@ Reference template: `.env.example`.
 - Admin: `pnpm run test:admin` runs the same way: who is refused, what opens the admin endpoints,
   what is logged, the shared cookie.
 - First admin: `pnpm run db:make-admin -- <email>` is a dry run (shows the database and the user);
-  `--write` sets `role = admin` in `DATABASE_URL`. They then turn two-factor on in the admin app,
-  with their password. Lost phone and backup codes: delete their `auth_two_factors` row, set
+  `--write` sets `role = admin` in `DATABASE_URL`. They then turn two-factor on at `/two-factor`
+  (the admin app sends them there), with their password. Lost phone and backup codes: delete their `auth_two_factors` row, set
   `auth_users.two_factor_enabled` to false, and turn it on again.
 - Read-only role of the admin app: `scripts/db/admin-reader.sql`, by hand in Neon's SQL editor, after
   migration 0017. It can run again: one block that takes every grant away, gives the listed ones,
