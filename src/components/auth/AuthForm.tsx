@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { authClient, GOOGLE_CLIENT_ID } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 
-type Copy = (typeof UI_TEXT)[TextLanguage]["auth"];
+export type Copy = (typeof UI_TEXT)[TextLanguage]["auth"];
 export type AuthMode = "sign-in" | "sign-up" | "reset";
 // start: email and password (reset: only email). The others wait for an emailed code:
 // verify = confirm a new account, code = sign in without password, newPassword = reset.
@@ -21,13 +21,14 @@ const LINK =
 const FIELD = "h-10 px-3";
 const LABEL = "block space-y-1.5 text-xs font-medium text-muted-foreground";
 
-function errorText(t: Copy["form"], error: { code?: string; status?: number }) {
+export function errorText(t: Copy["form"], error: { code?: string; status?: number }) {
   if (error.status === 429) return t.errors.tooMany;
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
       return t.errors.credentials;
     case "INVALID_OTP":
     case "INVALID_CODE":
+    case "INVALID_BACKUP_CODE":
     case "OTP_EXPIRED":
       return t.errors.code;
     case "TOO_MANY_ATTEMPTS":

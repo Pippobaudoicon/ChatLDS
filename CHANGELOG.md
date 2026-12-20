@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.156
+
+- **`/two-factor`** for admins: the first time, password, QR code (and the key) and backup codes, then
+  the first code; afterwards a code from the app or a backup code, whenever the last one is over 12
+  hours old. Then back to `redirect_url`, the admin app. Signed out: sign-in first; not an admin:
+  `/chat`. Italian, English, Spanish. New dependency `uqr` (QR code as SVG, no dependencies).
+
 ## 0.12.155
 
 - Tests only: `test:auth` failed in the Vercel build of `development` (0.12.154 never got to dev.chatlds.it) and would have failed in production's. There the session cookie is shared with the admin app, so each sign-in also deletes the old cookie, and the test sent that deleted cookie back, which a browser doesn't. It now runs both ways, whatever build it is in.

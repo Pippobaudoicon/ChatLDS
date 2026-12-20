@@ -24,7 +24,7 @@ const ac = createAccessControl({
 const CODE_LASTS_MS = 12 * 60 * 60 * 1000;
 
 /** No date, a broken one or one in the future (but for a clock a minute off) is not recent. */
-function isRecent(at: Date | null | undefined) {
+export function isRecent(at: Date | null | undefined) {
   const age = at ? Date.now() - new Date(at).getTime() : NaN;
   return age >= -60_000 && age <= CODE_LASTS_MS;
 }
