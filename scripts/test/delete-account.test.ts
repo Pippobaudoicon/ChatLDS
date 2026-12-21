@@ -104,11 +104,12 @@ async function run(opts: {
     calls.push(`cancel:${id}`);
     if (opts.webError) throw Object.assign(new Error("stripe"), { code: opts.webError });
   };
+  let clerkDeleted: boolean | undefined;
   const error = await deleteAccount("user_1", db, clerk, cancelWeb).then(
-    () => null,
+    (done) => ((clerkDeleted = done.clerkDeleted), null),
     (e: unknown) => e
   );
-  return { calls, statements, error };
+  return { calls, statements, error, clerkDeleted };
 }
 
 void (async () => {
@@ -145,7 +146,10 @@ void (async () => {
   const gone = await run({ deleteError: 404 });
   check("Clerk 404 (retry) is success after the batch", gone.error === null && gone.calls.join(",") === "batch,delete:user_1");
   const fail = await run({ deleteError: 500 });
-  check("other Clerk errors propagate", fail.error !== null);
+  check(
+    "other Clerk errors don't fail a deletion already done, but are told",
+    fail.error === null && fail.clerkDeleted === false && gone.clerkDeleted === true && fail.calls.join(",") === "batch,delete:user_1"
+  );
 
   const play = [
     playRow("renewing"),

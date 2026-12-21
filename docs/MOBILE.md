@@ -38,6 +38,18 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   - The token does not change. It lasts 90 days from the last day it was used; any API
     request extends it. Sign out: **POST `/api/auth/sign-out`**.
   - `GET /api/auth/get-session` returns `{session, user: {id, name, email, image}}` or `null`.
+    Since 0.12.154 `user` also has `role`, `banned`, `banReason`, `banExpires` and
+    `twoFactorEnabled`: ignore them.
+  - Admins only (0.12.154): with two-factor on, `/sign-in/email` answers `200`
+    `{twoFactorRedirect: true}` **without** `set-auth-token`. The apps have no screen for the code:
+    an admin signs in with an emailed code or Google.
+  - `403 BANNED_USER` from any sign-in: an admin banned the account.
+  - Since 0.12.157, new codes worth their own message: `400 PASSWORD_COMPROMISED` (sign-up, new
+    password: it is in a known data breach, choose another; after a reset the emailed code is still
+    good), `400 DISPOSABLE_EMAIL` (sign-up), `429 PASSWORD_ATTEMPTS` (`/sign-in/email`, 5 wrong
+    passwords from this address: up to 15 minutes, or an emailed code, or a reset, which lets them in
+    at once). From the third wrong password on an account an answer takes 2
+    seconds more. Don't send an `Origin` header: with our site's own, Vercel BotID would refuse the app.
   - Send `Accept-Language`: it picks the language of the emails.
 - **POST `/api/conversations`** — create; app reads `id` + `initialMessageId`.
 - **POST `/api/chat`** — **AI SDK UI Message Stream** (SSE, protocol `v1`; the
@@ -87,7 +99,9 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 - Realtime voice (`/api/realtime/*`, 0.12.86) is web-only for now; the app does not use it.
 - **DELETE `/api/account`** (0.12.88) — in-app account deletion required by App
   Store / Play. Bearer auth, no body, `204` on success, `502 { error }` on failure
-  (safe to retry). First cancels any website (Stripe) subscription
+  (the account and its data are still there, so a retry is safe). Since 0.12.153 a failed Clerk
+  delete, the last step, is only logged: by then everything here is gone and the answer is `204`.
+  A retry after a lost `204` gets `401`. First cancels any website (Stripe) subscription
   immediately (no proration/refund handling), then erases all stored user data
   and the account; transient caches (Redis usage counters, remember keys,
   resumable streams, logs) expire on their own TTL. On `204` the app must drop

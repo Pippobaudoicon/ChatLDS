@@ -1,7 +1,7 @@
 # Support
 
 For questions, reproducible bugs, and feature requests, use the
-[GitHub issue tracker](https://github.com/Pippobaudoicon/rag-chat/issues).
+[GitHub issue tracker](https://github.com/Pippobaudoicon/ChatLDS/issues).
 Search existing issues first and add to a matching report when possible.
 
 ## Ask a question

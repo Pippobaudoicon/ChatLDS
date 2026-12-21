@@ -62,10 +62,31 @@ const DEFAULT_FREE_MAX_TOP_K = 10;
 const GUEST_CHAT_LIMIT = 5;
 const GUEST_RATE_LIMIT_WINDOW = "30d";
 const DEFAULT_PRO_MAX_TOP_K = 20;
+const DEFAULT_MAX_RESPONSE_SOURCES = 50;
+const DEFAULT_FREE_MAX_RESPONSE_SOURCES = 10;
 
 function getPositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** The window of the chat and search limits (guests have their own). */
+export const rateLimitWindow = () =>
+  process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW ??
+  process.env.CHAT_RATE_LIMIT_WINDOW ??
+  DEFAULT_RATE_LIMIT_WINDOW;
+
+/** Sources one answer may show in total, across every retrieval in the turn. */
+export function maxResponseSources(isPro: boolean): number {
+  const most = getPositiveInt(process.env.CHAT_MAX_RESPONSE_SOURCES, DEFAULT_MAX_RESPONSE_SOURCES);
+  if (isPro) return most;
+  return Math.min(
+    most,
+    getPositiveInt(
+      process.env.SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES,
+      DEFAULT_FREE_MAX_RESPONSE_SOURCES
+    )
+  );
 }
 
 function getLimits(plan: SubscriptionPlan): BillingEntitlements["limits"] {
@@ -83,10 +104,7 @@ function getLimits(plan: SubscriptionPlan): BillingEntitlements["limits"] {
         : process.env.SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT,
       isPro ? DEFAULT_PRO_SEARCH_LIMIT : DEFAULT_FREE_SEARCH_LIMIT
     ),
-    window:
-      process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW ??
-      process.env.CHAT_RATE_LIMIT_WINDOW ??
-      DEFAULT_RATE_LIMIT_WINDOW,
+    window: rateLimitWindow(),
     maxTopK: getPositiveInt(
       isPro ? process.env.SUBSCRIPTION_PRO_MAX_TOP_K : process.env.SUBSCRIPTION_FREE_MAX_TOP_K,
       isPro ? DEFAULT_PRO_MAX_TOP_K : DEFAULT_FREE_MAX_TOP_K

@@ -50,8 +50,8 @@ with the [corpus contract](docs/PROJECT_INFO.md). This repository is the web app
 and API; it does not provision or ingest the source corpus.
 
 ```bash
-git clone https://github.com/Pippobaudoicon/rag-chat.git
-cd rag-chat
+git clone https://github.com/Pippobaudoicon/ChatLDS.git
+cd ChatLDS
 corepack enable
 pnpm install --frozen-lockfile
 cp .env.example .env.local

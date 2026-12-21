@@ -6,7 +6,7 @@ context. Follow [AGENTS.md](AGENTS.md) when changing the repository.
 
 ## Before making a change
 
-Search [existing issues](https://github.com/Pippobaudoicon/rag-chat/issues).
+Search [existing issues](https://github.com/Pippobaudoicon/ChatLDS/issues).
 For a feature or substantial change, open an issue describing the problem and
 proposed behavior before starting. Small documentation corrections can go
 directly into a pull request.

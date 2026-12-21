@@ -1,6 +1,6 @@
 # Drizzle Commands (Workspace)
 
-Run from rag-chat root.
+Run from ChatLDS root.
 
 ## Core
 ```bash
@@ -24,5 +24,5 @@ pnpm exec dotenv -e .env.local -- drizzle-kit push
 
 ## Common Failure Modes
 - DATABASE_URL missing: verify .env.local and dotenv command.
-- Wrong working directory: run command from rag-chat root.
+- Wrong working directory: run command from ChatLDS root.
 - Migration order issue: verify migrations/meta/_journal.json is monotonic.

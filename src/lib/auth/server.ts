@@ -5,21 +5,24 @@
  */
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { dash, sentinel } from "@better-auth/infra";
+import { dash } from "@better-auth/infra";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
-import { endClerkAccess } from "./clerk-bridge";
+import { adminPlugins } from "./admin";
+import { endClerkAccess, setClerkBan } from "./clerk-bridge";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import { sendCode, sendExistingAccount } from "./email";
-import { authAccounts, authSessions, authUsers, authVerifications } from "./schema";
+import { eventsPlugin, type SaveEvent } from "./events";
+import { ADMIN_ORIGIN, COOKIE_PREFIX } from "./hosts";
+import { sentinelPlugin } from "./sentinel";
+import { authAccounts, authSessions, authTwoFactors, authUsers, authVerifications } from "./schema";
 
-export const COOKIE_PREFIX = "chatlds";
 const DAY = 24 * 60 * 60;
 
 /**
@@ -42,10 +45,37 @@ const startSessionPlugin = {
   },
 } satisfies BetterAuthPlugin;
 
+/**
+ * Sessions from before the cookie was shared with the admin app have one for this host only.
+ * Left there, it would hide the new one (the first of two equal names is read), so it goes
+ * whenever the new one is set. Only after `bearer`, which takes the app's token from the last
+ * cookie with this name: `hooks.after` would run before it.
+ */
+const dropHostCookiePlugin = {
+  id: "chatlds-drop-host-cookie",
+  hooks: {
+    after: [
+      {
+        matcher: () => true,
+        handler: createAuthMiddleware(async (ctx) => {
+          const { name, attributes } = ctx.context.authCookies.sessionToken;
+          const cookies = ctx.context.responseHeaders?.getSetCookie() ?? [];
+          if (cookies.some((cookie) => cookie.startsWith(`${name}=`))) {
+            ctx.setCookie(name, "", { ...attributes, domain: undefined, maxAge: 0 });
+          }
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
 // ponytail: parameters only so the test can use an in-memory database and a fake Clerk.
 export function createAuth(
   database: BetterAuthOptions["database"],
-  endOldAccess = endClerkAccess
+  endOldAccess = endClerkAccess,
+  saveEvent?: SaveEvent,
+  adminOrigin = ADMIN_ORIGIN,
+  banOldAccess = setClerkBan
 ) {
   const googleId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -63,6 +93,7 @@ export function createAuth(
       ],
       fallback: "https://chatlds.it",
     },
+    trustedOrigins: adminOrigin ? [adminOrigin] : [],
     // 90 days, pushed forward once a day while in use: active users stay signed in.
     session: { expiresIn: 90 * DAY, updateAge: DAY },
     emailAndPassword: {
@@ -80,11 +111,18 @@ export function createAuth(
       },
     },
     hooks: {
-      // "Sign out other devices" also means the ones still signed in through Clerk.
       after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/revoke-other-sessions") return;
-        const session = await getSessionFromCtx(ctx, { disableRefresh: true });
-        if (session) await endOldAccess(session.user.id);
+        // What ends someone's access here also ends it for those still signed in through Clerk.
+        if (isAPIError(ctx.context.returned)) return;
+        const userId = (ctx.body as { userId?: string } | undefined)?.userId;
+        if (ctx.path === "/revoke-other-sessions") {
+          const session = await getSessionFromCtx(ctx, { disableRefresh: true });
+          if (session) await endOldAccess(session.user.id);
+        } else if (ctx.path === "/admin/revoke-user-sessions" && userId) {
+          await endOldAccess(userId);
+        } else if ((ctx.path === "/admin/ban-user" || ctx.path === "/admin/unban-user") && userId) {
+          await banOldAccess(userId, ctx.path === "/admin/ban-user");
+        }
       }),
     },
     emailVerification: {
@@ -118,11 +156,16 @@ export function createAuth(
       },
     },
     // The same header for Better Auth's rate limit, session ip_address and the dashboard.
-    advanced: { cookiePrefix: COOKIE_PREFIX, ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    advanced: {
+      cookiePrefix: COOKIE_PREFIX,
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      // The default, said aloud: with the shared cookie it would be guessed per request, and a
+      // page and an endpoint that guess differently would look for two different cookies.
+      useSecureCookies: process.env.NODE_ENV === "production",
+      // So the admin app, on another host of chatlds.it, gets the session too.
+      crossSubDomainCookies: adminOrigin ? { enabled: true, domain: "chatlds.it" } : undefined,
+    },
     plugins: [
-      // The app's token is the `set-auth-token` response header: signed, so a leaked
-      // sessions table opens nothing.
-      bearer({ requireSignature: true }),
       emailOTP({
         expiresIn: 10 * 60,
         storeOTP: "hashed",
@@ -133,26 +176,18 @@ export function createAuth(
           sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
       }),
       startSessionPlugin,
-      // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking,
-      // and security detections. Only where the key is set; production has none.
-      // Detections just log, except repeated failed sign-ins, which get a proof-of-work
-      // challenge (the client solves it) and then a block.
-      ...(process.env.BETTER_AUTH_API_KEY
-        ? [
-            dash({ activityTracking: { enabled: true } }),
-            sentinel({
-              security: {
-                credentialStuffing: { enabled: true, thresholds: { challenge: 3, block: 5 } },
-                impossibleTravel: { enabled: true, action: "log" },
-                botBlocking: { action: "log" },
-                suspiciousIpBlocking: { action: "log" },
-                compromisedPassword: { enabled: true, action: "log" },
-                emailValidation: { enabled: true, action: "log" },
-                staleUsers: { enabled: true, staleDays: 90, action: "log" },
-              },
-            }),
-          ]
-        : []),
+      ...adminPlugins(saveEvent),
+      // The app's token is the `set-auth-token` response header: signed, so a leaked
+      // sessions table opens nothing. After twoFactor, which takes back the session of a
+      // password sign-in that still needs a code.
+      bearer({ requireSignature: true }),
+      ...(adminOrigin ? [dropHostCookiePlugin] : []),
+      // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking. Only
+      // where the key is set; production has none. Its security checks are our own (sentinel.ts).
+      ...(process.env.BETTER_AUTH_API_KEY ? [dash({ activityTracking: { enabled: true } })] : []),
+      sentinelPlugin(saveEvent),
+      // Last: it logs how the others left the request.
+      eventsPlugin(saveEvent),
     ],
   });
 }
@@ -169,6 +204,7 @@ export function getAuth() {
         session: authSessions,
         account: authAccounts,
         verification: authVerifications,
+        twoFactor: authTwoFactors,
       },
     })
   ));

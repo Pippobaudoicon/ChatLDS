@@ -7,7 +7,7 @@ or pull requests.
 
 If GitHub private vulnerability reporting is enabled, use **Report a
 vulnerability** in this repository's
-[Security tab](https://github.com/Pippobaudoicon/rag-chat/security).
+[Security tab](https://github.com/Pippobaudoicon/ChatLDS/security).
 
 If that option is unavailable, check the
 [maintainer's GitHub profile](https://github.com/Pippobaudoicon) for a private

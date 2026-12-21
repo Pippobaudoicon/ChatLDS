@@ -140,8 +140,94 @@ Read this first before deep code exploration.
     the sign-up form, Google or the Clerk bridge.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
+  - Plugin order in `server.ts` matters for the apps' token (`set-auth-token`, added by `bearer`):
+    after `twoFactor`, which takes back a session that still needs a code, and before
+    `dropHostCookiePlugin`, whose expired cookie would hide the real one. `test:admin` checks the
+    token from every way the app signs in, with the shared cookie on.
   - `allowedHosts` in `server.ts` are also the origins allowed to send authenticated
     requests: list only our own hosts.
+  - The session cookie is set for all of `chatlds.it` on production and on the `development`
+    deployment (`hosts.ts`), so the admin app gets it. Both share that domain, so dev's cookies are
+    called `chatlds-dev.*`. Other previews and `next dev` keep it on their own host. The
+    `development` deployment can be signed in to only on dev.chatlds.it, not on its vercel.app URL.
+- **Admin** (`admin.ts`; the app is the separate repo chatlds-admin, on admin.chatlds.it and
+  dev.admin.chatlds.it). It uses the session cookie and Better Auth's `/api/auth/admin/*`.
+  - The guard wants role `admin`, two-factor on, and a session that gave a code in the last 12 hours
+    (`auth_sessions.two_factor_at`, `CODE_LASTS_MS`; a new password or signing out clears it): Better Auth
+    asks for the code only after a password, not after Google, an emailed code or the Clerk bridge. Never a bearer token. Refusals are `403` with
+    `ADMIN_ONLY`, `TWO_FACTOR_NOT_ENABLED` (turn it on) or `TWO_FACTOR_REQUIRED` (no code yet, or too old:
+    `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes).
+  - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
+    `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
+    `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
+  - Our own (`admin.ts`), behind the same guard: `POST delete-user {userId}` goes through
+    `deleteAccount()` (Play and Stripe cancelled first; if that fails, `502 DELETE_FAILED` and
+    nothing is deleted; then the data, then the Clerk user); `400 CANNOT_DELETE_YOURSELF`, `400
+    CANNOT_DELETE_ADMIN` (remove the role first), `404 USER_NOT_FOUND`. It answers `{success: true,
+    clerkDeleted}`: `false` = still in Clerk, delete it there by hand or they can come back through
+    the iPhone app or the bridge. `POST revoke-session {userId, sessionId}` ends one session by its
+    id: `{success: true}`; `404 SESSION_NOT_FOUND`.
+  - Our own, behind the same guard (`src/lib/billing/limits.ts`): `GET user-limits?userId=` gives
+    `{userId, plan, source, limits: {chat, search, signInEmails, playVerify}, perRequest:
+    {maxTopK, maxResponseSources}}`, each limit as `{limit, used, percentUsed, window, windowMs,
+    resetAt}` (`used`, `percentUsed` and `resetAt` are null without Redis). `GET
+    users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
+    among the 100 who chatted last. They read the Upstash counters that enforce the limits
+    (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+  - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
+    takes the account's password. Turning it off, new backup codes and reading the secret need a
+    session that gave a code. The page is `/two-factor?redirect_url=` (signed-in admins only):
+    password, QR code and backup codes the first time, then a code (or a backup code) whenever the
+    last one is over 12 hours old; then back to `redirect_url` (the admin app).
+  - A ban or its end is repeated in Clerk while the bridge is open (`setClerkBan()`).
+  - The first admin: `pnpm run db:make-admin` (section 11). Better Auth's answers to the admin
+    origin carry CORS headers (`next.config.ts`); `/sign-in?redirect_url=` accepts that origin.
+- **Admin service** (`admin-service.ts`, route `/api/admin-service/[action]`): server to server, for
+  the admin app's MCP. `Authorization: Bearer $ADMIN_SERVICE_TOKEN` (compared in constant time; unset =
+  `503 SERVICE_DISABLED`). The actor is the MCP itself, an AI, never a person: its rows have
+  `actor_type` `mcp`, `actor_label` `MCP (AI)`, no `user_id`, and in `on_behalf_of` whatever
+  `x-admin-on-behalf-of` says (optional, plain text, 200 characters; the old `x-admin-actor` is read
+  the same way): never verified, never used to decide. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
+  `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
+  `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
+  to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
+  `user`; making an admin is for the admin app, with a code. An admin can't be banned or deleted
+  there before losing the role (`400 CANNOT_BAN_ADMIN`, `CANNOT_DELETE_ADMIN`).
+  60 calls a minute in all. Every call is an `auth_events` row with whom
+  (`target_user_id`), except a wrong token, action or method and rate-limited calls. Errors are
+  `{code, message}`.
+- **Sentinel** (`sentinel.ts`): our own checks, each a row in `security_events` with the check as
+  `reason`. No check, Redis or log failure makes a sign-in fail.
+  - `WRONG_PASSWORDS`: counted in Upstash (`rag:sentinel:wrong:*`, email and IP hashed) for 15 minutes
+    from the first. From 3 on an account each try waits 2 seconds (`challenged`). From 5 on it from
+    one address, that address gets `429 PASSWORD_ATTEMPTS` (`blocked`) for that account; from 30 on any
+    accounts, for all. The account is never blocked for everybody, or a stranger could keep its owner
+    out. An IPv6 address counts as its /64. A password reset clears the account everywhere; signing in
+    (password or emailed code) clears it for that address.
+  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change and reset, with Better Auth's
+    `isPasswordCompromised()`. Only 5 characters of the SHA-1 leave; no answer in 3 seconds = accepted
+    and logged to the console.
+  - `DISPOSABLE_EMAIL` (`blocked`, 400): sign-up only, list in `disposable-domains.ts`.
+  - `IMPOSSIBLE_TRAVEL:<country before>` (`allowed`): another country than the last sign-in within an
+    hour. Only logged.
+  - `BOT`: Vercel BotID, Basic level (free), on the paths in `bot-paths.ts` (sign-up, sign-in, emailed
+    codes). `src/instrumentation-client.ts` solves it in the browser, `withBotId()` in
+    `next.config.ts` serves its script from our domain, `botCheck()` in the auth route asks Vercel
+    (needs OIDC on the Vercel project). A bot is only logged (`allowed`), or with
+    `BOTID_MODE=enforce` on production refused (`blocked`, `403 BOT_DETECTED`); dev and previews never
+    refuse, `next dev` always says human. It runs before any rate limit, so both rows together are at
+    most one a minute per address (`firstThisMinute()`), none without Redis. If its script doesn't load, the
+    browser sends the request without the proof after a failure or 3 seconds, and the server lets it
+    through: `BOT_NOT_CHECKED` (`allowed`). Requests without our own `Origin` (the apps) are not
+    looked at. So BotID stops only scripts that run our pages; the others meet the rate limits.
+- **Sign-in log** (`events.ts`): tables `auth_events` (every sign-in, sign-up, sign-out, password,
+  two-factor and admin action; 90 days; deleted with the account) and `security_events` (the ones
+  `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:
+  `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
+  `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
+  `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
+  old rows every day; crons run on production only.
 - **Clerk bridge** (`clerk-bridge.ts`, temporary; its header lists what to delete with it).
   From `CLERK_BRIDGE_UNTIL` on, Clerk tokens and old cookies are refused. Until then nobody is
   signed out by the move:
@@ -446,7 +532,7 @@ Read this first before deep code exploration.
     refusal for one Google no longer renews, is ignored. Then
     every Stripe subscription that has not ended is cancelled immediately, with no
     proration/refund handling, so a billing failure leaves nothing deleted. `204` on
-    success, `502 { error }` if a step fails; retry-safe (Stripe's `resource_missing`
+    success, `502 { error }` if a step before the wipe, or the wipe, fails; a failed Clerk delete (last step) is only logged (0.12.153); retry-safe (Stripe's `resource_missing`
     and Clerk's 404 count as done). Required by App Store / Play for the native apps.
   - Web UI: public `/delete-account` page (`src/app/delete-account/page.tsx`,
     `src/components/legal/DeleteAccountAction.tsx`; copy in the locales'
@@ -861,13 +947,13 @@ Notes:
 - `BETTER_AUTH_SECRET` (`openssl rand -hex 32`, different per environment; changing it signs
   everyone out)
 - `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
-  `src/lib/auth/server.ts`: `dash()` with activity tracking + `sentinel()` detections; Preview and
-  Development only, never Production: unset = plugins off and the `auth_users.last_active_at`
+  `src/lib/auth/server.ts`, with activity tracking; Preview and
+  Development only, never Production: unset = plugin off and the `auth_users.last_active_at`
   column (migration `0016`) is not in the schema)
-- `NEXT_PUBLIC_BETTER_AUTH_SENTINEL` (`1` adds `sentinelClient()` in `src/lib/auth/client.ts`,
-  which solves the challenge `sentinel()` may ask for. It also sends a device fingerprint and the
-  page URL to Better Auth Inc. on every page load, so Preview and Development only, never
-  Production: unset = the code is not in the build)
+- `BOTID_MODE` (`log`, the default, or `enforce`: on production, refuse who Vercel BotID takes for a
+  bot. No effect on dev and previews)
+- `ADMIN_SERVICE_TOKEN` (the admin MCP's `/api/admin-service/*`; the same value in chatlds-admin.
+  Preview and Development only; unset = refused)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
   button is hidden)
@@ -978,6 +1064,7 @@ Reference template: `.env.example`.
   - `src/app/api/billing/handoff/route.ts` + `src/lib/auth/billing-handoff.ts` +
     `src/app/api/auth/handoff/route.ts` (native billing handoff)
   - `src/app/api/auth/[...all]/route.ts` (Better Auth), `src/app/api/auth/clerk/route.ts` (token swap)
+  - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
@@ -1239,8 +1326,20 @@ Reference template: `.env.example`.
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
 - Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It unsets
-  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard) and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
+  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard), runs twice, with the session
+  cookie on its own host and shared with the admin app (`package.json` sets the `VERCEL_*` variables
+  that decide it, so the build it runs in makes no difference), and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
   and Resend are required.
+- Admin: `pnpm run test:admin` runs the same way: who is refused, what opens the admin endpoints,
+  what is logged, the shared cookie.
+- First admin: `pnpm run db:make-admin -- <email>` is a dry run (shows the database and the user);
+  `--write` sets `role = admin` in `DATABASE_URL`. They then turn two-factor on at `/two-factor`
+  (the admin app sends them there), with their password. Lost phone and backup codes: delete their `auth_two_factors` row, set
+  `auth_users.two_factor_enabled` to false, and turn it on again.
+- Read-only role of the admin app: `scripts/db/admin-reader.sql`, by hand in Neon's SQL editor, after
+  migration 0017. It can run again: one block that takes every grant away, gives the listed ones,
+  keeps the password, and fails if the role could still write; then it prints what the role can do. No secrets, no chat texts; `admin_message_stats` is
+  `rag_messages` with only model, tokens, cost and latency. Grants are by column: a new column needs one.
 - Clerk import: `pnpm run db:import-clerk -- <export.csv>` is a dry run (counts, and what to
   check by user id); `--write` stores the users in `DATABASE_URL`. Needs the CSV export from
   the Clerk dashboard (the only source of password hashes) and the `CLERK_SECRET_KEY` of the

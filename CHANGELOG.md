@@ -1,5 +1,99 @@
 # Changelog
 
+## 0.12.159
+
+- **What the admin MCP does is logged as the MCP, not as a person.** Its rows in `auth_events` and
+  `security_events` have `actor_type` `mcp`, `actor_label` `MCP (AI)` and no `user_id`. The optional
+  header `x-admin-on-behalf-of` (free text, say which AI client) goes to `on_behalf_of` and decides
+  nothing. `x-admin-actor` is no longer checked: it is read as that text. No admin account or
+  two-factor needed; the token still is.
+- Through `/api/admin-service`, an admin can't be banned before losing the role (`CANNOT_BAN_ADMIN`).
+- Migration `0018_admin_mcp_actor.sql` (three nullable columns on both tables), applied on dev only.
+  **On production apply it before the deploy: without it nothing is written to the two logs**
+  (signing in still works). The old version works with it applied.
+
+## 0.12.158
+
+- **BotID starts in log-only mode**, on production too: it refuses only where `BOTID_MODE=enforce`, and
+  never on dev or previews. Set it on Production once the `BOT` rows show no real people.
+- `BOT`, `BOT_NOT_CHECKED` and rate-limit rows: at most one a minute per address for BotID and one for
+  the rate limit (an IPv6 address counts as its /64). BotID's check runs before any rate limit, so a
+  script could fill the database.
+- A sign-in request can't go out twice when BotID loads its second script.
+
+## 0.12.157
+
+Our own Sentinel, and what the admin app and its MCP were missing.
+
+- **Sign-in checks** (`src/lib/auth/sentinel.ts`), each logged in `security_events`:
+  - Wrong passwords, in 15 minutes: after 3 on an account every try waits 2 seconds; after 5 from one
+    address that address is refused for that account (`429 PASSWORD_ATTEMPTS`), after 30 for all. The
+    owner always gets in from elsewhere or with an emailed code, and after a reset unless the address has those 30.
+  - A new password found in a data breach is refused at sign-up, change and reset
+    (`PASSWORD_COMPROMISED`, Have I Been Pwned). If that service is down the password is accepted.
+  - Disposable email addresses are refused at sign-up (`DISPOSABLE_EMAIL`; a short list in the code).
+  - A sign-in from another country within an hour of the last one is only logged.
+  - Vercel BotID (Basic, free) on the website's sign-up, sign-in and emailed-code requests: refused on
+    production, only logged on dev. Where its script can't load, sign-in works and is logged as
+    `BOT_NOT_CHECKED`. The apps are not checked. New dependency `botid`.
+- **Admin endpoints:** `POST /api/auth/admin/delete-user {userId}` (subscriptions cancelled first, or
+  nothing is deleted; not another admin; `clerkDeleted: false` if they are still in Clerk) and `POST /api/auth/admin/revoke-session {userId, sessionId}`.
+- **Admin MCP:** `/api/admin-service/*`, server to server with `ADMIN_SERVICE_TOKEN` and the admin's
+  email in `x-admin-actor` (with two-factor on). It can't make an admin, only take the role away. Off where the token isn't set.
+- **Better Auth Inc.'s Sentinel is gone from dev**, browser and server: it sent device fingerprints to
+  them, and answered before ours. The dashboard stays. `NEXT_PUBLIC_BETTER_AUTH_SENTINEL` is no longer read.
+- **Privacy policy** (December 21, 2026): these checks, legitimate interest, how long the logs are kept,
+  Vercel BotID and Have I Been Pwned.
+- Apps: nothing breaks; the new error codes are in `docs/MOBILE.md`. Android shows its generic message for
+  a breached password or a disposable address until it knows them.
+- No migration.
+
+## 0.12.156
+
+- **`/two-factor`** for admins: the first time, password, QR code (and the key) and backup codes, then
+  the first code; afterwards a code from the app or a backup code, whenever the last one is over 12
+  hours old. Then back to `redirect_url`, the admin app. Signed out: sign-in first; not an admin:
+  `/chat`. Italian, English, Spanish. New dependency `uqr` (QR code as SVG, no dependencies).
+
+## 0.12.155
+
+- Tests only: `test:auth` failed in the Vercel build of `development` (0.12.154 never got to dev.chatlds.it) and would have failed in production's. There the session cookie is shared with the admin app, so each sign-in also deletes the old cookie, and the test sent that deleted cookie back, which a browser doesn't. It now runs both ways, whatever build it is in.
+
+## 0.12.154
+
+Server side of the admin app (chatlds-admin, on admin.chatlds.it and dev.admin.chatlds.it).
+
+- **Admin endpoints** (`/api/auth/admin/*`): list users and sessions, ban, unban, end sessions, set
+  role, impersonate. Only for role `admin`, in a browser session that gave a TOTP code in the last 12
+  hours: Google, an emailed code and the Clerk bridge don't ask for one, so being enrolled is not
+  enough. A new password asks for the code again. Banning
+  someone also bans them in Clerk while the bridge is open. Deleting users is left out on purpose:
+  it must go through `deleteAccount()`.
+- **Two-factor sign-in** (TOTP), for admins only. `/sign-in` asks for the code after the password.
+- **Limits per person** for admins: `GET /api/auth/admin/user-limits?userId=` (plan, and each limit
+  with maximum, used, window and reset) and `GET /api/auth/admin/users-near-limit?percent=80`. They
+  read the app's own counters and never change them.
+- **`pnpm run db:make-admin -- <email> [--write]`** makes the first admin.
+- **Sign-in log:** `auth_events` (90 days) and `security_events` (what was refused or challenged, 180
+  days), with IP address, country, city and device. A failed write never stops a sign-in. New daily
+  cron `/api/cron/auth-events` deletes the old rows. Privacy policy updated.
+- **Session cookie for all of chatlds.it**, so the admin app gets it. On dev it is now called
+  `chatlds-dev.*`, or it would clash with production's: everyone on dev.chatlds.it signs in once more.
+  Nobody is signed out on chatlds.it.
+- `scripts/db/admin-reader.sql`: read-only Postgres role for the admin app, without secrets or chat
+  texts. Can run again.
+- Migration `0017_admin_and_auth_events.sql`, applied on dev only. **On production apply it first,
+  check it, then deploy: without it nobody can sign in. The old version works with it applied.**
+- Apps: no change needed, `docs/MOBILE.md` updated.
+
+## 0.12.153
+
+- Account deletion: when only the last step fails (deleting the user in Clerk), `DELETE /api/account` now answers `204` and logs the user id to delete by hand. Before it answered `502` with the data and the session already gone, so the app said the deletion failed and a retry got `401`. `502` now always means the account and its data are still there. Apps need no change; `docs/MOBILE.md` updated.
+
+## 0.12.152
+
+- Dropped the old name "rag-chat" (product and repo are ChatLDS): package name `chatlds`, GitHub URLs, docs, comments, `.env.example` header, Grafana dashboard title/tag (`chatlds`). No runtime change. DB tables (`rag_*`) and the Redis `rag:` prefix keep their names on purpose. Mobile apps unaffected (comments only).
+
 ## 0.12.151
 
 - **Privacy fix:** the Better Auth Sentinel browser client (since 0.12.147) was in every build,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { headers } from "next/headers";
 import { AuthForm, type AuthMode } from "@/components/auth/AuthForm";
+import { TwoFactorForm } from "@/components/auth/TwoFactorForm";
 import { pickLanguage, UI_TEXT, type TextLanguage } from "@/components/chat/i18n";
 import { cn } from "@/lib/utils";
 
@@ -73,8 +74,10 @@ function FlowingLines() {
   );
 }
 
-export async function AuthShell(form: {
-  mode: AuthMode;
+export async function AuthShell({ twoFactorEnabled, ...form }: {
+  mode: AuthMode | "two-factor";
+  /** Only for "two-factor": the admin has already scanned the code. */
+  twoFactorEnabled?: boolean;
   redirectTo: string;
   initialEmail?: string;
   initialError?: boolean;
@@ -110,10 +113,15 @@ export async function AuthShell(form: {
           <div className="relative z-10 mx-auto w-full space-y-5 sm:max-w-sm">
             <BrandMark className={cn(ENTER, "lg:hidden")} />
             <div className="animate-in fade-in duration-300 motion-reduce:animate-none">
-              <AuthForm t={t} {...form} />
+              {form.mode === "two-factor" ? (
+                <TwoFactorForm t={t} enabled={!!twoFactorEnabled} redirectTo={form.redirectTo} />
+              ) : (
+                <AuthForm t={t} {...form} mode={form.mode} />
+              )}
             </div>
             {/* Guests chat quota-limited without an account; the proxy moves
                 their chats over if they sign up later (src/proxy.ts). */}
+            {form.mode !== "two-factor" && (
             <div className="space-y-1 border-t border-border pt-4">
               <Link
                 href="/chat"
@@ -126,6 +134,7 @@ export async function AuthShell(form: {
                 {t.guestNote}
               </p>
             </div>
+            )}
             <p className="text-xs text-muted-foreground">
               {t.privacyBefore}
               <Link href="/privacy-policy" className={LINK}>

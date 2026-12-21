@@ -16,7 +16,7 @@ Apply schema changes safely using Drizzle in this project and verify the app sti
 - A new API feature needs persistent DB fields.
 
 ## Preconditions
-1. Work from the rag-chat workspace root.
+1. Work from the ChatLDS workspace root.
 2. Ensure DATABASE_URL is available (typically from .env.local).
 3. Confirm drizzle.config.ts points to:
 - schema: ./src/lib/db/schema.ts

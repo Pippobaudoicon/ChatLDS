@@ -22,6 +22,7 @@ import { cancelStripe, stripeRows } from "@/lib/billing/stripe";
 // also cascades to rag_messages (and any feedback still pointing at them).
 // ponytail: db/clerk/cancelWeb are parameters only so the test can pass fakes;
 // cancels immediately, no proration/refund handling.
+// clerkDeleted: false = that user is still in Clerk, so they could sign in on iOS and come back.
 export async function deleteAccount(
   userId: string,
   db = getDb(),
@@ -49,7 +50,11 @@ export async function deleteAccount(
   try {
     await (await clerk()).users.deleteUser(userId);
   } catch (err) {
-    // Already gone (retry) is success.
-    if ((err as { status?: number }).status !== 404) throw err;
+    // Not thrown: everything here is gone, the session too, so a retry could only get a 401.
+    if ((err as { status?: number }).status !== 404) {
+      console.error("[account] deleted here, but not in Clerk: delete it there by hand", userId, err);
+      return { clerkDeleted: false };
+    }
   }
+  return { clerkDeleted: true };
 }
