@@ -117,6 +117,10 @@ const eventColumns = () => ({
   city: text("city"),
   userAgent: text("user_agent"),
   path: text("path"), // Better Auth's, without /api/auth
+  // Null = a person (user_id). "mcp" = the admin MCP, an AI: no user_id (admin-service.ts).
+  actorType: text("actor_type"),
+  actorLabel: text("actor_label"), // MCP (AI)
+  onBehalfOf: text("on_behalf_of"), // what the MCP's client says of itself: never verified
 });
 
 // Written only by events.ts, which also deletes the old rows. Everything, for 90 days; goes

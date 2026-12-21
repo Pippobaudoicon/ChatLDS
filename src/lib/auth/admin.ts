@@ -33,7 +33,7 @@ export function isRecent(at: Date | null | undefined) {
 type Adapters = Pick<AuthContext, "internalAdapter"> & { adapter: Pick<AuthContext["adapter"], "findOne"> };
 
 /** Same as the account page: paid plans cancelled first (or nothing happens), then everything. */
-export async function deleteUser({ internalAdapter }: Adapters, adminId: string, userId: string) {
+export async function deleteUser({ internalAdapter }: Adapters, adminId: string | null, userId: string) {
   if (userId === adminId) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_YOURSELF", message: "Delete your own account from its account page" });
   const user = (await internalAdapter.findUserById(userId)) as { role?: string | null } | null;
   if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });

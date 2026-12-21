@@ -184,13 +184,16 @@ Read this first before deep code exploration.
     origin carry CORS headers (`next.config.ts`); `/sign-in?redirect_url=` accepts that origin.
 - **Admin service** (`admin-service.ts`, route `/api/admin-service/[action]`): server to server, for
   the admin app's MCP. `Authorization: Bearer $ADMIN_SERVICE_TOKEN` (compared in constant time; unset =
-  `503 SERVICE_DISABLED`) and `x-admin-actor: <email of an admin who isn't banned>`, else `403
-  ADMIN_ONLY`, with two-factor on, else `403 TWO_FACTOR_NOT_ENABLED`. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
+  `503 SERVICE_DISABLED`). The actor is the MCP itself, an AI, never a person: its rows have
+  `actor_type` `mcp`, `actor_label` `MCP (AI)`, no `user_id`, and in `on_behalf_of` whatever
+  `x-admin-on-behalf-of` says (optional, plain text, 200 characters; the old `x-admin-actor` is read
+  the same way): never verified, never used to decide. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
   `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
   `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
   to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
-  `user`; making an admin is for the admin app, with a code.
-  60 calls a minute in all. Every call is an `auth_events` row with the actor (`user_id`) and whom
+  `user`; making an admin is for the admin app, with a code. An admin can't be banned or deleted
+  there before losing the role (`400 CANNOT_BAN_ADMIN`, `CANNOT_DELETE_ADMIN`).
+  60 calls a minute in all. Every call is an `auth_events` row with whom
   (`target_user_id`), except a wrong token, action or method and rate-limited calls. Errors are
   `{code, message}`.
 - **Sentinel** (`sentinel.ts`): our own checks, each a row in `security_events` with the check as
@@ -220,7 +223,8 @@ Read this first before deep code exploration.
 - **Sign-in log** (`events.ts`): tables `auth_events` (every sign-in, sign-up, sign-out, password,
   two-factor and admin action; 90 days; deleted with the account) and `security_events` (the ones
   `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:
-  `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`,
+  `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
+  `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
   old rows every day; crons run on production only.
