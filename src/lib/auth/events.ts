@@ -9,7 +9,7 @@ import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
 import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
-import { CLIENT_IP_HEADER } from "./client-ip";
+import { CLIENT_IP_HEADER, network } from "./client-ip";
 import { authEvents, securityEvents } from "./schema";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -188,13 +188,18 @@ export const eventsPlugin = (save?: SaveEvent) =>
   }) satisfies BetterAuthPlugin;
 
 /**
- * The rate limiter answers before any hook runs. One row a minute per address: a flood must
- * not become a flood of writes.
+ * For rows anyone can cause without passing a rate limit: a flood of requests must not become a
+ * flood of writes. Without Redis there is no telling, so false.
  */
+export async function firstThisMinute(name: string, headers: Headers) {
+  const from = network(headers.get(CLIENT_IP_HEADER)?.split(",")[0].trim() ?? "");
+  const first = await getSlidingWindowRateLimit(name, 1, "1 m")?.limit(from).catch(() => null);
+  return !!first?.success;
+}
+
+/** The rate limiter answers before any hook runs. */
 export async function logRateLimited(req: Request, save?: SaveEvent) {
-  const ip = req.headers.get(CLIENT_IP_HEADER) ?? "";
-  const first = await getSlidingWindowRateLimit("auth-log", 1, "1 m")?.limit(ip).catch(() => null);
-  if (!first?.success) return;
+  if (!(await firstThisMinute("auth-log", req.headers))) return;
   const path = new URL(req.url).pathname.replace(/^\/api\/auth/, "");
   await logEvent(req.headers, { type: "rate-limit", outcome: "blocked", reason: "TOO_MANY_REQUESTS", path }, save);
 }

@@ -11,7 +11,7 @@ const check = (label: string, ok: boolean) => {
 };
 
 type Script = { src: string; onload(): void; onerror(err: Error): void };
-let scripts: Script[] = [];
+const scripts: Script[] = [];
 let load: (script: Script) => void; // what the network does with BotID's script
 const sent: { url: string; proof: string | null; body: unknown }[] = [];
 let offline = false;
@@ -53,7 +53,8 @@ void (async () => {
 
   // The script answers after we gave up: no second request.
   const late = (browser.V_C as { push(c: unknown): void }).push;
-  late(async () => ({ b: 1 }));
+  let challenge: object = { b: 1 };
+  late(async () => challenge);
   await new Promise((resolve) => setTimeout(resolve, 20));
   check("a late answer doesn't send it again", sent.length === 2);
 
@@ -64,7 +65,22 @@ void (async () => {
   await fetch("/api/chat", { method: "POST" });
   check("other requests are left alone", sent.length === 5 && sent[4].proof === null);
 
-  scripts = [];
+  // BotID wants its second script (as for Deep Analysis), which takes longer than we wait.
+  const heard: Record<string, () => void> = {};
+  Object.assign(browser.document as object, {
+    addEventListener: (name: string, fn: () => void) => (heard[name] = fn),
+    removeEventListener: () => {},
+  });
+  browser.KPSDK = { configure() {} };
+  challenge = { b: 0, d: 1 };
+  load = (s) => {
+    s.onload();
+    setTimeout(() => (heard["kpsdk-load"](), heard["kpsdk-ready"]()), 3300);
+  };
+  const slow = await signIn();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  check("a second script that is late: sent once, without the proof", slow === "sent" && sent.length === 6 && sent[5].proof === null);
+
   console.error = error;
   process.exit(failures ? 1 : 0);
 })();

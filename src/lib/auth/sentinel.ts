@@ -18,9 +18,9 @@ import { isPasswordCompromised } from "better-auth/plugins";
 import { checkBotId } from "botid/server";
 import { getRedis, hasRedisConfig } from "@/lib/rag/cache";
 import { BOT_CHECKED } from "./bot-paths";
-import { CLIENT_IP_HEADER } from "./client-ip";
+import { CLIENT_IP_HEADER, network } from "./client-ip";
 import { isDisposable } from "./disposable-domains";
-import { logEvent, type SaveEvent } from "./events";
+import { firstThisMinute, logEvent, type SaveEvent } from "./events";
 
 const KEY = "rag:sentinel:";
 export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000 };
@@ -48,14 +48,6 @@ function answerOf<T>(service: string, asked: Promise<T>) {
   return Promise.race([asked, late])
     .finally(() => clearTimeout(timer))
     .catch(fine(service));
-}
-
-/** An IPv6 address counts as its /64: one connection has all of them. */
-export function network(ip: string) {
-  if (!ip.includes(":") || ip.includes(".")) return ip;
-  const [head, tail] = ip.split("::").map((part) => (part ? part.split(":") : []));
-  const zeros = Array(tail ? Math.max(0, 8 - head.length - tail.length) : 0).fill("0");
-  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":");
 }
 
 // Hashed: Upstash repeats the command in its error texts, which are logged.
@@ -210,9 +202,10 @@ const askVercel: Verdict = () =>
   checkBotId({ advancedOptions: { checkLevel: "basic" }, developmentOptions: { bypass: "HUMAN" } });
 
 /**
- * BotID on the website's sign-up, sign-in and emailed-code requests: a bot is refused on
- * production, only logged elsewhere (dev.chatlds.it, previews; next dev always says human). The
- * answer to send, or null to go on.
+ * BotID on the website's sign-up, sign-in and emailed-code requests: a bot is only logged, or
+ * refused where BOTID_MODE is `enforce`, on production only (never on dev.chatlds.it or previews;
+ * next dev always says human). The answer to send, or null to go on.
+ * It runs before any rate limit, so it writes one row a minute per address.
  * A request without the browser's proof is only logged: its script may be blocked by an extension
  * or a school's filter, or Vercel be down (instrumentation-client.ts sends it anyway).
  * ponytail: so a script that leaves out the proof or the Origin (the apps send none and can't solve
@@ -221,20 +214,23 @@ const askVercel: Verdict = () =>
 export async function botCheck(
   req: Request,
   verdict = askVercel,
-  enforce = process.env.VERCEL_ENV === "production",
+  enforce = process.env.BOTID_MODE === "enforce" && process.env.VERCEL_ENV === "production",
   save?: SaveEvent
 ): Promise<Response | null> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/auth/, "");
   const type = BOT_CHECKED[path];
   if (req.method !== "POST" || !type || req.headers.get("origin") !== url.origin) return null;
+  const log = async (outcome: string, reason: string) => {
+    if (await firstThisMinute("bot-log", req.headers)) await logEvent(req.headers, { type, outcome, reason, path }, save);
+  };
   if (!req.headers.get("x-is-human")) {
-    await logEvent(req.headers, { type, outcome: "allowed", reason: "BOT_NOT_CHECKED", path }, save);
+    await log("allowed", "BOT_NOT_CHECKED");
     return null;
   }
   const result = await answerOf("BotID", verdict());
   if (!result?.isBot) return null;
-  await logEvent(req.headers, { type, outcome: enforce ? "blocked" : "allowed", reason: "BOT", path }, save);
+  await log(enforce ? "blocked" : "allowed", "BOT");
   if (!enforce) return null;
   return Response.json(
     { code: "BOT_DETECTED", message: "We couldn't verify this browser. Reload the page and try again." },

@@ -21,7 +21,9 @@ initBotId({
 });
 const checked: (input: RequestInfo | URL, init?: Init) => Promise<Response> = window.fetch;
 
-window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+window.fetch = (input: RequestInfo | URL, init?: Init) => {
+  // BotID itself, after loading its second script: still the same request, already timed below.
+  if (init?.turn) return checked(input, init);
   const turn = { sent: false };
   const answer = checked(input, { ...init, turn });
   if (turn.sent) return answer; // not a request BotID protects
