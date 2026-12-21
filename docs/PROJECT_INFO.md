@@ -210,8 +210,10 @@ Read this first before deep code exploration.
   - `BOT`: Vercel BotID, Basic level (free), on the paths in `bot-paths.ts` (sign-up, sign-in, emailed
     codes). `src/instrumentation-client.ts` solves it in the browser, `withBotId()` in
     `next.config.ts` serves its script from our domain, `botCheck()` in the auth route asks Vercel
-    (needs OIDC on the Vercel project). Production refuses a bot (`blocked`, `403 BOT_DETECTED`); dev
-    and previews only log (`allowed`); `next dev` always says human. If its script doesn't load, the
+    (needs OIDC on the Vercel project). A bot is only logged (`allowed`), or with
+    `BOTID_MODE=enforce` on production refused (`blocked`, `403 BOT_DETECTED`); dev and previews never
+    refuse, `next dev` always says human. It runs before any rate limit, so both rows together are at
+    most one a minute per address (`firstThisMinute()`), none without Redis. If its script doesn't load, the
     browser sends the request without the proof after a failure or 3 seconds, and the server lets it
     through: `BOT_NOT_CHECKED` (`allowed`). Requests without our own `Origin` (the apps) are not
     looked at. So BotID stops only scripts that run our pages; the others meet the rate limits.
@@ -944,6 +946,8 @@ Notes:
   `src/lib/auth/server.ts`, with activity tracking; Preview and
   Development only, never Production: unset = plugin off and the `auth_users.last_active_at`
   column (migration `0016`) is not in the schema)
+- `BOTID_MODE` (`log`, the default, or `enforce`: on production, refuse who Vercel BotID takes for a
+  bot. No effect on dev and previews)
 - `ADMIN_SERVICE_TOKEN` (the admin MCP's `/api/admin-service/*`; the same value in chatlds-admin.
   Preview and Development only; unset = refused)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)

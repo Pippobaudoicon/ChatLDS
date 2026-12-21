@@ -19,7 +19,7 @@ const check = (label: string, ok: boolean) => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
 };
 
-for (const name of ["VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "RESEND_API_KEY", "BETTER_AUTH_API_KEY", "UPSTASH_KV_REST_API_URL"]) {
+for (const name of ["BOTID_MODE", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "RESEND_API_KEY", "BETTER_AUTH_API_KEY", "UPSTASH_KV_REST_API_URL"]) {
   delete process.env[name];
 }
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
@@ -30,6 +30,7 @@ process.env.ADMIN_SERVICE_TOKEN = "service-token";
 // Upstash: the few commands Sentinel uses, in memory. The client wants strings in base64.
 const redis = new Map<string, string>();
 const expires: string[] = [];
+const logged = new Set<string>();
 let redisDown = false;
 const run = ([name, ...args]: string[]): unknown => {
   const [key] = args;
@@ -57,8 +58,14 @@ const run = ([name, ...args]: string[]): unknown => {
     case "del":
       for (const k of [...redis.keys()]) if (k === key || k.startsWith(`${key}#`)) redis.delete(k);
       return 1;
-    case "evalsha": // the service's rate limit: always room
-      return [59, 60];
+    case "evalsha": {
+      // A rate limit, [left, limit]: always room, but for the rows one address may write a minute.
+      const id = args[2].match(/bot-log:.*(?=:\d+$)/)?.[0];
+      if (!id) return [59, 60];
+      if (logged.has(id)) return [-1, 1];
+      logged.add(id);
+      return [0, 1];
+    }
     default:
       return 1;
   }
@@ -112,7 +119,8 @@ let logFails = false;
 
 void (async () => {
   const { createAuth, startSession } = await import("@/lib/auth/server");
-  const { botCheck, network, WRONG } = await import("@/lib/auth/sentinel");
+  const { botCheck, WRONG } = await import("@/lib/auth/sentinel");
+  const { network } = await import("@/lib/auth/client-ip");
   const { adminService } = await import("@/lib/auth/admin-service");
   WRONG.waitMs = 10;
   const save = async (event: AuthEvent) => {
@@ -288,16 +296,18 @@ void (async () => {
   );
 
   // BotID.
-  const form = (path: string, origin = "https://chatlds.it") =>
+  // From another address each time: one writes a row a minute.
+  let address = 0;
+  const form = (path: string, origin = "https://chatlds.it", ip = `203.0.113.${++address}`) =>
     new Request(`https://chatlds.it/api/auth${path}`, {
       method: "POST",
-      headers: { origin, "x-is-human": "{}", "x-vercel-forwarded-for": "203.0.113.9" },
+      headers: { origin, "x-is-human": "{}", "x-vercel-forwarded-for": ip },
     });
   const bot = async () => ({ isBot: true });
   const human = async () => ({ isBot: false });
   const refused = await botCheck(form("/sign-up/email"), bot, true, save);
   check(
-    "BotID: a bot is refused on production, logged as blocked",
+    "BotID: a bot is refused when enforcing, logged as blocked",
     refused?.status === 403 && (await refused.json()).code === "BOT_DETECTED" && last().outcome === "blocked" && last().reason === "BOT" && last().type === "sign-up"
   );
   check(
@@ -315,6 +325,22 @@ void (async () => {
       last().outcome === "allowed" &&
       last().reason === "BOT_NOT_CHECKED"
   );
+  const flood = events.length;
+  for (let i = 0; i < 20; i++) {
+    const again = form("/sign-in/email", undefined, `2001:db8:1:2::${i}`);
+    if (i % 2) again.headers.delete("x-is-human");
+    await botCheck(again, bot, i % 4 === 0, save);
+  }
+  check("20 requests from one address in a minute are one row", events.length === flood + 1);
+  const modes = [];
+  for (const [mode, env] of [[undefined, "production"], ["log", "production"], ["enforce", "production"], ["enforce", "preview"]]) {
+    if (mode) process.env.BOTID_MODE = mode;
+    process.env.VERCEL_ENV = env;
+    modes.push((await botCheck(form("/sign-in/email"), bot, undefined, save))?.status ?? "on");
+  }
+  delete process.env.BOTID_MODE;
+  delete process.env.VERCEL_ENV;
+  check("BOTID_MODE: only `enforce` refuses, and only on production", modes.join() === "on,on,403,on");
   const before = events.length;
   const notChecked = [
     await botCheck(form("/sign-in/email"), human, true, save),

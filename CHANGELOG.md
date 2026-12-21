@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.158
+
+- **BotID starts in log-only mode**, on production too: it refuses only where `BOTID_MODE=enforce`, and
+  never on dev or previews. Set it on Production once the `BOT` rows show no real people.
+- `BOT`, `BOT_NOT_CHECKED` and rate-limit rows: at most one a minute per address for BotID and one for
+  the rate limit (an IPv6 address counts as its /64). BotID's check runs before any rate limit, so a
+  script could fill the database.
+- A sign-in request can't go out twice when BotID loads its second script.
+
 ## 0.12.157
 
 Our own Sentinel, and what the admin app and its MCP were missing.
@@ -7,7 +16,7 @@ Our own Sentinel, and what the admin app and its MCP were missing.
 - **Sign-in checks** (`src/lib/auth/sentinel.ts`), each logged in `security_events`:
   - Wrong passwords, in 15 minutes: after 3 on an account every try waits 2 seconds; after 5 from one
     address that address is refused for that account (`429 PASSWORD_ATTEMPTS`), after 30 for all. The
-    owner always gets in from elsewhere, with an emailed code, or after a reset.
+    owner always gets in from elsewhere or with an emailed code, and after a reset unless the address has those 30.
   - A new password found in a data breach is refused at sign-up, change and reset
     (`PASSWORD_COMPROMISED`, Have I Been Pwned). If that service is down the password is accepted.
   - Disposable email addresses are refused at sign-up (`DISPOSABLE_EMAIL`; a short list in the code).
