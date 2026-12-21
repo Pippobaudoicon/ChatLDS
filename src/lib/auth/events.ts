@@ -1,7 +1,8 @@
 /**
  * The sign-in log: every sign-in, sign-out, password, two-factor and admin action goes to
  * `auth_events` (90 days), and what was refused or challenged also to `security_events`
- * (180 days). It stays in our database. Logging never makes a request fail.
+ * (180 days), with what Sentinel only noted (outcome allowed, sentinel.ts). It stays in our
+ * database. Logging never makes a request fail.
  */
 import { lt } from "drizzle-orm";
 import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
@@ -20,6 +21,8 @@ async function saveEvent(event: AuthEvent) {
   const db = getDb();
   const all = db.insert(authEvents).values(event);
   if (event.outcome === "ok") return all;
+  // A Sentinel finding that let the request through: the request itself is in auth_events.
+  if (event.outcome === "allowed") return db.insert(securityEvents).values(event);
   return db.batch([all, db.insert(securityEvents).values(event)]);
 }
 
@@ -89,6 +92,8 @@ const TYPES: Record<string, string> = {
   "/admin/stop-impersonating": "admin-stop-impersonating",
   "/admin/revoke-user-session": "admin-revoke-sessions",
   "/admin/revoke-user-sessions": "admin-revoke-sessions",
+  "/admin/revoke-session": "admin-revoke-sessions",
+  "/admin/delete-user": "admin-delete-user",
 };
 
 /** The second step of a password sign-in has no session yet: the plugin's own cookie says who. */
@@ -126,7 +131,8 @@ async function eventOf(ctx: HookEndpointContext) {
   let outcome = "ok";
   let reason: string | undefined;
   if (error) {
-    outcome = error.statusCode === 403 || error.statusCode === 429 ? "blocked" : "failed";
+    const refused = error.statusCode === 403 || error.statusCode === 429 || error.body?.code === "PASSWORD_COMPROMISED";
+    outcome = refused ? "blocked" : "failed";
     reason = error.body?.code ?? String(error.statusCode);
   } else if (answer?.twoFactorRedirect) {
     outcome = "challenged";

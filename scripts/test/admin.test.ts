@@ -5,7 +5,7 @@
  * Run: `pnpm run test:admin`
  */
 import { memoryAdapter } from "better-auth/adapters/memory";
-import { symmetricDecrypt } from "better-auth/crypto";
+import { hashPassword, symmetricDecrypt } from "better-auth/crypto";
 import type { AuthEvent } from "@/lib/auth/events";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { userLimits } from "@/lib/billing/limits";
@@ -14,6 +14,7 @@ import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
 import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
+import { fakePwned } from "./fake-pwned";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -22,6 +23,7 @@ const check = (label: string, ok: boolean) => {
 };
 
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
+fakePwned();
 for (const name of ["UPSTASH_REDIS_REST", "UPSTASH_KV_REST_API"]) delete process.env[`${name}_URL`];
 for (const name of ["RESEND_API_KEY", "BETTER_AUTH_API_KEY"]) delete process.env[name];
 
@@ -78,12 +80,11 @@ const tokenOf = async (headers: Headers) => {
 };
 
 void (async () => {
-  const { password } = await auth.$context;
   for (const id of ["boss", "anna", "user_bob"]) {
     const dates = { createdAt: new Date(), updatedAt: new Date() };
     const email = `${id}@example.com`;
     db.user.push({ id, name: id, email, emailVerified: true, role: id === "boss" ? "admin" : "user", ...dates });
-    const hash = await password.hash(`${id} password`);
+    const hash = await hashPassword(`${id} password`);
     db.account.push({ id: `${id}:c`, userId: id, providerId: "credential", accountId: id, password: hash, ...dates });
   }
 

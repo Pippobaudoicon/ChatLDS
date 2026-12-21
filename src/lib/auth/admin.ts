@@ -4,17 +4,18 @@
  * only after a password; Google, an emailed code and the Clerk bridge would go around it, so
  * the session remembers when (`twoFactorAt`) and the guard wants it recent.
  */
-import type { BetterAuthPlugin } from "better-auth";
+import type { AuthContext, BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { z } from "zod";
 import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { deleteAccount } from "./delete-account";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { logEvent, type SaveEvent } from "./events";
 
-// No create, delete, update or set-password: deleting has to go through deleteAccount(),
-// which cancels what they pay for and wipes their data.
+// No create, update or set-password, nor the plugin's delete: /admin/delete-user goes through
+// deleteAccount(), which cancels what they pay for and wipes their data.
 const ac = createAccessControl({
   user: ["list", "get", "ban", "set-role", "impersonate"],
   session: ["list", "revoke"],
@@ -27,6 +28,32 @@ const CODE_LASTS_MS = 12 * 60 * 60 * 1000;
 export function isRecent(at: Date | null | undefined) {
   const age = at ? Date.now() - new Date(at).getTime() : NaN;
   return age >= -60_000 && age <= CODE_LASTS_MS;
+}
+
+type Adapter = { internalAdapter: AuthContext["internalAdapter"] };
+
+/** Same as the account page: paid plans cancelled first (or nothing happens), then everything. */
+export async function deleteUser({ internalAdapter }: Adapter, adminId: string, userId: string) {
+  if (userId === adminId) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_YOURSELF", message: "Delete your own account from its account page" });
+  if (!(await internalAdapter.findUserById(userId))) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+  try {
+    await deleteAccount(userId);
+  } catch (err) {
+    console.error("[admin] user not deleted", userId, err);
+    throw new APIError("BAD_GATEWAY", {
+      code: "DELETE_FAILED",
+      message: "Not deleted: a subscription could not be cancelled, or the database failed. Try again.",
+    });
+  }
+  return { success: true };
+}
+
+/** One session, by the id the admin app reads (it can't read tokens). */
+export async function revokeSession({ internalAdapter }: Adapter, userId: string, sessionId: string) {
+  const session = (await internalAdapter.listSessions(userId)).find((s) => s.id === sessionId);
+  if (!session) throw new APIError("NOT_FOUND", { code: "SESSION_NOT_FOUND", message: "Session not found" });
+  await internalAdapter.deleteSession(session.token);
+  return { success: true };
 }
 
 const VERIFY = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
@@ -55,6 +82,19 @@ const adminGuard = (save?: SaveEvent) =>
         "/admin/users-near-limit",
         { method: "GET", query: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }) },
         async (ctx) => ctx.json({ users: await usersNearLimit(ctx.query.percent) })
+      ),
+      adminDeleteUser: createAuthEndpoint(
+        "/admin/delete-user",
+        { method: "POST", body: z.object({ userId: z.string() }) },
+        async (ctx) => {
+          const admin = await getSessionFromCtx(ctx, { disableRefresh: true });
+          return ctx.json(await deleteUser(ctx.context, admin!.user.id, ctx.body.userId));
+        }
+      ),
+      adminRevokeSession: createAuthEndpoint(
+        "/admin/revoke-session",
+        { method: "POST", body: z.object({ userId: z.string(), sessionId: z.string() }) },
+        async (ctx) => ctx.json(await revokeSession(ctx.context, ctx.body.userId, ctx.body.sessionId))
       ),
     },
     hooks: {

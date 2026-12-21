@@ -1,11 +1,10 @@
 import type { NextConfig } from 'next';
+import { withBotId } from 'botid/next/config';
 import { ADMIN_ORIGIN } from './src/lib/auth/hosts';
 
 const nextConfig: NextConfig = {
   env: {
     REALTIME_MODEL: process.env.REALTIME_MODEL || "openai/gpt-realtime-mini",
-    // Always inlined, also when unset, so the build drops the Sentinel client (lib/auth/client.ts).
-    NEXT_PUBLIC_BETTER_AUTH_SENTINEL: process.env.NEXT_PUBLIC_BETTER_AUTH_SENTINEL || "",
   },
   serverExternalPackages: ["mermaid"],
   experimental: {
@@ -66,4 +65,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// BotID's challenge script is served from our own domain (sentinel.ts).
+export default withBotId(nextConfig);

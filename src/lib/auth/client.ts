@@ -1,6 +1,5 @@
 "use client";
 
-import { sentinelClient } from "@better-auth/infra/client";
 import { emailOTPClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
@@ -13,12 +12,6 @@ export const authClient = createAuthClient({
   plugins: [
     emailOTPClient(),
     twoFactorClient(),
-    // Solves the challenge a dev server may ask for. NOT inert otherwise: on every page load
-    // it sends a device fingerprint and the URL to Better Auth Inc. (kv.better-auth.com).
-    // Never set the flag on Production; unset, the build leaves this code out.
-    ...(process.env.NEXT_PUBLIC_BETTER_AUTH_SENTINEL === "1"
-      ? [sentinelClient({ autoSolveChallenge: true })]
-      : []),
   ],
 });
 

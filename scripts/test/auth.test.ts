@@ -18,6 +18,7 @@ import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
 import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
+import { fakePwned } from "./fake-pwned";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -26,6 +27,7 @@ const check = (label: string, ok: boolean) => {
 };
 
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
+fakePwned();
 for (const name of ["REDIS_REST", "KV_REST_API"]) delete process.env[`UPSTASH_${name}_URL`];
 delete process.env.RESEND_API_KEY;
 // Fake users must never reach the Better Auth dashboard.
