@@ -10,6 +10,7 @@ export const { GET, POST } = toNextJsHandler(async (req: Request) => {
   const bot = await botCheck(req);
   if (bot) return bot;
   const res = await getAuth().handler(req);
-  if (res.status === 429) await logRateLimited(req);
+  // Only the rate limiter sends this header; the other 429s are logged where they are refused.
+  if (res.status === 429 && res.headers.has("x-retry-after")) await logRateLimited(req);
   return res;
 });
