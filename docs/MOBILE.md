@@ -44,6 +44,12 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     `{twoFactorRedirect: true}` **without** `set-auth-token`. The apps have no screen for the code:
     an admin signs in with an emailed code or Google.
   - `403 BANNED_USER` from any sign-in: an admin banned the account.
+  - Since 0.12.157, new codes worth their own message: `400 PASSWORD_COMPROMISED` (sign-up, new
+    password: it is in a known data breach, choose another; after a reset the emailed code is still
+    good), `400 DISPOSABLE_EMAIL` (sign-up), `429 PASSWORD_ATTEMPTS` (`/sign-in/email`, 5 wrong
+    passwords from this address: up to 15 minutes, or an emailed code, or a reset, which lets them in
+    at once). From the third wrong password on an account an answer takes 2
+    seconds more. Don't send an `Origin` header: with our site's own, Vercel BotID would refuse the app.
   - Send `Accept-Language`: it picks the language of the emails.
 - **POST `/api/conversations`** — create; app reads `id` + `initialMessageId`.
 - **POST `/api/chat`** — **AI SDK UI Message Stream** (SSE, protocol `v1`; the

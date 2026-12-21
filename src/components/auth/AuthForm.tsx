@@ -22,8 +22,15 @@ const FIELD = "h-10 px-3";
 const LABEL = "block space-y-1.5 text-xs font-medium text-muted-foreground";
 
 export function errorText(t: Copy["form"], error: { code?: string; status?: number }) {
+  if (error.code === "PASSWORD_ATTEMPTS") return t.errors.locked;
   if (error.status === 429) return t.errors.tooMany;
   switch (error.code) {
+    case "PASSWORD_COMPROMISED":
+      return t.errors.breached;
+    case "DISPOSABLE_EMAIL":
+      return t.errors.disposable;
+    case "BOT_DETECTED":
+      return t.errors.bot;
     case "INVALID_EMAIL_OR_PASSWORD":
       return t.errors.credentials;
     case "INVALID_OTP":

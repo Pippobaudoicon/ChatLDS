@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.12.157
+
+Our own Sentinel, and what the admin app and its MCP were missing.
+
+- **Sign-in checks** (`src/lib/auth/sentinel.ts`), each logged in `security_events`:
+  - Wrong passwords, in 15 minutes: after 3 on an account every try waits 2 seconds; after 5 from one
+    address that address is refused for that account (`429 PASSWORD_ATTEMPTS`), after 30 for all. The
+    owner always gets in from elsewhere, with an emailed code, or after a reset.
+  - A new password found in a data breach is refused at sign-up, change and reset
+    (`PASSWORD_COMPROMISED`, Have I Been Pwned). If that service is down the password is accepted.
+  - Disposable email addresses are refused at sign-up (`DISPOSABLE_EMAIL`; a short list in the code).
+  - A sign-in from another country within an hour of the last one is only logged.
+  - Vercel BotID (Basic, free) on the website's sign-up, sign-in and emailed-code requests: refused on
+    production, only logged on dev. Where its script can't load, sign-in works and is logged as
+    `BOT_NOT_CHECKED`. The apps are not checked. New dependency `botid`.
+- **Admin endpoints:** `POST /api/auth/admin/delete-user {userId}` (subscriptions cancelled first, or
+  nothing is deleted; not another admin; `clerkDeleted: false` if they are still in Clerk) and `POST /api/auth/admin/revoke-session {userId, sessionId}`.
+- **Admin MCP:** `/api/admin-service/*`, server to server with `ADMIN_SERVICE_TOKEN` and the admin's
+  email in `x-admin-actor` (with two-factor on). It can't make an admin, only take the role away. Off where the token isn't set.
+- **Better Auth Inc.'s Sentinel is gone from dev**, browser and server: it sent device fingerprints to
+  them, and answered before ours. The dashboard stays. `NEXT_PUBLIC_BETTER_AUTH_SENTINEL` is no longer read.
+- **Privacy policy** (December 21, 2026): these checks, legitimate interest, how long the logs are kept,
+  Vercel BotID and Have I Been Pwned.
+- Apps: nothing breaks; the new error codes are in `docs/MOBILE.md`. Android shows its generic message for
+  a breached password or a disposable address until it knows them.
+- No migration.
+
 ## 0.12.156
 
 - **`/two-factor`** for admins: the first time, password, QR code (and the key) and backup codes, then

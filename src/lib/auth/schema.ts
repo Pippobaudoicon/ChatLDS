@@ -109,7 +109,7 @@ const eventColumns = () => ({
   id: bigserial("id", { mode: "number" }).primaryKey(),
   createdAt: at("created_at").notNull().defaultNow(),
   type: text("type").notNull(), // sign-in, sign-out, admin-ban, ...: TYPES in events.ts
-  outcome: text("outcome").notNull(), // ok | challenged | failed | blocked
+  outcome: text("outcome").notNull(), // ok | allowed (Sentinel only noted it) | challenged | failed | blocked
   reason: text("reason"), // the error code when not ok
   targetUserId: text("target_user_id"), // admin actions: on whom
   ip: text("ip"),

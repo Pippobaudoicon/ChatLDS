@@ -159,8 +159,14 @@ Read this first before deep code exploration.
     `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes).
   - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
     `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
-    `stop-impersonating`. Not create, update, delete or set-password: deleting a user must go
-    through `deleteAccount()`.
+    `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
+  - Our own (`admin.ts`), behind the same guard: `POST delete-user {userId}` goes through
+    `deleteAccount()` (Play and Stripe cancelled first; if that fails, `502 DELETE_FAILED` and
+    nothing is deleted; then the data, then the Clerk user); `400 CANNOT_DELETE_YOURSELF`, `400
+    CANNOT_DELETE_ADMIN` (remove the role first), `404 USER_NOT_FOUND`. It answers `{success: true,
+    clerkDeleted}`: `false` = still in Clerk, delete it there by hand or they can come back through
+    the iPhone app or the bridge. `POST revoke-session {userId, sessionId}` ends one session by its
+    id: `{success: true}`; `404 SESSION_NOT_FOUND`.
   - Our own, behind the same guard (`src/lib/billing/limits.ts`): `GET user-limits?userId=` gives
     `{userId, plan, source, limits: {chat, search, signInEmails, playVerify}, perRequest:
     {maxTopK, maxResponseSources}}`, each limit as `{limit, used, percentUsed, window, windowMs,
@@ -176,9 +182,42 @@ Read this first before deep code exploration.
   - A ban or its end is repeated in Clerk while the bridge is open (`setClerkBan()`).
   - The first admin: `pnpm run db:make-admin` (section 11). Better Auth's answers to the admin
     origin carry CORS headers (`next.config.ts`); `/sign-in?redirect_url=` accepts that origin.
+- **Admin service** (`admin-service.ts`, route `/api/admin-service/[action]`): server to server, for
+  the admin app's MCP. `Authorization: Bearer $ADMIN_SERVICE_TOKEN` (compared in constant time; unset =
+  `503 SERVICE_DISABLED`) and `x-admin-actor: <email of an admin who isn't banned>`, else `403
+  ADMIN_ONLY`, with two-factor on, else `403 TWO_FACTOR_NOT_ENABLED`. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
+  `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
+  `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
+  to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
+  `user`; making an admin is for the admin app, with a code.
+  60 calls a minute in all. Every call is an `auth_events` row with the actor (`user_id`) and whom
+  (`target_user_id`), except a wrong token, action or method and rate-limited calls. Errors are
+  `{code, message}`.
+- **Sentinel** (`sentinel.ts`): our own checks, each a row in `security_events` with the check as
+  `reason`. No check, Redis or log failure makes a sign-in fail.
+  - `WRONG_PASSWORDS`: counted in Upstash (`rag:sentinel:wrong:*`, email and IP hashed) for 15 minutes
+    from the first. From 3 on an account each try waits 2 seconds (`challenged`). From 5 on it from
+    one address, that address gets `429 PASSWORD_ATTEMPTS` (`blocked`) for that account; from 30 on any
+    accounts, for all. The account is never blocked for everybody, or a stranger could keep its owner
+    out. An IPv6 address counts as its /64. A password reset clears the account everywhere; signing in
+    (password or emailed code) clears it for that address.
+  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change and reset, with Better Auth's
+    `isPasswordCompromised()`. Only 5 characters of the SHA-1 leave; no answer in 3 seconds = accepted
+    and logged to the console.
+  - `DISPOSABLE_EMAIL` (`blocked`, 400): sign-up only, list in `disposable-domains.ts`.
+  - `IMPOSSIBLE_TRAVEL:<country before>` (`allowed`): another country than the last sign-in within an
+    hour. Only logged.
+  - `BOT`: Vercel BotID, Basic level (free), on the paths in `bot-paths.ts` (sign-up, sign-in, emailed
+    codes). `src/instrumentation-client.ts` solves it in the browser, `withBotId()` in
+    `next.config.ts` serves its script from our domain, `botCheck()` in the auth route asks Vercel
+    (needs OIDC on the Vercel project). Production refuses a bot (`blocked`, `403 BOT_DETECTED`); dev
+    and previews only log (`allowed`); `next dev` always says human. If its script doesn't load, the
+    browser sends the request without the proof after a failure or 3 seconds, and the server lets it
+    through: `BOT_NOT_CHECKED` (`allowed`). Requests without our own `Origin` (the apps) are not
+    looked at. So BotID stops only scripts that run our pages; the others meet the rate limits.
 - **Sign-in log** (`events.ts`): tables `auth_events` (every sign-in, sign-up, sign-out, password,
   two-factor and admin action; 90 days; deleted with the account) and `security_events` (the ones
-  `failed`, `blocked` or `challenged`; 180 days; outlives the account without its id). Columns:
+  `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`,
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
@@ -902,13 +941,11 @@ Notes:
 - `BETTER_AUTH_SECRET` (`openssl rand -hex 32`, different per environment; changing it signs
   everyone out)
 - `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
-  `src/lib/auth/server.ts`: `dash()` with activity tracking + `sentinel()` detections; Preview and
-  Development only, never Production: unset = plugins off and the `auth_users.last_active_at`
+  `src/lib/auth/server.ts`, with activity tracking; Preview and
+  Development only, never Production: unset = plugin off and the `auth_users.last_active_at`
   column (migration `0016`) is not in the schema)
-- `NEXT_PUBLIC_BETTER_AUTH_SENTINEL` (`1` adds `sentinelClient()` in `src/lib/auth/client.ts`,
-  which solves the challenge `sentinel()` may ask for. It also sends a device fingerprint and the
-  page URL to Better Auth Inc. on every page load, so Preview and Development only, never
-  Production: unset = the code is not in the build)
+- `ADMIN_SERVICE_TOKEN` (the admin MCP's `/api/admin-service/*`; the same value in chatlds-admin.
+  Preview and Development only; unset = refused)
 - `RESEND_API_KEY` (sign-in emails; required outside `next dev`)
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Google sign-in; without them the
   button is hidden)

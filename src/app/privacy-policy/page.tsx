@@ -51,7 +51,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 19, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 21, 2026</p>
         </div>
       }
     >
@@ -104,7 +104,22 @@ export default function PrivacyPolicyPage() {
               To protect accounts and find abuse, we keep a log of sign-ins,
               sign-outs, password and security changes, and refused attempts:
               the account, IP address, approximate location (country and city),
-              browser or app name, date, and result. Only we can see it.
+              browser or app name, date, and result. Only we can see it. We
+              use it for security, under our legitimate interest in keeping
+              accounts and the service safe (GDPR, Article 6(1)(f)).
+            </p>
+            <p className={P}>
+              The same log records our own security checks: too many wrong
+              passwords (from 3 in 15 minutes each try on that account is slowed
+              down, from 5 from the same address the password sign-in is paused
+              there for up to 15 minutes), sign-ups with a
+              disposable email address (refused), a new password found in known
+              data breaches (refused), a sign-in from a different country than
+              the previous one within an hour (only noted), and automated sign-in
+              attempts detected by Vercel BotID, or attempts it could not check
+              (see below). Each check stores
+              the IP address, approximate location, browser or app name, the
+              result (allowed, challenged, or blocked), and the reason.
             </p>
             <p className={P}>
               Until the move from our previous sign-in provider,{" "}
@@ -285,12 +300,25 @@ export default function PrivacyPolicyPage() {
                 data: search results cached for up to one hour under a one-way
                 hash of the query, answers that are still being generated (so
                 you can reconnect if you leave the page), usage counters, and
-                &quot;stay signed in&quot; tokens.
+                &quot;stay signed in&quot; tokens. For security it also keeps
+                counts of wrong passwords per account and per IP address, under
+                one-way hashes of both (15 minutes), and the country of your last sign-in (one hour).
               </li>
               <li>
                 <strong className={B}>Vercel</strong> hosts the website and API,
                 keeps the technical logs described above, and provides the
-                analytics described below.
+                analytics described below. Its bot protection,{" "}
+                <strong className={B}>Vercel BotID</strong>, runs an invisible
+                check in your browser when you sign in, sign up, or ask for an
+                emailed code on the website, and tells us whether the request
+                looks automated. For this, Vercel receives technical details
+                about your browser.
+              </li>
+              <li>
+                <strong className={B}>Have I Been Pwned</strong> is asked
+                whether a new password appears in known data breaches. It
+                receives only the first five characters of a one-way hash of the
+                password, never the password, your email, or your IP address.
               </li>
               <li>
                 <strong className={B}>Resend</strong> delivers our sign-in
@@ -402,7 +430,9 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p className={P}>
               ChatLDS itself does not set advertising or cross-site tracking
-              cookies. Payment pages are on Stripe&apos;s own website, which may set
+              cookies. When you sign in, sign up, or ask for an emailed code, the
+              website loads Vercel BotID&apos;s script, through our own domain,
+              to tell people from bots. Payment pages are on Stripe&apos;s own website, which may set
               its own cookies, for example for fraud prevention. If you are signed
               out and Google sign-in is available, the app pages load a Google
               script that may offer to sign you in. The Android app does not
@@ -424,10 +454,15 @@ export default function PrivacyPolicyPage() {
                 summarized into your memory; deleting your account does.
               </li>
               <li>
-                The sign-in log is kept for 90 days and deleted with your
-                account. Failed, refused, or challenged attempts are kept for
-                180 days; after you delete your account they are no longer
-                linked to it.
+                The sign-in log (auth events) is kept for 90 days and deleted
+                with your account. The security log (failed, refused, or
+                challenged attempts and the findings of our security checks,
+                with IP address, approximate location, browser or app name, and
+                result) is kept for 180 days; after you delete your account it
+                is no longer linked to it, except that the record of something an
+                administrator did to your account keeps its internal identifier
+                until that record expires. Both are kept for security, under our
+                legitimate interest.
               </li>
               <li>
                 Guest chats are not currently deleted automatically. Contact us
