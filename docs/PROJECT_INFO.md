@@ -132,7 +132,7 @@ Read this first before deep code exploration.
   - Passwords: scrypt; bcrypt hashes brought over from Clerk still verify.
   - Rate limits: Better Auth's defaults (3 sign-ins per 10 s, 3 codes per minute, per IP),
     counted in Upstash per the visitor's IP from `x-vercel-forwarded-for` (`client-ip.ts`, set by
-    Vercel, never the client's; also the session `ip_address`, the dashboard and the guest chat
+    Vercel, never the client's; also the session `ip_address` and the guest chat
     limit); off in `next dev`. In production without Redis every sign-in
     endpoint answers 429. One address gets at most 5 emails an hour (`email.ts`): the next
     ones are logged and not sent, with the same answer, so nobody learns who has an account.
@@ -140,6 +140,8 @@ Read this first before deep code exploration.
     the sign-up form, Google or the Clerk bridge.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
+  - `auth_users.last_active_at` (migration `0016`) is in the database but not in `schema.ts`:
+    nothing writes it any more, and chatlds-admin still reads it for "last seen".
   - Plugin order in `server.ts` matters for the apps' token (`set-auth-token`, added by `bearer`):
     after `twoFactor`, which takes back a session that still needs a code, and before
     `dropHostCookiePlugin`, whose expired cookie would hide the real one. `test:admin` checks the
@@ -946,10 +948,6 @@ Notes:
 
 - `BETTER_AUTH_SECRET` (`openssl rand -hex 32`, different per environment; changing it signs
   everyone out)
-- `BETTER_AUTH_API_KEY` (Better Auth Infrastructure dashboard, `dash()` in
-  `src/lib/auth/server.ts`, with activity tracking; Preview and
-  Development only, never Production: unset = plugin off and the `auth_users.last_active_at`
-  column (migration `0016`) is not in the schema)
 - `BOTID_MODE` (`log`, the default, or `enforce`: on production, refuse who Vercel BotID takes for a
   bot. No effect on dev and previews)
 - `ADMIN_SERVICE_TOKEN` (the admin MCP's `/api/admin-service/*`; the same value in chatlds-admin.
@@ -1325,8 +1323,7 @@ Reference template: `.env.example`.
   rebuilds the `lookup_scripture_passage` payload for 8 reference questions before
   (passage + 24 related v1 chunks) and after (exact verses + passage + cited verses).
   0.12.127: ≈123k → 34k tokens total (−72%; chars/4).
-- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It unsets
-  `BETTER_AUTH_API_KEY` (fake users must not reach the dashboard), runs twice, with the session
+- Sign-in: `pnpm run test:auth` runs Better Auth in memory with a fake Clerk and Redis. It runs twice, with the session
   cookie on its own host and shared with the admin app (`package.json` sets the `VERCEL_*` variables
   that decide it, so the build it runs in makes no difference), and sets `NODE_ENV=test` because Vercel's build runs the tests as production, where the rate limiter
   and Resend are required.

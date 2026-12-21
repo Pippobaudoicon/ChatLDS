@@ -8,7 +8,6 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { dash } from "@better-auth/infra";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
@@ -155,7 +154,7 @@ export function createAuth(
         },
       },
     },
-    // The same header for Better Auth's rate limit, session ip_address and the dashboard.
+    // The same header for Better Auth's rate limit and session ip_address.
     advanced: {
       cookiePrefix: COOKIE_PREFIX,
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
@@ -182,9 +181,6 @@ export function createAuth(
       // password sign-in that still needs a code.
       bearer({ requireSignature: true }),
       ...(adminOrigin ? [dropHostCookiePlugin] : []),
-      // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking. Only
-      // where the key is set; production has none. Its security checks are our own (sentinel.ts).
-      ...(process.env.BETTER_AUTH_API_KEY ? [dash({ activityTracking: { enabled: true } })] : []),
       sentinelPlugin(saveEvent),
       // Last: it logs how the others left the request.
       eventsPlugin(saveEvent),
