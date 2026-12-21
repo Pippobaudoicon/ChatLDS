@@ -1,17 +1,20 @@
 /**
  * Our own Sentinel: checks on sign-up and sign-in, each verdict a row in `security_events`
  * (outcome allowed = only logged, challenged, blocked; the reason says which check).
- * - Wrong passwords: from 3 in 15 minutes, per account or per IP, each try waits (challenged);
- *   from 5 the password sign-in is refused (blocked). An emailed code still works.
+ * - Wrong passwords, in 15 minutes: from 3 on an account each try waits (challenged); from 5 on
+ *   it from one address, that address is refused there (blocked), and from 30 on any accounts it
+ *   is refused everywhere. Never the account for everybody: a stranger could keep its owner out.
  * - Disposable email domains: refused at sign-up (disposable-domains.ts).
+ * - Breached passwords: a new one found by Have I Been Pwned is refused.
  * - Impossible travel: a sign-in from another country than the last one within an hour is logged.
  * - Bots: Vercel BotID on the website's forms (botCheck, called by the auth route).
- * - Breached passwords: Better Auth's haveIBeenPwned plugin (server.ts); events.ts logs it.
  * Counters live in Upstash; without Redis (next dev, tests without it) they are skipped.
- * No check makes a sign-in fail because Redis or the log fails.
+ * No check makes a sign-in fail because Redis, the log or an outside service fails.
  */
-import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { createHash } from "node:crypto";
+import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { isPasswordCompromised } from "better-auth/plugins";
 import { checkBotId } from "botid/server";
 import { getRedis, hasRedisConfig } from "@/lib/rag/cache";
 import { BOT_CHECKED } from "./bot-paths";
@@ -20,23 +23,57 @@ import { isDisposable } from "./disposable-domains";
 import { logEvent, type SaveEvent } from "./events";
 
 const KEY = "rag:sentinel:";
-export const WRONG = { challenge: 3, block: 5, seconds: 15 * 60, waitMs: 2000 };
+export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000 };
 const TRAVEL_SECONDS = 60 * 60;
 // Where Better Auth hands out a session after the person proved who they are.
 const SIGN_IN = ["/sign-in/email", "/sign-in/email-otp", "/sign-in/social", "/callback/:id"];
+// Where a new password is set, and what events.ts calls it.
+const NEW_PASSWORD: Record<string, string> = {
+  "/sign-up/email": "sign-up",
+  "/change-password": "change-password",
+  "/email-otp/reset-password": "reset-password",
+};
 
 const fine = (what: string) => (err: unknown) => {
   console.error("[auth] sentinel skipped", what, (err as Error).message);
   return null;
 };
 
-function wrongKeys(email: unknown, headers: Headers | undefined) {
-  const ip = headers?.get(CLIENT_IP_HEADER)?.split(",")[0].trim();
-  return [
-    typeof email === "string" && `${KEY}wrong:email:${email.toLowerCase()}`,
-    ip && `${KEY}wrong:ip:${ip}`,
-  ].filter((key): key is string => !!key);
+/** An outside service's answer, or null if it fails or takes over 3 seconds. */
+function answerOf<T>(service: string, asked: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("no answer in 3 seconds")), 3000);
+  });
+  return Promise.race([asked, late])
+    .finally(() => clearTimeout(timer))
+    .catch(fine(service));
 }
+
+/** An IPv6 address counts as its /64: one connection has all of them. */
+export function network(ip: string) {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.split("::").map((part) => (part ? part.split(":") : []));
+  const zeros = Array(tail ? Math.max(0, 8 - head.length - tail.length) : 0).fill("0");
+  return [...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(":");
+}
+
+// Hashed: Upstash repeats the command in its error texts, which are logged.
+const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
+
+/** The account's wrong tries: a Redis hash with one count per address, and `all`. */
+const accountKey = (email: string) => `${KEY}wrong:account:${hash(email.toLowerCase())}`;
+
+function triesOf(ctx: HookEndpointContext) {
+  const { email } = (ctx.body ?? {}) as { email?: unknown };
+  const ip = (ctx.headers ?? ctx.request?.headers)?.get(CLIENT_IP_HEADER)?.split(",")[0].trim();
+  if (typeof email !== "string" || !ip || !hasRedisConfig()) return null;
+  const from = hash(network(ip));
+  return { email, from, account: accountKey(email), address: `${KEY}wrong:address:${from}` };
+}
+
+const userIdOf = async (ctx: HookEndpointContext, email: string) =>
+  (await ctx.context.internalAdapter.findUserByEmail(email.toLowerCase()).catch(() => null))?.user.id;
 
 export const sentinelPlugin = (save?: SaveEvent) =>
   ({
@@ -54,20 +91,53 @@ export const sentinelPlugin = (save?: SaveEvent) =>
           }),
         },
         {
+          matcher: (ctx) => (ctx.path ?? "") in NEW_PASSWORD,
+          handler: createAuthMiddleware(async (ctx) => {
+            const body = (ctx.body ?? {}) as { email?: unknown; password?: unknown; newPassword?: unknown };
+            const password = body.newPassword ?? body.password;
+            // Of another length Better Auth refuses it, and says why.
+            if (typeof password !== "string" || password.length < 8 || password.length > 128) return;
+            // Only the first 5 characters of its SHA-1 leave.
+            if (!(await answerOf("Have I Been Pwned", isPasswordCompromised(password)))) return;
+            const userId =
+              typeof body.email === "string"
+                ? await userIdOf(ctx, body.email)
+                : (await getSessionFromCtx(ctx, { disableRefresh: true }))?.user.id;
+            await logEvent(
+              ctx.headers ?? ctx.request?.headers,
+              { type: NEW_PASSWORD[ctx.path], outcome: "blocked", reason: "PASSWORD_COMPROMISED", userId, path: ctx.path },
+              save
+            );
+            throw new APIError("BAD_REQUEST", {
+              code: "PASSWORD_COMPROMISED",
+              message: "This password has appeared in a data breach. Choose a different one.",
+            });
+          }),
+        },
+        {
           matcher: (ctx) => ctx.path === "/sign-in/email",
           handler: createAuthMiddleware(async (ctx) => {
-            const headers = ctx.headers ?? ctx.request?.headers;
-            const { email } = (ctx.body ?? {}) as { email?: unknown };
-            const keys = wrongKeys(email, headers);
-            if (!keys.length || !hasRedisConfig()) return;
-            const counts = (await getRedis().mget<(number | null)[]>(...keys).catch(fine("wrong passwords"))) ?? [];
-            const wrong = Math.max(0, ...counts.map(Number));
-            if (wrong < WRONG.challenge) return;
-            const blocked = wrong >= WRONG.block;
-            const user = typeof email === "string" ? await ctx.context.internalAdapter.findUserByEmail(email.toLowerCase()).catch(() => null) : null;
+            const tries = triesOf(ctx);
+            if (!tries) return;
+            const { email, from, account, address } = tries;
+            const counts = await getRedis()
+              .pipeline()
+              .hmget<Record<string, number | null>>(account, from, "all")
+              .get<number>(address)
+              .exec()
+              .catch(fine("wrong passwords"));
+            const [onAccount, fromAddress] = counts ?? [];
+            const blocked = Number(onAccount?.[from]) >= WRONG.block || Number(fromAddress) >= WRONG.blockAddress;
+            if (!blocked && !(Number(onAccount?.all) >= WRONG.challenge)) return;
             await logEvent(
-              headers,
-              { type: "sign-in", outcome: blocked ? "blocked" : "challenged", reason: "WRONG_PASSWORDS", userId: user?.user.id, path: ctx.path },
+              ctx.headers ?? ctx.request?.headers,
+              {
+                type: "sign-in",
+                outcome: blocked ? "blocked" : "challenged",
+                reason: "WRONG_PASSWORDS",
+                userId: await userIdOf(ctx, email),
+                path: ctx.path,
+              },
               save
             );
             if (blocked) {
@@ -84,19 +154,29 @@ export const sentinelPlugin = (save?: SaveEvent) =>
       ],
       after: [
         {
-          matcher: (ctx) => ctx.path === "/sign-in/email",
+          matcher: (ctx) => ["/sign-in/email", "/sign-in/email-otp", "/email-otp/reset-password"].includes(ctx.path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {
             const { returned } = ctx.context;
-            const keys = wrongKeys((ctx.body as { email?: unknown } | undefined)?.email, ctx.headers ?? ctx.request?.headers);
-            if (!keys.length || !hasRedisConfig()) return;
+            const tries = triesOf(ctx);
+            if (!tries) return;
+            const { from, account, address } = tries;
             const redis = getRedis();
             if (!isAPIError(returned)) {
-              // Right password: the account starts again; the address doesn't, it may be trying many.
-              await redis.del(keys[0]).catch(fine("wrong passwords"));
+              // It was them. A new password starts again everywhere; signing in only here, or it
+              // would give a guesser elsewhere five more tries.
+              const clearing = ctx.path === "/email-otp/reset-password" ? redis.del(account) : redis.hdel(account, from, "all");
+              await clearing.catch(fine("wrong passwords"));
             } else if (returned.body?.code === "INVALID_EMAIL_OR_PASSWORD") {
-              const counting = redis.pipeline();
-              for (const key of keys) counting.incr(key).expire(key, WRONG.seconds);
-              await counting.exec().catch(fine("wrong passwords"));
+              // NX: 15 minutes from the first, so later tries (a stranger's too) don't prolong it.
+              await redis
+                .pipeline()
+                .hincrby(account, from, 1)
+                .hincrby(account, "all", 1)
+                .expire(account, WRONG.seconds, "NX")
+                .incr(address)
+                .expire(address, WRONG.seconds, "NX")
+                .exec()
+                .catch(fine("wrong passwords"));
             }
           }),
         },
@@ -130,12 +210,13 @@ const askVercel: Verdict = () =>
   checkBotId({ advancedOptions: { checkLevel: "basic" }, developmentOptions: { bypass: "HUMAN" } });
 
 /**
- * BotID on the website's sign-up, sign-in and emailed-code requests: refused on production, only
- * logged elsewhere (dev.chatlds.it, previews; next dev always says human). The answer to send, or
- * null to go on.
- * ponytail: the apps can't solve BotID's browser challenge, so only requests from our own pages
- * (same Origin) are checked and a script that sends none is not; app attestation (Play Integrity,
- * App Attest) is the upgrade.
+ * BotID on the website's sign-up, sign-in and emailed-code requests: a bot is refused on
+ * production, only logged elsewhere (dev.chatlds.it, previews; next dev always says human). The
+ * answer to send, or null to go on.
+ * A request without the browser's proof is only logged: its script may be blocked by an extension
+ * or a school's filter, or Vercel be down (instrumentation-client.ts sends it anyway).
+ * ponytail: so a script that leaves out the proof or the Origin (the apps send none and can't solve
+ * it) isn't stopped here, only by the rate limits; a visible challenge for those is the upgrade.
  */
 export async function botCheck(
   req: Request,
@@ -147,7 +228,11 @@ export async function botCheck(
   const path = url.pathname.replace(/^\/api\/auth/, "");
   const type = BOT_CHECKED[path];
   if (req.method !== "POST" || !type || req.headers.get("origin") !== url.origin) return null;
-  const result = await verdict().catch(fine("BotID"));
+  if (!req.headers.get("x-is-human")) {
+    await logEvent(req.headers, { type, outcome: "allowed", reason: "BOT_NOT_CHECKED", path }, save);
+    return null;
+  }
+  const result = await answerOf("BotID", verdict());
   if (!result?.isBot) return null;
   await logEvent(req.headers, { type, outcome: enforce ? "blocked" : "allowed", reason: "BOT", path }, save);
   if (!enforce) return null;

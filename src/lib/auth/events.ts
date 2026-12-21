@@ -131,8 +131,7 @@ async function eventOf(ctx: HookEndpointContext) {
   let outcome = "ok";
   let reason: string | undefined;
   if (error) {
-    const refused = error.statusCode === 403 || error.statusCode === 429 || error.body?.code === "PASSWORD_COMPROMISED";
-    outcome = refused ? "blocked" : "failed";
+    outcome = error.statusCode === 403 || error.statusCode === 429 ? "blocked" : "failed";
     reason = error.body?.code ?? String(error.statusCode);
   } else if (answer?.twoFactorRedirect) {
     outcome = "challenged";

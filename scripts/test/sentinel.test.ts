@@ -29,6 +29,7 @@ process.env.ADMIN_SERVICE_TOKEN = "service-token";
 
 // Upstash: the few commands Sentinel uses, in memory. The client wants strings in base64.
 const redis = new Map<string, string>();
+const expires: string[] = [];
 let redisDown = false;
 const run = ([name, ...args]: string[]): unknown => {
   const [key] = args;
@@ -40,11 +41,22 @@ const run = ([name, ...args]: string[]): unknown => {
     case "set":
       redis.set(key, args[1]);
       return "OK";
+    case "hmget":
+      return args.slice(1).map((field) => redis.get(`${key}#${field}`) ?? null);
+    case "hincrby":
+      redis.set(`${key}#${args[1]}`, String(Number(redis.get(`${key}#${args[1]}`) ?? 0) + Number(args[2])));
+      return 1;
+    case "hdel":
+      return args.slice(1).filter((field) => redis.delete(`${key}#${field}`)).length;
+    case "expire":
+      expires.push(args.slice(1).join(" "));
+      return 1;
     case "incr":
       redis.set(key, String(Number(redis.get(key) ?? 0) + 1));
       return Number(redis.get(key));
     case "del":
-      return Number(redis.delete(key));
+      for (const k of [...redis.keys()]) if (k === key || k.startsWith(`${key}#`)) redis.delete(k);
+      return 1;
     case "evalsha": // the service's rate limit: always room
       return [59, 60];
     default:
@@ -55,17 +67,24 @@ const encode = (value: unknown): unknown =>
   typeof value === "string" ? Buffer.from(value).toString("base64") : Array.isArray(value) ? value.map(encode) : value;
 globalThis.fetch = async (url, init) => {
   if (!String(url).startsWith("https://redis.test")) throw new Error(`unexpected fetch ${url}`);
-  if (redisDown) throw new Error("redis down");
+  if (redisDown) return Response.json({ error: "ERR max requests limit exceeded" }, { status: 400 });
   const body = JSON.parse(String(init?.body));
   const answer = (command: string[]) => ({ result: encode(run(command.map(String))) });
   return Response.json(Array.isArray(body[0]) ? body.map(answer) : answer(body));
 };
 fakePwned(["breached password"]);
+let hibpDown = false;
+const online = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (hibpDown && String(url).includes("pwnedpasswords")) throw new Error("offline");
+  return online(url, init);
+};
 
 // The account deletion (tested in delete-account.test.ts) and Clerk.
 const deleted: string[] = [];
 const clerk: string[] = [];
 let cancelFails = false;
+let clerkDeleted = true;
 let clerkFails = false;
 const stub = (path: string, exports: object) => {
   const id = require.resolve(path);
@@ -76,6 +95,7 @@ stub("@/lib/auth/delete-account", {
     if (cancelFails) throw new Error("Stripe is down");
     deleted.push(id);
     db.user = db.user.filter((u) => u.id !== id);
+    return { clerkDeleted };
   },
 });
 stub("@/lib/auth/clerk-bridge", {
@@ -92,7 +112,7 @@ let logFails = false;
 
 void (async () => {
   const { createAuth, startSession } = await import("@/lib/auth/server");
-  const { botCheck, WRONG } = await import("@/lib/auth/sentinel");
+  const { botCheck, network, WRONG } = await import("@/lib/auth/sentinel");
   const { adminService } = await import("@/lib/auth/admin-service");
   WRONG.waitMs = 10;
   const save = async (event: AuthEvent) => {
@@ -101,6 +121,10 @@ void (async () => {
   };
   const auth = createAuth(memoryAdapter(db), undefined, save, "https://admin.chatlds.it");
   const last = () => events.at(-1)!;
+  // Codes by email. Without a Resend key they are logged: that is the inbox here.
+  const inbox: string[] = [];
+  console.info = (line: string) => void inbox.push(line);
+  const lastCode = () => inbox.at(-1)?.match(/\b\d{6}\b/)?.[0];
 
   const call = async (path: string, body?: object, headers: Record<string, string> = {}) => {
     const res = await auth.handler(
@@ -160,6 +184,14 @@ void (async () => {
       last().outcome === "blocked"
   );
 
+  hibpDown = true;
+  const unchecked = await signUp("offline@example.com", "breached password");
+  hibpDown = false;
+  check(
+    "when Have I Been Pwned is down the password goes through, and it is logged",
+    unchecked.result.status === 200 && unchecked.logged.some((line) => line.includes("Have I Been Pwned"))
+  );
+
   // Wrong passwords, per account.
   for (let i = 0; i < 3; i++) await signIn("bob", "wrong");
   const counted = events.length;
@@ -171,9 +203,35 @@ void (async () => {
   await signIn("bob", "wrong");
   const locked = await signIn("bob");
   check(
-    "after 5 even the right password is refused, logged as blocked",
+    "after 5 from one address even the right password is refused there, logged as blocked",
     locked.status === 429 && locked.json.code === "PASSWORD_ATTEMPTS" && last().outcome === "blocked" && last().reason === "WRONG_PASSWORDS"
   );
+  const elsewhere = { "x-vercel-forwarded-for": "198.51.100.1" };
+  const slowed = await signIn("bob", undefined, elsewhere);
+  check(
+    "but works from another address, only slowed down: a stranger can't lock the owner out",
+    slowed.status === 200 && events.at(-2)!.outcome === "challenged"
+  );
+  check("signing in there gives the first address no new tries", (await signIn("bob")).status === 429);
+  check("the 15 minutes run from the first wrong password", expires.length > 0 && expires.every((e) => /^900 nx$/i.test(e)));
+
+  // Proving it's them.
+  await call("/email-otp/request-password-reset", { email: "bob@example.com" }, elsewhere);
+  const reset = await call(
+    "/email-otp/reset-password",
+    { email: "bob@example.com", otp: lastCode(), password: "bob password" },
+    elsewhere
+  );
+  const fresh = events.length;
+  check(
+    "a password reset, from any address, lets them in at once where they were blocked",
+    reset.status === 200 && (await signIn("bob")).status === 200 && events.slice(fresh).every((e) => e.outcome === "ok")
+  );
+  for (let i = 0; i < 5; i++) await signIn("bob", "wrong");
+  await call("/email-otp/send-verification-otp", { email: "bob@example.com", type: "sign-in" });
+  const byCode = await call("/sign-in/email-otp", { email: "bob@example.com", otp: lastCode() });
+  check("so does an emailed code from that address", byCode.status === 200 && (await signIn("bob")).status === 200);
+
   redis.clear();
   await signIn("bob", "wrong");
   await signIn("bob", "wrong");
@@ -184,9 +242,19 @@ void (async () => {
 
   // Per address: a new account each time from the same IP.
   redis.clear();
-  for (const id of ["anna", "bob", "carl", "anna", "bob"]) await signIn(id, "wrong");
-  check("5 wrong passwords from one address block it for every account", (await signIn("carl")).status === 429);
-  check("another address isn't", (await signIn("carl", undefined, { "x-vercel-forwarded-for": "198.51.100.1" })).status === 200);
+  for (const id of ["anna", "bob", "carl", "anna", "bob", "anna"]) await signIn(id, "wrong");
+  check("a few people's typos don't block a shared address", (await signIn("carl")).status === 200);
+  WRONG.blockAddress = 6;
+  check("many wrong passwords from one address block it for every account", (await signIn("carl")).status === 429);
+  check("another address isn't", (await signIn("carl", undefined, elsewhere)).status === 200);
+  WRONG.blockAddress = 30;
+  check(
+    "an IPv6 address counts as its /64",
+    network("2001:db8:1:2:3:4:5:6") === network("2001:db8:1:2::9") &&
+      network("2001:db8::1") === "2001:db8:0:0" &&
+      network("2001:db8:1:2::9") !== network("2001:db8:1:3::9") &&
+      network("203.0.113.7") === "203.0.113.7"
+  );
 
   // Impossible travel.
   redis.clear();
@@ -214,10 +282,17 @@ void (async () => {
   const noRedis = await captureConsole(() => signIn("carl"));
   redisDown = false;
   check("when the log or Redis fails, sign-in works", unlogged.result.status === 200 && noRedis.result.status === 200);
+  check(
+    "and Redis' error, which repeats the command, shows no email or address",
+    noRedis.logged.some((line) => line.includes("max requests")) && !/carl@|203\.0\.113/.test(noRedis.logged.join())
+  );
 
   // BotID.
   const form = (path: string, origin = "https://chatlds.it") =>
-    new Request(`https://chatlds.it/api/auth${path}`, { method: "POST", headers: { origin, "x-vercel-forwarded-for": "203.0.113.9" } });
+    new Request(`https://chatlds.it/api/auth${path}`, {
+      method: "POST",
+      headers: { origin, "x-is-human": "{}", "x-vercel-forwarded-for": "203.0.113.9" },
+    });
   const bot = async () => ({ isBot: true });
   const human = async () => ({ isBot: false });
   const refused = await botCheck(form("/sign-up/email"), bot, true, save);
@@ -229,9 +304,18 @@ void (async () => {
     "elsewhere only logged as allowed",
     (await botCheck(form("/email-otp/send-verification-otp"), bot, false, save)) === null && last().outcome === "allowed" && last().type === "email-code"
   );
+  let asks = 0;
+  const counting = async () => (asks++, { isBot: true });
+  const noProof = form("/sign-in/email");
+  noProof.headers.delete("x-is-human");
+  check(
+    "without the browser's proof (its script was blocked) it goes on, on production too, and is logged",
+    (await botCheck(noProof, counting, true, save)) === null &&
+      asks === 0 &&
+      last().outcome === "allowed" &&
+      last().reason === "BOT_NOT_CHECKED"
+  );
   const before = events.length;
-  let asked = 0;
-  const counting = async () => (asked++, { isBot: true });
   const notChecked = [
     await botCheck(form("/sign-in/email"), human, true, save),
     await botCheck(new Request("https://chatlds.it/api/auth/sign-in/email", { method: "POST" }), counting, true, save),
@@ -241,7 +325,7 @@ void (async () => {
   const broken = await captureConsole(() => botCheck(form("/sign-in/email"), () => Promise.reject(new Error("no OIDC")), true, save));
   check(
     "humans, the apps (no Origin), the admin app and other paths go on; so does a BotID failure",
-    notChecked.every((r) => r === null) && asked === 0 && broken.result === null && events.length === before
+    notChecked.every((r) => r === null) && asks === 0 && broken.result === null && events.length === before
   );
 
   // The admin endpoints.
@@ -254,6 +338,12 @@ void (async () => {
   check("delete: not for others", (await remove("carl", anna)).json.code === "ADMIN_ONLY" && deleted.length === 0);
   check("not yourself", (await remove("boss")).json.code === "CANNOT_DELETE_YOURSELF");
   check("unknown user → 404", (await remove("nobody")).status === 404);
+  const noCode = await call("/admin/delete-user", { userId: "carl" }, { cookie: cookieOf(await startSession("boss", new Headers(), auth)) });
+  check("not without a recent authenticator code", noCode.json.code === "TWO_FACTOR_REQUIRED" && deleted.length === 0);
+  const carlRow = db.user.find((u) => u.id === "carl")!;
+  carlRow.role = "admin";
+  check("not another admin", (await remove("carl")).json.code === "CANNOT_DELETE_ADMIN" && deleted.length === 0);
+  carlRow.role = "user";
   cancelFails = true;
   const notCancelled = await captureConsole(() => remove("carl"));
   cancelFails = false;
@@ -263,12 +353,14 @@ void (async () => {
   );
   const gone = await remove("carl");
   check(
-    "delete → {success: true}, through deleteAccount, logged with who and whom",
-    gone.json?.success === true && deleted.join() === "carl" && last().type === "admin-delete-user" && last().userId === "boss" && last().targetUserId === "carl"
+    "delete → {success: true, clerkDeleted: true}, through deleteAccount, logged with who and whom",
+    gone.json?.success === true && gone.json.clerkDeleted === true && deleted.join() === "carl" && last().type === "admin-delete-user" && last().userId === "boss" && last().targetUserId === "carl"
   );
 
-  await startSession("bob", new Headers(), auth);
-  const [first, second] = db.session.filter((s) => s.userId === "bob");
+  // Better Auth lists 100 sessions at most: the one to end is after those.
+  db.session = db.session.filter((s) => s.userId !== "bob");
+  for (let i = 0; i < 102; i++) await startSession("bob", new Headers(), auth);
+  const [second, first] = db.session.filter((s) => s.userId === "bob").slice(-2);
   const revoke = (userId: string, sessionId: unknown) => call("/admin/revoke-session", { userId, sessionId }, boss);
   check("revoke a session: another user's id → 404", (await revoke("anna", first.id)).json.code === "SESSION_NOT_FOUND");
   const ended = await revoke("bob", first.id);
@@ -295,6 +387,7 @@ void (async () => {
     ).then(async (res) => ({ status: res.status, json: await res.json() }));
   const seen = events.length;
   check("service: a wrong token → 401", (await service("ban-user", { userId: "bob" }, { authorization: "Bearer nope" })).status === 401);
+  check("nor without Bearer", (await service("ban-user", { userId: "bob" }, { authorization: "service-token" })).status === 401);
   check(
     "an actor who isn't an admin → 403, logged",
     (await service("ban-user", { userId: "bob" }, { "x-admin-actor": "anna@example.com" })).json.code === "ADMIN_ONLY" &&
@@ -317,14 +410,22 @@ void (async () => {
   );
   check("can't ban yourself", (await service("ban-user", { userId: "boss" })).json.code === "YOU_CANNOT_BAN_YOURSELF");
   await service("unban-user", { userId: "bob" });
-  await service("set-role", { userId: "bob", role: "admin" });
   const bobRow = db.user.find((u) => u.id === "bob")!;
-  check("unban and set role", bobRow.banned === false && bobRow.role === "admin" && clerk.at(-1) === "ban:bob:false");
+  check("unban", bobRow.banned === false && clerk.at(-1) === "ban:bob:false");
+  const promoted = [];
+  for (const role of ["admin", ["admin"], "user,admin"]) promoted.push(await service("set-role", { userId: "bob", role }));
+  check("the token can't make an admin (who could impersonate)", promoted.every((p) => p.status === 400) && bobRow.role === "user");
+  bobRow.role = "admin";
+  const demoted = await service("set-role", { userId: "bob", role: "user" });
+  check("only take the role away", demoted.status === 200 && bobRow.role === "user");
+  const bossRow = db.user.find((u) => u.id === "boss")!;
+  bossRow.twoFactorEnabled = false;
+  check("an actor without two-factor → 403", (await service("unban-user", { userId: "bob" })).json.code === "TWO_FACTOR_NOT_ENABLED");
+  bossRow.twoFactorEnabled = true;
   clerkFails = true;
   const crashed = await service("unban-user", { userId: "bob" }).catch(() => null);
   clerkFails = false;
   check("an unexpected failure is logged too", crashed === null && last().type === "admin-unban" && last().reason === "INTERNAL_ERROR");
-  check("an unknown role → 400", (await service("set-role", { userId: "bob", role: "owner" })).status === 400);
   await startSession("bob", new Headers(), auth);
   const bobSession = db.session.find((s) => s.userId === "bob")!;
   const one = await service("revoke-session", { userId: "bob", sessionId: bobSession.id });
@@ -337,11 +438,16 @@ void (async () => {
   const limits = await captureConsole(() => service("user-limits"));
   check("limits: GET, same answer as the admin endpoint", limits.result.json.userId === "bob" && limits.result.json.limits.chat.limit > 0);
   check("POST to a GET action → 405", (await service("user-limits", { userId: "bob" })).status === 405);
-  check("delete through the service", (await service("delete-user", { userId: "anna" })).json.success === true && deleted.at(-1) === "anna");
+  clerkDeleted = false;
+  const survivor = await service("delete-user", { userId: "anna" });
+  check(
+    "delete through the service; it says when they are still in Clerk",
+    survivor.json.success === true && survivor.json.clerkDeleted === false && deleted.at(-1) === "anna"
+  );
   const written = events.slice(seen).filter((e) => e.path?.startsWith("/api/admin-service/"));
   check(
     "every call is in auth_events, but a wrong token, action or method",
-    written.length === 11 && written.every((e) => e.type.startsWith("admin-") && e.userId)
+    written.length === 14 && written.every((e) => e.type.startsWith("admin-") && e.userId)
   );
   delete process.env.ADMIN_SERVICE_TOKEN;
   check("no token set → refused", (await service("unban-user", { userId: "bob" })).status === 503);

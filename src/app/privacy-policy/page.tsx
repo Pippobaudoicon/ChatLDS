@@ -110,12 +110,14 @@ export default function PrivacyPolicyPage() {
             </p>
             <p className={P}>
               The same log records our own security checks: too many wrong
-              passwords (from 3 in 15 minutes each try is slowed down, from 5
-              the password sign-in is paused for 15 minutes), sign-ups with a
+              passwords (from 3 in 15 minutes each try on that account is slowed
+              down, from 5 from the same address the password sign-in is paused
+              there for up to 15 minutes), sign-ups with a
               disposable email address (refused), a new password found in known
               data breaches (refused), a sign-in from a different country than
               the previous one within an hour (only noted), and automated sign-in
-              attempts detected by Vercel BotID (see below). Each check stores
+              attempts detected by Vercel BotID, or attempts it could not check
+              (see below). Each check stores
               the IP address, approximate location, browser or app name, the
               result (allowed, challenged, or blocked), and the reason.
             </p>
@@ -299,8 +301,8 @@ export default function PrivacyPolicyPage() {
                 hash of the query, answers that are still being generated (so
                 you can reconnect if you leave the page), usage counters, and
                 &quot;stay signed in&quot; tokens. For security it also keeps
-                counts of wrong passwords per account and per IP address (15
-                minutes) and the country of your last sign-in (one hour).
+                counts of wrong passwords per account and per IP address, under
+                one-way hashes of both (15 minutes), and the country of your last sign-in (one hour).
               </li>
               <li>
                 <strong className={B}>Vercel</strong> hosts the website and API,
@@ -457,7 +459,9 @@ export default function PrivacyPolicyPage() {
                 challenged attempts and the findings of our security checks,
                 with IP address, approximate location, browser or app name, and
                 result) is kept for 180 days; after you delete your account it
-                is no longer linked to it. Both are kept for security, under our
+                is no longer linked to it, except that the record of something an
+                administrator did to your account keeps its internal identifier
+                until that record expires. Both are kept for security, under our
                 legitimate interest.
               </li>
               <li>

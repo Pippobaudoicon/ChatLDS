@@ -30,14 +30,16 @@ export function isRecent(at: Date | null | undefined) {
   return age >= -60_000 && age <= CODE_LASTS_MS;
 }
 
-type Adapter = { internalAdapter: AuthContext["internalAdapter"] };
+type Adapters = Pick<AuthContext, "internalAdapter"> & { adapter: Pick<AuthContext["adapter"], "findOne"> };
 
 /** Same as the account page: paid plans cancelled first (or nothing happens), then everything. */
-export async function deleteUser({ internalAdapter }: Adapter, adminId: string, userId: string) {
+export async function deleteUser({ internalAdapter }: Adapters, adminId: string, userId: string) {
   if (userId === adminId) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_YOURSELF", message: "Delete your own account from its account page" });
-  if (!(await internalAdapter.findUserById(userId))) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+  const user = (await internalAdapter.findUserById(userId)) as { role?: string | null } | null;
+  if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+  if (user.role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_ADMIN", message: "Remove their admin role first" });
   try {
-    await deleteAccount(userId);
+    return { success: true, ...(await deleteAccount(userId)) };
   } catch (err) {
     console.error("[admin] user not deleted", userId, err);
     throw new APIError("BAD_GATEWAY", {
@@ -45,12 +47,14 @@ export async function deleteUser({ internalAdapter }: Adapter, adminId: string, 
       message: "Not deleted: a subscription could not be cancelled, or the database failed. Try again.",
     });
   }
-  return { success: true };
 }
 
 /** One session, by the id the admin app reads (it can't read tokens). */
-export async function revokeSession({ internalAdapter }: Adapter, userId: string, sessionId: string) {
-  const session = (await internalAdapter.listSessions(userId)).find((s) => s.id === sessionId);
+export async function revokeSession({ adapter, internalAdapter }: Adapters, userId: string, sessionId: string) {
+  const session = await adapter.findOne<{ token: string }>({
+    model: "session",
+    where: [{ field: "id", value: sessionId }, { field: "userId", value: userId }],
+  });
   if (!session) throw new APIError("NOT_FOUND", { code: "SESSION_NOT_FOUND", message: "Session not found" });
   await internalAdapter.deleteSession(session.token);
   return { success: true };

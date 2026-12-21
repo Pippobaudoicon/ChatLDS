@@ -162,9 +162,11 @@ Read this first before deep code exploration.
     `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
   - Our own (`admin.ts`), behind the same guard: `POST delete-user {userId}` goes through
     `deleteAccount()` (Play and Stripe cancelled first; if that fails, `502 DELETE_FAILED` and
-    nothing is deleted; then the data, then the Clerk user); `400 CANNOT_DELETE_YOURSELF`, `404
-    USER_NOT_FOUND`. `POST revoke-session {userId, sessionId}` ends one session by its id; `404
-    SESSION_NOT_FOUND`. Both answer `{success: true}`.
+    nothing is deleted; then the data, then the Clerk user); `400 CANNOT_DELETE_YOURSELF`, `400
+    CANNOT_DELETE_ADMIN` (remove the role first), `404 USER_NOT_FOUND`. It answers `{success: true,
+    clerkDeleted}`: `false` = still in Clerk, delete it there by hand or they can come back through
+    the iPhone app or the bridge. `POST revoke-session {userId, sessionId}` ends one session by its
+    id: `{success: true}`; `404 SESSION_NOT_FOUND`.
   - Our own, behind the same guard (`src/lib/billing/limits.ts`): `GET user-limits?userId=` gives
     `{userId, plan, source, limits: {chat, search, signInEmails, playVerify}, perRequest:
     {maxTopK, maxResponseSources}}`, each limit as `{limit, used, percentUsed, window, windowMs,
@@ -183,30 +185,36 @@ Read this first before deep code exploration.
 - **Admin service** (`admin-service.ts`, route `/api/admin-service/[action]`): server to server, for
   the admin app's MCP. `Authorization: Bearer $ADMIN_SERVICE_TOKEN` (compared in constant time; unset =
   `503 SERVICE_DISABLED`) and `x-admin-actor: <email of an admin who isn't banned>`, else `403
-  ADMIN_ONLY`. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
+  ADMIN_ONLY`, with two-factor on, else `403 TWO_FACTOR_NOT_ENABLED`. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
   `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
-  `users-near-limit`: same input and answers as the admin endpoints; no impersonation, no passwords.
+  `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
+  to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
+  `user`; making an admin is for the admin app, with a code.
   60 calls a minute in all. Every call is an `auth_events` row with the actor (`user_id`) and whom
   (`target_user_id`), except a wrong token, action or method and rate-limited calls. Errors are
   `{code, message}`.
 - **Sentinel** (`sentinel.ts`): our own checks, each a row in `security_events` with the check as
   `reason`. No check, Redis or log failure makes a sign-in fail.
-  - `WRONG_PASSWORDS`: counted for 15 minutes per account and per IP (Upstash `rag:sentinel:wrong:*`).
-    From 3 each try waits 2 seconds (`challenged`), from 5 password sign-in answers `429
-    PASSWORD_ATTEMPTS` (`blocked`); an emailed code or Google still works. The right password resets
-    the account's count, not the address's.
-  - `PASSWORD_COMPROMISED` (`blocked`, 400): Better Auth's `haveIBeenPwned` plugin on sign-up, password
-    change and reset. Only 5 characters of the SHA-1 leave; if the service is down, setting a
-    password fails, signing in doesn't.
+  - `WRONG_PASSWORDS`: counted in Upstash (`rag:sentinel:wrong:*`, email and IP hashed) for 15 minutes
+    from the first. From 3 on an account each try waits 2 seconds (`challenged`). From 5 on it from
+    one address, that address gets `429 PASSWORD_ATTEMPTS` (`blocked`) for that account; from 30 on any
+    accounts, for all. The account is never blocked for everybody, or a stranger could keep its owner
+    out. An IPv6 address counts as its /64. A password reset clears the account everywhere; signing in
+    (password or emailed code) clears it for that address.
+  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change and reset, with Better Auth's
+    `isPasswordCompromised()`. Only 5 characters of the SHA-1 leave; no answer in 3 seconds = accepted
+    and logged to the console.
   - `DISPOSABLE_EMAIL` (`blocked`, 400): sign-up only, list in `disposable-domains.ts`.
   - `IMPOSSIBLE_TRAVEL:<country before>` (`allowed`): another country than the last sign-in within an
     hour. Only logged.
   - `BOT`: Vercel BotID, Basic level (free), on the paths in `bot-paths.ts` (sign-up, sign-in, emailed
     codes). `src/instrumentation-client.ts` solves it in the browser, `withBotId()` in
-    `next.config.ts` serves its script from our domain, `botCheck()` in the auth route asks Vercel (needs OIDC on the
-    Vercel project). Production refuses (`blocked`, `403 BOT_DETECTED`); dev and previews only log
-    (`allowed`); `next dev` always says human. Only requests with our own `Origin` are checked: the
-    apps can't solve it. So a script that sends no `Origin` isn't checked, only rate-limited.
+    `next.config.ts` serves its script from our domain, `botCheck()` in the auth route asks Vercel
+    (needs OIDC on the Vercel project). Production refuses a bot (`blocked`, `403 BOT_DETECTED`); dev
+    and previews only log (`allowed`); `next dev` always says human. If its script doesn't load, the
+    browser sends the request without the proof after a failure or 3 seconds, and the server lets it
+    through: `BOT_NOT_CHECKED` (`allowed`). Requests without our own `Origin` (the apps) are not
+    looked at. So BotID stops only scripts that run our pages; the others meet the rate limits.
 - **Sign-in log** (`events.ts`): tables `auth_events` (every sign-in, sign-up, sign-out, password,
   two-factor and admin action; 90 days; deleted with the account) and `security_events` (the ones
   `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:

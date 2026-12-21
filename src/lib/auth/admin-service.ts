@@ -1,9 +1,11 @@
 /**
  * The admin MCP's way in (chatlds-admin, server to server): /api/admin-service/<action> with
  * `Authorization: Bearer $ADMIN_SERVICE_TOKEN` and `x-admin-actor: <an admin's email>`. Only the
- * actions below, the same as the admin endpoints do (no impersonation, no passwords), and each
- * call is a row in auth_events with who and whom. No TOTP here: the token stands in for it, so it
- * lives only in the env of the two servers, and never on Production until the owner decides.
+ * actions below, the same as the admin endpoints do, and each call is a row in auth_events with
+ * who and whom. No TOTP here: the token stands in for it, so it lives only in the env of the two
+ * servers, and never on Production until the owner decides. And nothing here may lead to a
+ * session, a password or the admin role: with that role the token's holder could impersonate
+ * anyone. set-role only takes it away; giving it is for the admin app, with a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { APIError } from "better-auth/api";
@@ -77,7 +79,7 @@ const ACTIONS: Record<string, Action> = {
   "set-role": {
     method: "POST",
     type: "admin-set-role",
-    input: userId.extend({ role: z.enum(["admin", "user"]) }),
+    input: userId.extend({ role: z.literal("user") }),
     run: async (ctx, _, { userId, role }: { userId: string; role: string }) => {
       await existing(ctx, userId);
       return { user: await ctx.internalAdapter.updateUser(userId, { role }) };
@@ -115,7 +117,7 @@ const refuse = (status: number, code: string, message: string) => Response.json(
 export async function adminService(req: Request, name: string, auth = getAuth(), save?: SaveEvent): Promise<Response> {
   const secret = process.env.ADMIN_SERVICE_TOKEN;
   if (!secret) return refuse(503, "SERVICE_DISABLED", "Not enabled on this deployment");
-  const given = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+  const given = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
   if (!timingSafeEqual(sha(given), sha(secret))) return refuse(401, "UNAUTHORIZED", "Wrong token");
   const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null;
   if (!action) return refuse(404, "NOT_FOUND", "No such action");
@@ -127,7 +129,11 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
   const path = new URL(req.url).pathname;
   const email = req.headers.get("x-admin-actor")?.trim().toLowerCase() ?? "";
   const actor = email ? (await ctx.internalAdapter.findUserByEmail(email))?.user : null;
-  const { role, banned } = (actor ?? {}) as { role?: string | null; banned?: boolean | null };
+  const { role, banned, twoFactorEnabled } = (actor ?? {}) as {
+    role?: string | null;
+    banned?: boolean | null;
+    twoFactorEnabled?: boolean | null;
+  };
   const raw = action.method === "GET" ? Object.fromEntries(new URL(req.url).searchParams) : await req.json().catch(() => null);
   const input = action.input.safeParse(raw);
   const targetUserId = input.success && typeof input.data.userId === "string" ? input.data.userId : null;
@@ -137,6 +143,10 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
   if (!actor || banned || !role?.split(",").includes("admin")) {
     await log("blocked", "ADMIN_ONLY");
     return refuse(403, "ADMIN_ONLY", "x-admin-actor must be the email of an admin");
+  }
+  if (!twoFactorEnabled) {
+    await log("blocked", "TWO_FACTOR_NOT_ENABLED");
+    return refuse(403, "TWO_FACTOR_NOT_ENABLED", "This admin has not turned on two-factor sign-in");
   }
   if (!input.success) {
     await log("failed", "INVALID_REQUEST");

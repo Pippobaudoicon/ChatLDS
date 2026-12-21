@@ -9,7 +9,7 @@ import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, 
 import { setSessionCookie } from "better-auth/cookies";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { dash } from "@better-auth/infra";
-import { bearer, emailOTP, haveIBeenPwned } from "better-auth/plugins";
+import { bearer, emailOTP } from "better-auth/plugins";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -185,9 +185,6 @@ export function createAuth(
       // Better Auth Infrastructure (dev only): dashboard + audit logs + activity tracking. Only
       // where the key is set; production has none. Its security checks are our own (sentinel.ts).
       ...(process.env.BETTER_AUTH_API_KEY ? [dash({ activityTracking: { enabled: true } })] : []),
-      // A new password (sign-up, change, reset) found in known breaches is refused. Only the first
-      // 5 characters of its SHA-1 go to Have I Been Pwned; if it can't answer, the request fails.
-      haveIBeenPwned(),
       sentinelPlugin(saveEvent),
       // Last: it logs how the others left the request.
       eventsPlugin(saveEvent),
