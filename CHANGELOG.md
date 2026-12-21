@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.159
+
+- **What the admin MCP does is logged as the MCP, not as a person.** Its rows in `auth_events` and
+  `security_events` have `actor_type` `mcp`, `actor_label` `MCP (AI)` and no `user_id`. The optional
+  header `x-admin-on-behalf-of` (free text, say which AI client) goes to `on_behalf_of` and decides
+  nothing. `x-admin-actor` is no longer checked: it is read as that text. No admin account or
+  two-factor needed; the token still is.
+- Through `/api/admin-service`, an admin can't be banned before losing the role (`CANNOT_BAN_ADMIN`).
+- Migration `0018_admin_mcp_actor.sql` (three nullable columns on both tables), applied on dev only.
+  **On production apply it before the deploy: without it nothing is written to the two logs**
+  (signing in still works). The old version works with it applied.
+
 ## 0.12.158
 
 - **BotID starts in log-only mode**, on production too: it refuses only where `BOTID_MODE=enforce`, and

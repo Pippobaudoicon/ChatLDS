@@ -1,11 +1,12 @@
 /**
  * The admin MCP's way in (chatlds-admin, server to server): /api/admin-service/<action> with
- * `Authorization: Bearer $ADMIN_SERVICE_TOKEN` and `x-admin-actor: <an admin's email>`. Only the
- * actions below, the same as the admin endpoints do, and each call is a row in auth_events with
- * who and whom. No TOTP here: the token stands in for it, so it lives only in the env of the two
- * servers, and never on Production until the owner decides. And nothing here may lead to a
- * session, a password or the admin role: with that role the token's holder could impersonate
- * anyone. set-role only takes it away; giving it is for the admin app, with a code.
+ * `Authorization: Bearer $ADMIN_SERVICE_TOKEN`. Only the actions below, the same as the admin
+ * endpoints do. Each call is a row in auth_events by the MCP itself (ACTOR), never by a person:
+ * `x-admin-on-behalf-of` (free text, say which AI client) is only written down with it.
+ * No TOTP here: the token stands in for it, so it lives only in the env of the two servers, and
+ * never on Production until the owner decides. And nothing here may lead to a session, a password
+ * or the admin role: with that role the token's holder could impersonate anyone. set-role only
+ * takes it away; giving it is for the admin app, with a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { APIError } from "better-auth/api";
@@ -24,8 +25,10 @@ type Action = {
   input: z.ZodObject;
   // `input` has passed `input` above.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  run: (ctx: Ctx, actorId: string, input: any) => Promise<unknown>;
+  run: (ctx: Ctx, input: any) => Promise<unknown>;
 };
+
+const ACTOR = { actorType: "mcp", actorLabel: "MCP (AI)" };
 
 const userId = z.object({ userId: z.string() });
 
@@ -41,9 +44,9 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-ban",
     input: userId.extend({ banReason: z.string().optional(), banExpiresIn: z.number().positive().optional() }),
-    run: async (ctx, actorId, { userId, banReason, banExpiresIn }: { userId: string; banReason?: string; banExpiresIn?: number }) => {
-      await existing(ctx, userId);
-      if (userId === actorId) throw new APIError("BAD_REQUEST", { code: "YOU_CANNOT_BAN_YOURSELF", message: "You cannot ban yourself" });
+    run: async (ctx, { userId, banReason, banExpiresIn }: { userId: string; banReason?: string; banExpiresIn?: number }) => {
+      const { role } = (await existing(ctx, userId)) as { role?: string | null };
+      if (role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_BAN_ADMIN", message: "Remove their admin role first" });
       const user = await ctx.internalAdapter.updateUser(userId, {
         banned: true,
         banReason: banReason || "No reason",
@@ -59,7 +62,7 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-unban",
     input: userId,
-    run: async (ctx, _, { userId }: { userId: string }) => {
+    run: async (ctx, { userId }: { userId: string }) => {
       await existing(ctx, userId);
       const user = await ctx.internalAdapter.updateUser(userId, { banned: false, banExpires: null, banReason: null, updatedAt: new Date() });
       await setClerkBan(userId, false);
@@ -70,7 +73,7 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-revoke-sessions",
     input: userId,
-    run: async (ctx, _, { userId }: { userId: string }) => {
+    run: async (ctx, { userId }: { userId: string }) => {
       await ctx.internalAdapter.deleteUserSessions(userId);
       await endClerkAccess(userId);
       return { success: true };
@@ -80,7 +83,7 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-set-role",
     input: userId.extend({ role: z.literal("user") }),
-    run: async (ctx, _, { userId, role }: { userId: string; role: string }) => {
+    run: async (ctx, { userId, role }: { userId: string; role: string }) => {
       await existing(ctx, userId);
       return { user: await ctx.internalAdapter.updateUser(userId, { role }) };
     },
@@ -89,25 +92,25 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-delete-user",
     input: userId,
-    run: (ctx, actorId, { userId }: { userId: string }) => deleteUser(ctx, actorId, userId),
+    run: (ctx, { userId }: { userId: string }) => deleteUser(ctx, null, userId),
   },
   "revoke-session": {
     method: "POST",
     type: "admin-revoke-sessions",
     input: userId.extend({ sessionId: z.string() }),
-    run: (ctx, _, { userId, sessionId }: { userId: string; sessionId: string }) => revokeSession(ctx, userId, sessionId),
+    run: (ctx, { userId, sessionId }: { userId: string; sessionId: string }) => revokeSession(ctx, userId, sessionId),
   },
   "user-limits": {
     method: "GET",
     type: "admin-read-limits",
     input: userId,
-    run: async (ctx, _, { userId }: { userId: string }) => userLimits(await existing(ctx, userId)),
+    run: async (ctx, { userId }: { userId: string }) => userLimits(await existing(ctx, userId)),
   },
   "users-near-limit": {
     method: "GET",
     type: "admin-read-limits",
     input: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }),
-    run: async (_, __, { percent }: { percent: number }) => ({ users: await usersNearLimit(percent) }),
+    run: async (_, { percent }: { percent: number }) => ({ users: await usersNearLimit(percent) }),
   },
 };
 
@@ -127,33 +130,20 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
 
   const ctx = await auth.$context;
   const path = new URL(req.url).pathname;
-  const email = req.headers.get("x-admin-actor")?.trim().toLowerCase() ?? "";
-  const actor = email ? (await ctx.internalAdapter.findUserByEmail(email))?.user : null;
-  const { role, banned, twoFactorEnabled } = (actor ?? {}) as {
-    role?: string | null;
-    banned?: boolean | null;
-    twoFactorEnabled?: boolean | null;
-  };
+  // x-admin-actor: its old name.
+  const onBehalfOf = (req.headers.get("x-admin-on-behalf-of") ?? req.headers.get("x-admin-actor"))?.trim().slice(0, 200) || null;
   const raw = action.method === "GET" ? Object.fromEntries(new URL(req.url).searchParams) : await req.json().catch(() => null);
   const input = action.input.safeParse(raw);
   const targetUserId = input.success && typeof input.data.userId === "string" ? input.data.userId : null;
   const log = (outcome: string, reason?: string) =>
-    logEvent(req.headers, { type: action.type, outcome, reason, userId: actor?.id, targetUserId, path }, save);
+    logEvent(req.headers, { type: action.type, outcome, reason, targetUserId, path, onBehalfOf, ...ACTOR }, save);
 
-  if (!actor || banned || !role?.split(",").includes("admin")) {
-    await log("blocked", "ADMIN_ONLY");
-    return refuse(403, "ADMIN_ONLY", "x-admin-actor must be the email of an admin");
-  }
-  if (!twoFactorEnabled) {
-    await log("blocked", "TWO_FACTOR_NOT_ENABLED");
-    return refuse(403, "TWO_FACTOR_NOT_ENABLED", "This admin has not turned on two-factor sign-in");
-  }
   if (!input.success) {
     await log("failed", "INVALID_REQUEST");
     return refuse(400, "INVALID_REQUEST", z.prettifyError(input.error));
   }
   try {
-    const result = await action.run(ctx, actor.id, input.data);
+    const result = await action.run(ctx, input.data);
     await log("ok");
     return Response.json(result);
   } catch (err) {

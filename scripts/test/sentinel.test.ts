@@ -399,13 +399,15 @@ void (async () => {
       last().targetUserId === "bob"
   );
 
+  check("what people do has no actor type", events.every((e) => !e.actorType));
+
   // The admin MCP's service endpoints.
   const service = (action: string, body?: object, headers: Record<string, string> = {}) =>
     adminService(
       new Request(`https://chatlds.it/api/admin-service/${action}${body ? "" : "?userId=bob"}`, {
         method: body ? "POST" : "GET",
         body: body && JSON.stringify(body),
-        headers: { authorization: "Bearer service-token", "x-admin-actor": "boss@example.com", ...headers },
+        headers: { authorization: "Bearer service-token", "x-admin-on-behalf-of": "Claude Code", ...headers },
       }),
       action,
       auth,
@@ -415,10 +417,8 @@ void (async () => {
   check("service: a wrong token → 401", (await service("ban-user", { userId: "bob" }, { authorization: "Bearer nope" })).status === 401);
   check("nor without Bearer", (await service("ban-user", { userId: "bob" }, { authorization: "service-token" })).status === 401);
   check(
-    "an actor who isn't an admin → 403, logged",
-    (await service("ban-user", { userId: "bob" }, { "x-admin-actor": "anna@example.com" })).json.code === "ADMIN_ONLY" &&
-      last().outcome === "blocked" &&
-      last().userId === "anna"
+    "naming an admin opens nothing without the token",
+    (await service("ban-user", { userId: "bob" }, { authorization: "", "x-admin-on-behalf-of": "boss@example.com" })).status === 401
   );
   check(
     "no impersonation, no passwords: only the listed actions",
@@ -426,15 +426,18 @@ void (async () => {
   );
   const banned = await service("ban-user", { userId: "bob", banReason: "spam" });
   check(
-    "ban: as the admin endpoint (signed out, Clerk), logged with who and whom",
+    "ban: as the admin endpoint (signed out, Clerk), logged as the MCP, not a person, and whom",
     banned.json.user.banned === true &&
       !db.session.some((s) => s.userId === "bob") &&
       clerk.at(-1) === "ban:bob:true" &&
       last().type === "admin-ban" &&
-      last().userId === "boss" &&
+      !last().userId &&
+      last().actorType === "mcp" &&
+      last().actorLabel === "MCP (AI)" &&
+      last().onBehalfOf === "Claude Code" &&
       last().targetUserId === "bob"
   );
-  check("can't ban yourself", (await service("ban-user", { userId: "boss" })).json.code === "YOU_CANNOT_BAN_YOURSELF");
+  check("can't ban an admin", (await service("ban-user", { userId: "boss" })).json.code === "CANNOT_BAN_ADMIN");
   await service("unban-user", { userId: "bob" });
   const bobRow = db.user.find((u) => u.id === "bob")!;
   check("unban", bobRow.banned === false && clerk.at(-1) === "ban:bob:false");
@@ -444,10 +447,24 @@ void (async () => {
   bobRow.role = "admin";
   const demoted = await service("set-role", { userId: "bob", role: "user" });
   check("only take the role away", demoted.status === 200 && bobRow.role === "user");
-  const bossRow = db.user.find((u) => u.id === "boss")!;
-  bossRow.twoFactorEnabled = false;
-  check("an actor without two-factor → 403", (await service("unban-user", { userId: "bob" })).json.code === "TWO_FACTOR_NOT_ENABLED");
-  bossRow.twoFactorEnabled = true;
+  const as = async (headers: Record<string, string>) => {
+    const { status } = await service("unban-user", { userId: "bob" }, { "x-admin-on-behalf-of": "", ...headers });
+    return status === 200 && !last().userId && last().actorType === "mcp" ? last().onBehalfOf : "refused";
+  };
+  const oldName = await as({ "x-admin-actor": "boss@example.com" }); // both sent: the new one, empty
+  const long = await as({ "x-admin-on-behalf-of": "x".repeat(500) });
+  check("on behalf of: optional, any text, cut at 200 characters", oldName === null && long?.length === 200);
+  const old = await adminService(
+    new Request("https://chatlds.it/api/admin-service/unban-user", {
+      method: "POST",
+      body: JSON.stringify({ userId: "bob" }),
+      headers: { authorization: "Bearer service-token", "x-admin-actor": "nobody@example.com" },
+    }),
+    "unban-user",
+    auth,
+    save
+  );
+  check("x-admin-actor still works, but only as that text", old.status === 200 && !last().userId && last().onBehalfOf === "nobody@example.com");
   clerkFails = true;
   const crashed = await service("unban-user", { userId: "bob" }).catch(() => null);
   clerkFails = false;
@@ -473,7 +490,7 @@ void (async () => {
   const written = events.slice(seen).filter((e) => e.path?.startsWith("/api/admin-service/"));
   check(
     "every call is in auth_events, but a wrong token, action or method",
-    written.length === 14 && written.every((e) => e.type.startsWith("admin-") && e.userId)
+    written.length === 15 && written.every((e) => e.type.startsWith("admin-") && e.actorType === "mcp" && !e.userId)
   );
   delete process.env.ADMIN_SERVICE_TOKEN;
   check("no token set → refused", (await service("unban-user", { userId: "bob" })).status === 503);
