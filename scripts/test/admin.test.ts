@@ -25,7 +25,7 @@ const check = (label: string, ok: boolean) => {
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
 fakePwned();
 for (const name of ["UPSTASH_REDIS_REST", "UPSTASH_KV_REST_API"]) delete process.env[`${name}_URL`];
-for (const name of ["RESEND_API_KEY", "BETTER_AUTH_API_KEY"]) delete process.env[name];
+for (const name of ["RESEND_API_KEY"]) delete process.env[name];
 
 const ADMIN_APP = "https://admin.chatlds.it";
 const db: Record<string, Record<string, unknown>[]> = {

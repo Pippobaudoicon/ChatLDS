@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.160
+
+- **The Better Auth Infrastructure dashboard is gone**, from dev and previews (production never had
+  it): only our own admin is left. `@better-auth/infra`, `dash()` and `BETTER_AUTH_API_KEY` are
+  removed, so nothing goes to Better Auth Inc. Sign-in (Better Auth, the library) is unchanged.
+- `auth_users.last_active_at` stays in the database, for the admin app's "last seen", but only the
+  dashboard wrote it: its values stop moving, and the app no longer declares the column.
+
 ## 0.12.159
 
 - **What the admin MCP does is logged as the MCP, not as a person.** Its rows in `auth_events` and

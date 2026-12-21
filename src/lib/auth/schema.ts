@@ -5,10 +5,6 @@ import { bigserial, boolean, index, integer, pgTable, text, timestamp } from "dr
 // `clerk_user_id`.
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-// Dev only (Better Auth Infrastructure): the column is in the schema, so queried, only where
-// the key is set. Hand-written migration 0016: applied on dev, not yet on production.
-const trackActivity = !!process.env.BETTER_AUTH_API_KEY;
-
 export const authUsers = pgTable("auth_users", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -23,10 +19,6 @@ export const authUsers = pgTable("auth_users", {
   banReason: text("ban_reason"),
   banExpires: at("ban_expires"),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
-  // ponytail: the cast keeps the table typed; nothing in our code reads this column.
-  ...((trackActivity ? { lastActiveAt: at("last_active_at") } : {}) as {
-    lastActiveAt: ReturnType<typeof at>;
-  }),
 });
 
 const userId = () =>

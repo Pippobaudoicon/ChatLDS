@@ -19,7 +19,7 @@ const check = (label: string, ok: boolean) => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
 };
 
-for (const name of ["BOTID_MODE", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "RESEND_API_KEY", "BETTER_AUTH_API_KEY", "UPSTASH_KV_REST_API_URL"]) {
+for (const name of ["BOTID_MODE", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF", "RESEND_API_KEY", "UPSTASH_KV_REST_API_URL"]) {
   delete process.env[name];
 }
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
