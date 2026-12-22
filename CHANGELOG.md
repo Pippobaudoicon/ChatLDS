@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.163
+
+- **Google One Tap is back** for signed-out visitors on the app pages (it went away with Clerk in
+  0.12.145): one tap signs in and keeps them on the page. No server change: Google's token goes to
+  `/api/auth/sign-in/social`, as from the Android app. The privacy policy already said so.
+- The service worker leaves other sites' files alone: its CSP would have blocked Google's script.
+- A guest who signs in while an answer is streaming no longer loses it: the turn is saved by its id,
+  whoever owns the conversation by then.
+- **Before deploying:** in Google Cloud, the web client's "Authorized JavaScript origins" must list
+  `https://chatlds.it` (dev's client: `https://dev.chatlds.it`), or Google shows nothing.
+
 ## 0.12.162
 
 - **Link-preview copy speaks of the Church in general**, not a list of sources: title and

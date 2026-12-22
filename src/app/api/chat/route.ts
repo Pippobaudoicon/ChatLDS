@@ -395,7 +395,7 @@ export async function POST(req: Request) {
   }
 
   const markGenerationErrorSafely = () =>
-    markGenerationError(conversation.id, userId, turnId);
+    markGenerationError(conversation.id, turnId);
 
   try {
     // Persist this turn's style override only after the generation claim, so a
@@ -407,7 +407,7 @@ export async function POST(req: Request) {
       await db
         .update(conversations)
         .set({ responseStyle: requestedResponseStyle })
-        .where(ownedActiveTurn(conversation.id, userId, turnId));
+        .where(ownedActiveTurn(conversation.id, turnId));
       conversation.responseStyle = requestedResponseStyle;
     }
 
@@ -434,7 +434,7 @@ export async function POST(req: Request) {
       await db
         .update(conversations)
         .set({ title, updatedAt: new Date() })
-        .where(ownedActiveTurn(conversation.id, userId, turnId));
+        .where(ownedActiveTurn(conversation.id, turnId));
       if (!conversation.title) {
         conversation.title = title;
         createdConversationTitle = title;
@@ -613,10 +613,8 @@ export async function POST(req: Request) {
       try {
       const currentGeneration = await db.query.conversations.findFirst({
         columns: { generationStatus: true, activeTurnId: true },
-        where: and(
-          eq(conversations.id, conversation.id),
-          eq(conversations.clerkUserId, userId)
-        ),
+        // Not by user: a guest may have signed in meanwhile (see ownedActiveTurn).
+        where: eq(conversations.id, conversation.id),
       });
       if (
         !currentGeneration ||
@@ -677,7 +675,7 @@ export async function POST(req: Request) {
 
       // Persist assistant response + update conversation metadata.
       const responseSources = answerSources.current();
-      const completeConversation = completeGenerationUpdate(conversation.id, userId, turnId);
+      const completeConversation = completeGenerationUpdate(conversation.id, turnId);
 
       if (isRegenerateRequest && targetAssistantMessage) {
         const existingVersions =

@@ -55,6 +55,9 @@ self.addEventListener("fetch", (event) => {
   // Skip non-GET requests (POST for chat API, etc.)
   if (request.method !== "GET") return;
 
+  // Other sites' files (Google's sign-in script): this worker's CSP would block them.
+  if (url.origin !== self.location.origin) return;
+
   // Skip API routes, analytics, and Next runtime chunks.
   if (
     url.pathname.startsWith("/api/") ||
