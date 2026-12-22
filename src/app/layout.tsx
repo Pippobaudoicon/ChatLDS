@@ -8,6 +8,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { BrowserDataCleanup } from "@/components/auth/BrowserDataCleanup";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,10 +33,16 @@ const geistMono = Geist_Mono({
   preload: false,
 });
 
+const description =
+  "AI assistant grounded in LDS scriptures, conference talks, handbook and Liahona and so much more!";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "ChatLDS",
-  description:
-    "AI assistant grounded in LDS scriptures, conference talks, handbook and Liahona and so much more!",
+  description,
+  // A page that sets its own openGraph replaces this one (the image, app/opengraph-image.tsx, stays).
+  openGraph: { type: "website", siteName: "ChatLDS", title: "ChatLDS", description },
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: [
       { url: "/icons/icon0.svg", type: "image/svg+xml" },

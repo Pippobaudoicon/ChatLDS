@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getViewer } from "@/lib/auth/guest";
 import { and, asc, eq } from "drizzle-orm";
@@ -14,6 +15,9 @@ import { isChatStreamResumeConfigured } from "@/lib/chat/resumable-stream";
 interface Props {
   params: Promise<{ id: string }>;
 }
+
+// A conversation is private: generic metadata (no title or content), never indexed.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function ConversationPage({ params }: Props) {
   const { id } = await params;

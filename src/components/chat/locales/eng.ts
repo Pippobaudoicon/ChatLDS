@@ -484,4 +484,20 @@ export const eng = {
     doneTitle: "Your account has been deleted",
     doneBody: "Your ChatLDS account and its data have been erased and you have been signed out.",
   },
+  meta: {
+    chatTitle: "ChatLDS: ask about the scriptures and conference talks",
+    chatDescription:
+      "Free AI assistant that answers questions about the gospel from the scriptures, general conference talks, the handbook and Liahona, with links to the sources.",
+    signInTitle: "Log in | ChatLDS",
+    signInDescription: "Log in to ChatLDS to find your chats, your memory and your plan.",
+    signUpTitle: "Create your account | ChatLDS",
+    signUpDescription:
+      "Create a free ChatLDS account to keep your chats and let the assistant remember what matters to you.",
+  },
+  notFound: {
+    metaTitle: "Page not found | ChatLDS",
+    title: "Page not found",
+    body: "This page does not exist, or this chat is not available to you.",
+    backToChat: "Back to the chat",
+  },
 } as const;
