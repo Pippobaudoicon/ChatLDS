@@ -33,9 +33,11 @@ export default async function OpengraphImage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 680 }}>
           <div style={{ fontSize: 96, fontWeight: 700, letterSpacing: "-0.03em" }}>ChatLDS</div>
           <div style={{ fontSize: 40, lineHeight: 1.3, color: "#d4d4d8" }}>
-            AI assistant grounded in scriptures, conference talks, the handbook and Liahona.
+            Ask anything about The Church of Jesus Christ of Latter-day Saints.
           </div>
-          <div style={{ fontSize: 30, color: "#a1a1aa", marginTop: 12 }}>chatlds.it</div>
+          <div style={{ fontSize: 30, color: "#a1a1aa", marginTop: 12 }}>
+            Independent AI assistant · chatlds.it
+          </div>
         </div>
       </div>
     ),

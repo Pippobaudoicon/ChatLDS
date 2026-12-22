@@ -485,9 +485,9 @@ export const ita = {
     doneBody: "Il tuo account ChatLDS e i suoi dati sono stati cancellati e sei stato disconnesso.",
   },
   meta: {
-    chatTitle: "ChatLDS: domande sulle Scritture e sui discorsi della Conferenza",
+    chatTitle: "ChatLDS: chiedi quello che vuoi sulla Chiesa",
     chatDescription:
-      "Assistente AI gratuito che risponde alle domande sul Vangelo con le Scritture, i discorsi della Conferenza generale, il Manuale e la Liahona, con i link alle fonti.",
+      "Assistente AI gratuito e indipendente per le tue domande sulla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni. Risposte basate sui contenuti ufficiali della Chiesa, con riferimenti incrociati e link alle fonti.",
     signInTitle: "Accedi | ChatLDS",
     signInDescription: "Accedi a ChatLDS per ritrovare le tue chat, la tua memoria e il tuo piano.",
     signUpTitle: "Crea il tuo account | ChatLDS",

@@ -484,9 +484,9 @@ export const spa = {
     doneBody: "Tu cuenta de ChatLDS y sus datos se han borrado y se ha cerrado tu sesión.",
   },
   meta: {
-    chatTitle: "ChatLDS: preguntas sobre las Escrituras y los discursos de la conferencia",
+    chatTitle: "ChatLDS: pregunta lo que quieras sobre la Iglesia",
     chatDescription:
-      "Asistente de IA gratuito que responde preguntas sobre el Evangelio con las Escrituras, los discursos de la conferencia general, el Manual y la Liahona, con enlaces a las fuentes.",
+      "Asistente de IA gratuito e independiente para tus preguntas sobre La Iglesia de Jesucristo de los Santos de los Últimos Días. Respuestas basadas en el contenido oficial de la Iglesia, con referencias cruzadas y enlaces a las fuentes.",
     signInTitle: "Iniciar sesión | ChatLDS",
     signInDescription: "Inicia sesión en ChatLDS para recuperar tus chats, tu memoria y tu plan.",
     signUpTitle: "Crea tu cuenta | ChatLDS",

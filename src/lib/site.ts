@@ -16,5 +16,5 @@ export const OG_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "ChatLDS: AI assistant grounded in Latter-day Saint scriptures and talks",
+  alt: "ChatLDS, independent AI assistant: ask anything about The Church of Jesus Christ of Latter-day Saints",
 };
