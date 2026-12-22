@@ -11,11 +11,12 @@ const ownedConversation = (conversationId: string, userId: string) =>
 /**
  * The conversation row while `turnId` still owns its generation. Every write a
  * turn makes after its claim is filtered by this, so a turn that lost the claim
- * (or was recovered as stale) changes nothing.
+ * (or was recovered as stale) changes nothing. Not by user: a guest who signs in
+ * during the answer takes the conversation to their account, and it must still be saved.
  */
-export function ownedActiveTurn(conversationId: string, userId: string, turnId: string) {
+export function ownedActiveTurn(conversationId: string, turnId: string) {
   return and(
-    ownedConversation(conversationId, userId),
+    eq(conversations.id, conversationId),
     eq(conversations.generationStatus, "streaming"),
     eq(conversations.activeTurnId, turnId)
   );
@@ -133,7 +134,6 @@ export async function claimGeneration({
 /** Marks the turn's generation as `error`. Never throws. */
 export async function markGenerationError(
   conversationId: string,
-  userId: string,
   turnId: string
 ): Promise<void> {
   try {
@@ -146,7 +146,7 @@ export async function markGenerationError(
         generationStartedAt: null,
         updatedAt: new Date(),
       })
-      .where(ownedActiveTurn(conversationId, userId, turnId));
+      .where(ownedActiveTurn(conversationId, turnId));
   } catch (markError) {
     console.error("Failed to persist chat generation error state", markError);
   }
@@ -155,7 +155,6 @@ export async function markGenerationError(
 /** The `complete` update for the turn, to run in a batch with its message write. */
 export function completeGenerationUpdate(
   conversationId: string,
-  userId: string,
   turnId: string
 ) {
   return getDb()
@@ -167,5 +166,5 @@ export function completeGenerationUpdate(
       generationStartedAt: null,
       updatedAt: new Date(),
     })
-    .where(ownedActiveTurn(conversationId, userId, turnId));
+    .where(ownedActiveTurn(conversationId, turnId));
 }

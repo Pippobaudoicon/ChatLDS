@@ -153,6 +153,9 @@ Read this first before deep code exploration.
     ones are logged and not sent, with the same answer, so nobody learns who has an account.
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
     the sign-up form, Google or the Clerk bridge.
+  - Google One Tap (`src/components/auth/GoogleOneTap.tsx`) on the app pages, signed-out visitors only:
+    its ID token goes to `/sign-in/social`, as from the apps. The site must be among the web client's
+    "Authorized JavaScript origins" in Google Cloud.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
   - `auth_users.last_active_at` (migration `0016`) is in the database but not in `schema.ts`:
