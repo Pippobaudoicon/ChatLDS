@@ -34,7 +34,7 @@ const geistMono = Geist_Mono({
 });
 
 const description =
-  "AI assistant grounded in LDS scriptures, conference talks, handbook and Liahona and so much more!";
+  "Free, independent AI assistant for your questions about The Church of Jesus Christ of Latter-day Saints. Answers grounded in official Church content, with cross-references and links to the sources.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

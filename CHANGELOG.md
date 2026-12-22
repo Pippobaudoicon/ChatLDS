@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.162
+
+- **Link-preview copy speaks of the Church in general**, not a list of sources: title and
+  description of `/chat` (en/it/es), the global description (og/twitter), the web manifest, and the
+  tagline and alt text of the Open Graph image. They say ChatLDS is independent and that answers
+  are grounded in official Church content, with cross-references and links to the sources.
+
 ## 0.12.161
 
 - **Shared links have a preview**: one 1200x630 image (`src/app/opengraph-image.tsx`, purple tile

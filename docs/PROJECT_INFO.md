@@ -57,7 +57,9 @@ Read this first before deep code exploration.
 - Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
   chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
   previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview
-  (purple tile + wordmark, built statically) used by every page; the root layout sets the
+  (purple tile + wordmark, built statically) used by every page. Preview copy (image
+  tagline and alt, global and `/chat` descriptions, manifest) stays general: questions about the
+  Church, answers grounded in official Church content, an independent project; no list of sources; the root layout sets the
   default og/twitter tags (`summary_large_image`); a page with its own `openGraph` (chat, sign-in/up,
   privacy, delete-account) lists `OG_IMAGE` again, since Next replaces the whole object. `/chat`, `/sign-in` and `/sign-up` have their
   own title/description (`meta` in the locales, device language); `/chat/[id]` keeps the generic

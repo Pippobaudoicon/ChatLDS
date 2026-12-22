@@ -485,9 +485,9 @@ export const eng = {
     doneBody: "Your ChatLDS account and its data have been erased and you have been signed out.",
   },
   meta: {
-    chatTitle: "ChatLDS: ask about the scriptures and conference talks",
+    chatTitle: "ChatLDS: ask anything about the Church",
     chatDescription:
-      "Free AI assistant that answers questions about the gospel from the scriptures, general conference talks, the handbook and Liahona, with links to the sources.",
+      "Free, independent AI assistant for your questions about The Church of Jesus Christ of Latter-day Saints. Answers grounded in official Church content, with cross-references and links to the sources.",
     signInTitle: "Log in | ChatLDS",
     signInDescription: "Log in to ChatLDS to find your chats, your memory and your plan.",
     signUpTitle: "Create your account | ChatLDS",
