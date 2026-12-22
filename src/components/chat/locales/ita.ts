@@ -484,4 +484,20 @@ export const ita = {
     doneTitle: "Il tuo account è stato eliminato",
     doneBody: "Il tuo account ChatLDS e i suoi dati sono stati cancellati e sei stato disconnesso.",
   },
+  meta: {
+    chatTitle: "ChatLDS: domande sulle Scritture e sui discorsi della Conferenza",
+    chatDescription:
+      "Assistente AI gratuito che risponde alle domande sul Vangelo con le Scritture, i discorsi della Conferenza generale, il Manuale e la Liahona, con i link alle fonti.",
+    signInTitle: "Accedi | ChatLDS",
+    signInDescription: "Accedi a ChatLDS per ritrovare le tue chat, la tua memoria e il tuo piano.",
+    signUpTitle: "Crea il tuo account | ChatLDS",
+    signUpDescription:
+      "Crea un account ChatLDS gratuito per conservare le tue chat e far ricordare all'assistente ciò che conta per te.",
+  },
+  notFound: {
+    metaTitle: "Pagina non trovata | ChatLDS",
+    title: "Pagina non trovata",
+    body: "Questa pagina non esiste, oppure questa chat non è disponibile per te.",
+    backToChat: "Torna alla chat",
+  },
 } as const;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/lib/site";
 import { getUserId } from "@/lib/auth/user";
 import { deviceLanguage } from "@/components/auth/AuthShell";
 import { UI_TEXT } from "@/components/chat/i18n";
@@ -18,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: t.metaTitle,
       description: t.metaDescription,
       siteName: "ChatLDS",
+      images: [OG_IMAGE],
       url: "/delete-account",
     },
   };

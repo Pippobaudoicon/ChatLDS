@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/lib/site";
 import Link from "next/link";
 import { UI_TEXT } from "@/components/chat/i18n";
 import { LegalMailLink, LegalPageLayout } from "@/components/legal/LegalPageLayout";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
     description:
       "How ChatLDS handles accounts, chats, memory, feedback, voice features, cookies, payments, retention, deletion, and privacy requests.",
     siteName: "ChatLDS",
+    images: [OG_IMAGE],
     url: "/privacy-policy",
   },
 };
