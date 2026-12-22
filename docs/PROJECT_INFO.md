@@ -54,6 +54,21 @@ Read this first before deep code exploration.
   (`src/components/pwa/`): Android `beforeinstallprompt`, iOS Add-to-Home-Screen
   instructions. The mobile shell (`AppShell.tsx`) adds a swipe-open sidebar drawer
   and safe-area-aware layout.
+- Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
+  chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
+  previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview
+  (purple tile + wordmark, built statically) used by every page. Preview copy (image
+  tagline and alt, global and `/chat` descriptions, manifest) stays general: questions about the
+  Church, answers grounded in official Church content, an independent project; no list of sources; the root layout sets the
+  default og/twitter tags (`summary_large_image`); a page with its own `openGraph` (chat, sign-in/up,
+  privacy, delete-account) lists `OG_IMAGE` again, since Next replaces the whole object. `/chat`, `/sign-in` and `/sign-up` have their
+  own title/description (`meta` in the locales, device language); `/chat/[id]` keeps the generic
+  ones (no conversation title or content) and is `noindex`. `src/app/robots.ts`: production
+  allows `/` (so `/` → `/chat` stays indexable) and disallows `/api/`, `/chat/` (conversations),
+  `/search`, `/memory`, `/billing`, `/account`, `/two-factor`; every other deployment disallows
+  everything. `src/app/sitemap.ts` lists the public pages only. `src/app/not-found.tsx` is the
+  404 for unknown URLs and every `notFound()` (copy in `notFound`, device language, "Back to the
+  chat" → `/chat`).
 - Chat layout is ChatGPT-style: one top bar on all viewports (`AppShell.tsx`:
   sidebar toggle, new chat, wordmark, language, and Log in for guests (the sidebar footer too); Sign up is only in the chat guest banner),
   the desktop sidebar starts collapsed each visit (not persisted; the onboarding
@@ -1025,6 +1040,7 @@ Reference template: `.env.example`.
 
 - App shell/layout:
   - `src/app/layout.tsx`
+  - `src/app/not-found.tsx`, `src/app/opengraph-image.tsx`, `src/app/robots.ts`, `src/app/sitemap.ts`, `src/lib/site.ts` (404, link preview, crawlers)
   - `src/app/(app)/layout.tsx`
   - `src/components/layout/AppShell.tsx`
 - Chat UI and controls:

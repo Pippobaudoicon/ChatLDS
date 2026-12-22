@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.162
+
+- **Link-preview copy speaks of the Church in general**, not a list of sources: title and
+  description of `/chat` (en/it/es), the global description (og/twitter), the web manifest, and the
+  tagline and alt text of the Open Graph image. They say ChatLDS is independent and that answers
+  are grounded in official Church content, with cross-references and links to the sources.
+
+## 0.12.161
+
+- **Shared links have a preview**: one 1200x630 image (`src/app/opengraph-image.tsx`, purple tile
+  and wordmark) on every page, og/twitter tags and a `metadataBase` per deployment
+  (`src/lib/site.ts`). `/chat`, `/sign-in` and `/sign-up` get their own title and description
+  in English, Italian and Spanish (device language). A conversation (`/chat/<id>`) keeps the
+  generic ones, without its title or content, and is `noindex`.
+- **`robots.txt` and `sitemap.xml`**. On production `/chat` stays crawlable (`/` redirects there);
+  `/api/`, conversations and the signed-in pages are excluded. Dev and previews disallow everything.
+- **A ChatLDS 404 page** (`src/app/not-found.tsx`) instead of the Next.js one, with "Back to the
+  chat", in the three UI languages.
+
 ## 0.12.160
 
 - **The Better Auth Infrastructure dashboard is gone**, from dev and previews (production never had

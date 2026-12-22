@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ChatLDS",
     short_name: "ChatLDS",
     description:
-      "AI assistant grounded in LDS scriptures, conference talks, handbook and Liahona",
+      "Independent AI assistant for your questions about The Church of Jesus Christ of Latter-day Saints",
     start_url: "/chat",
     scope: "/",
     display: "standalone",
