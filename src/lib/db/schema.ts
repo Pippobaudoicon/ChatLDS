@@ -1,4 +1,5 @@
-import { index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import { date, index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import type { StudyWeek } from "@/lib/study-weeks";
 import type {
   AssistantVersion,
   ChatGenerationStatus,
@@ -298,6 +299,12 @@ export const scriptureVerses = pgTable(
     index("scripture_verses_canonical_idx").on(table.canonicalKey),
   ]
 );
+
+// The app's study reminder: one row per "Come, Follow Me" week, edited in the admin app.
+export const studyWeeks = pgTable("study_weeks", {
+  startDate: date("start_date").primaryKey(), // its Monday
+  content: jsonb("content").$type<Omit<StudyWeek, "startDate">>().notNull(),
+});
 
 export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;

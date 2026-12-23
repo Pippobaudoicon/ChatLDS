@@ -94,6 +94,8 @@ const TYPES: Record<string, string> = {
   "/admin/revoke-user-sessions": "admin-revoke-sessions",
   "/admin/revoke-session": "admin-revoke-sessions",
   "/admin/delete-user": "admin-delete-user",
+  "/admin/save-study-week": "admin-save-study-week",
+  "/admin/send-news": "admin-send-news",
 };
 
 /** The second step of a password sign-in has no session yet: the plugin's own cookie says who. */

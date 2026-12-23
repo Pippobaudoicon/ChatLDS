@@ -194,6 +194,10 @@ Read this first before deep code exploration.
     users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+  - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week
+    {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
+    {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
+    PUSH_NOT_CONFIGURED` without `FIREBASE_SERVICE_ACCOUNT_JSON`. Not in the admin service (MCP).
   - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
     takes the account's password. Turning it off, new backup codes and reading the secret need a
     session that gave a code. The page is `/two-factor?redirect_url=` (signed-in admins only):
@@ -607,6 +611,8 @@ Read this first before deep code exploration.
   - `notify_token` (nullable, migration `0019_answer_notify_token.sql`; apply before deploying): the
     device to tell when the running answer is ready. Routes that return a row drop it with
     `withoutNotifyToken()`; the admin reader has no grant on it.
+- `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027; apply before deploying)
+  - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
