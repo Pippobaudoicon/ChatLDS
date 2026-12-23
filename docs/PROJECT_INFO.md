@@ -246,6 +246,7 @@ Read this first before deep code exploration.
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  A `sign-out` without `user_id`: usually the session was already over and the app signed itself out.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
   old rows every day; crons run on production only.
 - **Clerk bridge** (`clerk-bridge.ts`, temporary; its header lists what to delete with it).
