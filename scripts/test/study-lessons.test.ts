@@ -35,7 +35,7 @@ const LESSONS = [
   ...row("2027-03-15", "new-testament-2027/12", ["March 15–21: Kingdom", "Matthew 13; Luke 8; 13"], ["15–21 marzo: Regno", "Matteo 13; Luca 8; 13"]),
   ...row("2027-03-22", "new-testament-2027/14", ["March 22–28: O Grave", "Easter Week"], ["22–28 marzo: O morte", "Settimana di Pasqua"]),
   ...row("2027-08-02", "new-testament-2027/32", ["August 2–8: Power", "Romans 1–6"], ["2–8 agosto: Potere", "Romani 1–6"]),
-  ...row("2027-08-09", "new-testament-2027/33", ["August 9–15: Overcome", "Romans 7–16"], ["9–15 agosto: Vinci", "Romani 7–16"]),
+  ...row("2027-08-09", "new-testament-2027/33", ["August 9–15: Together in Christ", "Romans 7–16"], ["9–15 agosto: Vinci l'alma", "Romani 7–16"]),
   ...row("2027-09-20", "new-testament-2027/39", ["September 20–26: Walk", "Galatians"], ["20–26 settembre: Camminate", "Galati"]),
   ...row("2027-11-22", "new-testament-2027/48", ["November 22–28: Love", "1–3 John; Jude"], ["22–28 novembre: Amore", "1–3 Giovanni; Giuda"]),
 ];
@@ -56,6 +56,10 @@ for (const [text, want] of [
   ["Pasqua 2027", "2027-03-22"],
   ["2027", ""],
   ["Alma 32", ""],
+  ["1 John", "2027-11-22"],
+  ["la prima lettera di Giovanni", ""],
+  ["Ether", ""],
+  ["Alma", ""],
 ]) check(`"${text}" -> ${want || "no week"}`, find(text) === want, find(text));
 
 check("a week starts on Monday", mondayOf("2026-12-27") === "2026-12-21" && mondayOf("2026-12-28") === "2026-12-28" && mondayOf("2027-01-03") === "2026-12-28");
@@ -66,9 +70,9 @@ check("no or unknown time zone: UTC", todayIn(null, lateEvening) === "2026-12-27
 const TEXT = "x".repeat(9000);
 const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) => languages.includes(lesson.language)), text: async () => TEXT };
 type Result = { total: number; note?: string; allWeeks?: string[]; chunks: { title: string; text: string; url: string; citationIndex: number }[] };
-const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store) => {
+const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store, maxChunks?: number) => {
   const sources: SourceChunk[] = [];
-  const context = createRagToolContext({ onSources: (chunks) => sources.push(...chunks) });
+  const context = createRagToolContext({ maxChunks, onSources: (chunks) => sources.push(...chunks) });
   const run = createComeFollowMeTool({ context, today, store: withStore }).execute!;
   return { ...((await run({ find, language }, {} as never)) as Result), sources };
 };
@@ -82,8 +86,13 @@ async function main() {
   check("all in the past: the last one", (await ask("Easter", "2027-12-01")).chunks[0].title.startsWith("22–28 marzo"));
   const year = await ask("2027");
   check("a year gives that manual's schedule and contents page", year.chunks[0].text.split("\n").length === 7 && !year.chunks[0].text.includes("Natale") && year.chunks[0].url.endsWith("/manual/new-testament-2027?lang=ita"), year.chunks[0]);
-  const none = await ask("Alma 32");
-  check("a passage out of the schedule: note and this year's schedule", !!none.note?.startsWith("No week matches") && none.chunks[0].text.includes("Natale"));
+  const none = await ask("Ether");
+  check("a passage out of the schedule: a plain answer, no schedule", none.total === 0 && none.note === "Not studied in 2026 or 2027.", none);
+  check("a passage asked for one year: only that year", (await ask("Romans 8 2026")).note === "Not studied in 2026.");
+  const words = await ask("Mother's Day");
+  check("other words with no week: note and this year's schedule", !!words.note?.startsWith("No week matches") && words.chunks[0].text.includes("Natale"));
+  const full = await ask("Romans 8", undefined, "ita", store, 0);
+  check("sources full: the lesson is not said to be given", full.total === 0 && !!full.note?.includes("Vinci") && !!full.note.includes("not given"), full);
   const unknown = await ask("2030");
   check("an unknown year says which years there are", unknown.total === 0 && unknown.note === "Only these years are available: 2026, 2027.", unknown);
   const { result: down, logged } = await captureConsole(() =>

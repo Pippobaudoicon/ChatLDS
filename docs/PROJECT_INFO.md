@@ -895,9 +895,10 @@ Notes:
     so the model sees the whole talk rather than whichever chunks semantic search
     surfaced (`matchType` exact/confirmed, `completedTalk: true`).
   - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
-    `find` is a day, a chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
+    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
     source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
-    2,400) when a year is asked or nothing matches. Of several weeks that match, the next one from today; the others are in
+    2,400) when a year is asked or words match nothing. A book or chapter out of the program gives no source, only the
+    note "Not studied in 2026 or 2027" (the years in the table). Of several weeks that match, the next one from today; the others are in
     `allWeeks`. Not cached. A database error becomes a `note`, never a failed turn.
     The user message carries a `Calendar` block (`studyCalendar`): today's date in the time zone of Vercel's
     `x-vercel-ip-timezone` header (else UTC), "this year"/"next year", and the lessons of this week and the next. It is
@@ -915,6 +916,9 @@ Notes:
   that same answer, and that contract is unchanged. The model writes `[N]` for what it
   retrieved now and `[T.N]` for a source of an earlier answer; `createAnswerSources`
   (`src/lib/chat/history.ts`) rewrites both to the answer's own `[N]` while it streams.
+  With no search in this turn, its own number as `T` means the previous answer.
+  The prompt's citation examples are out of order on purpose: with [1], [2] the model numbered sources as it used
+  them (youth lessons with a wrong talk number: 10 of 96, then 2 of 90).
   Saved sources = what this turn retrieved, then each earlier source the answer cites
   (only those, when there was no search). The plan's source cap still holds: when the list
   is full, a cited earlier source takes the place of the last retrieved one not cited yet.
@@ -1405,7 +1409,7 @@ Reference template: `.env.example`.
   the most recently active of those sharing one; a user that can't be stored is printed and
   doesn't stop the others. Two-factor users come over with one factor. Writing to production
   is the owner's decision.
-- "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host>` loads into `study_lessons` every manual listed on
+- "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host, up to the first dot>` loads into `study_lessons` every manual listed on
   the Church's "Come, Follow Me" page, in three languages, and stops if `DATABASE_URL` is on another host. A manual is
   written only when all its pages were read and its weeks follow one another; running it again picks up corrections.
   Next year's manual comes by itself: `/api/cron/study-lessons`, Mondays 05:00 UTC from September to January, loads one

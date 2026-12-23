@@ -13,9 +13,12 @@
   lessons are about to run out.
 - Conference search: a verse quoted in the query is no longer taken for a talk title that does not exist; the talks on
   the topic come back.
+- Citations: the prompt's examples had the numbers in order ([1], [2]), and the model sometimes numbered the sources as
+  it used them, so a talk opened a scripture. The examples are out of order now and say to copy each source's number.
+- An answer that only reworks the previous one no longer loses the citations written with its own number (`[2.1]` for `[1.1]`).
 - A source's `language` can be `"spa"` (only these lessons).
-- **Before deploying:** apply migration `0021_study_lessons.sql`, then `pnpm run db:load-lessons -- <database host>`
-  (about five minutes).
+- **Before deploying:** apply migration `0021_study_lessons.sql`, then
+  `pnpm run db:load-lessons -- <database host, up to the first dot>` (about five minutes).
 
 ## 0.12.166
 

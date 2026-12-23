@@ -146,6 +146,9 @@ async function main() {
   check("unknown markers are counted", same(noSearch.unresolved, ["4", "9.9"]), noSearch.unresolved);
   check("the web link opens the right source", linkifyInlineCitations("C [2]", noSearch.current()) === "C [\\[2\\]](https://example.org/c)");
 
+  const slip = await write(createAnswerSources(history, 10), ["Longer [3.2], again [3.2], and [3.1]. Not [3.9]."]);
+  check("answer without a search: its own number means the previous answer", slip.saved === "Longer [1], again [1], and [2]. Not .", slip.saved);
+
   const mixed = createAnswerSources(history, 10);
   mixed.add([chunk("n1"), chunk("n2"), chunk("n1"), b]);
   const mixedReply = await write(mixed, ["New [2], own label [3.1], old [1.1], both [1, 2.2], again [1.2]."]);

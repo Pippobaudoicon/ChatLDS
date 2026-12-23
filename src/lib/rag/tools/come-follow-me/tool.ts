@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { addDays, findLessons, getLessonText, listLessons, manualYear, mondayOf, type Lesson } from "@/lib/study-lessons";
+import { addDays, findLessons, getLessonText, listLessons, manualYear, mondayOf, passageIn, type Lesson } from "@/lib/study-lessons";
 import type { ChatProgressData, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import type { RagToolContext } from "../shared/tool-context";
@@ -60,36 +60,43 @@ export function createComeFollowMeTool({ context, today, onProgress, store = { l
         const isYear = /^\d{4}$/.test(find);
         const weeks = isYear ? [] : /^\d{4}-\d{2}-\d{2}$/.test(find) ? [mondayOf(find)] : findLessons(find, all);
         const matches = lessons.filter((lesson) => weeks.includes(lesson.startDate));
+        const years = [...new Set(lessons.map(manualYear))];
+        const year = isYear ? find : find.match(/\b20\d\d\b/)?.[0];
         const lesson = matches.find((match) => addDays(match.startDate, 6) >= today) ?? matches.at(-1);
 
         let chunk: SourceChunk | undefined;
+        let note: string | undefined;
         if (lesson) {
           chunk = chunkOf(lesson, { title: lessonTitle(lesson), text: await store.text(lesson) });
+          note = "This is the whole lesson.";
+        } else if (passageIn(find).length && (!year || years.includes(year))) {
+          note = `Not studied in ${year ?? years.join(" or ")}.`;
         } else {
-          const year = isYear ? find : find.match(/\b20\d\d\b/)?.[0] ?? today.slice(0, 4);
-          const schedule = lessons.filter((week) => manualYear(week) === year);
+          const wanted = year ?? today.slice(0, 4);
+          const schedule = lessons.filter((week) => manualYear(week) === wanted);
           if (schedule.length) {
             const [first] = schedule;
             chunk = chunkOf(first, {
-              id: `gospel_study:${language}:come-follow-me:${year}`,
+              id: `gospel_study:${language}:come-follow-me:${wanted}`,
               title: first.manual,
               text: schedule.map(lessonTitle).join("\n"),
             });
             chunk.url = first.url.replace(/\/\d+\?/, "?"); // the manual's contents page
           }
+          if (!isYear) note = `No week matches in ${years.join(", ")}, the only years available. If a schedule is given, look for it there; otherwise say it is in neither year.`;
+          else if (!chunk) note = `Only these years are available: ${years.join(", ")}.`;
         }
 
         const indexed = chunk ? await context.claimChunks([chunk], 0) : [];
         onProgress?.({ phase: "tools", toolName: "come_follow_me", sourceCount: indexed.length, cacheHit: false, elapsedMs: Date.now() - startedAt });
-        const years = [...new Set(lessons.map(manualYear))].join(", ");
-        const already = chunk && !indexed.length ? context.citationIndexOf(chunk.id) : undefined;
+        if (chunk && !indexed.length) {
+          const already = context.citationIndexOf(chunk.id);
+          note = already ? `Already given as [${already}].` : `Found "${chunk.title}", but its text is not given: the sources are full.`;
+        }
         return {
           find,
           total: indexed.length,
-          ...(lesson ? { note: "This is the whole lesson." } : {}),
-          ...(!lesson && !isYear ? { note: `No week matches in ${years}, the only years available. If a schedule is given, look for it there; otherwise say it is in neither year.` } : {}),
-          ...(!lesson && !chunk && isYear ? { note: `Only these years are available: ${years}.` } : {}),
-          ...(already ? { note: `Already given as [${already}].` } : {}),
+          note,
           ...(matches.length > 1 ? { allWeeks: matches.map((match) => `${match.startDate}: ${lessonTitle(match)}`) } : {}),
           chunks: indexed.map(({ chunk, citationIndex }) => toToolChunk(chunk, citationIndex, { fullText: true })),
         };

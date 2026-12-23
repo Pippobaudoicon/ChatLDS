@@ -57,20 +57,28 @@ function chaptersOf(passage: string): { bookId: string; chapter?: number }[] {
   });
 }
 
+const YEAR = /\b20\d\d\b/;
+
+/** The books and chapters a text names ("Romans 8", "Ether"), whatever its year. */
+export const passageIn = (text: string) => chaptersOf(text.replace(YEAR, ""));
+
+/** Lowercase words with a space around each, to look for whole words. */
+const wordsOf = (text: string) => ` ${foldText(text).replace(/[^\p{L}\d]+/gu, " ").trim()} `;
+
 /**
- * The weeks that study a passage ("Romans 8"), or whose title or passage has these words
+ * The weeks that study a passage ("Romans 8", "Ether"), or whose title or passage has these words
  * ("Easter"). A year in the text keeps that year's manual only.
  */
 export function findLessons(text: string, lessons: Lesson[]): string[] {
-  const year = text.match(/\b20\d\d\b/)?.[0];
-  const words = foldText(text.replace(year ?? "", "")).trim();
-  const wanted = parseReferences(text).flatMap(({ bookId, spans }) => spans.map(({ chapter }) => ({ bookId, chapter })));
+  const year = text.match(YEAR)?.[0];
+  const words = wordsOf(text.replace(YEAR, ""));
+  const wanted = passageIn(text);
   const found = lessons.filter((lesson) => {
     if (year && manualYear(lesson) !== year) return false;
-    if (!wanted.length) return words !== "" && foldText(`${lesson.title} ${lesson.passage}`).includes(words);
+    if (!wanted.length) return words.trim() !== "" && wordsOf(`${lesson.title} ${lesson.passage}`).includes(words);
     return (
       lesson.language === "eng" &&
-      chaptersOf(lesson.passage).some((c) => wanted.some((w) => w.bookId === c.bookId && (c.chapter ?? w.chapter) === w.chapter))
+      chaptersOf(lesson.passage).some((c) => wanted.some((w) => w.bookId === c.bookId && (!c.chapter || !w.chapter || c.chapter === w.chapter)))
     );
   });
   return [...new Set(found.map(({ startDate }) => startDate))];
