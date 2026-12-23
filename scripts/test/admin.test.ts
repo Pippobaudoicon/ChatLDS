@@ -235,6 +235,11 @@ void (async () => {
   check("wrong password logged, with whose", last().outcome === "failed" && last().reason === "INVALID_EMAIL_OR_PASSWORD" && last().userId === "anna");
   await call("/sign-out", {}, { cookie: cookieOf(ok.headers) });
   check("sign-out logged, with whose", last().type === "sign-out" && last().userId === "anna");
+  const app = { authorization: `Bearer ${(await signIn("anna")).headers.get("set-auth-token")}` };
+  await call("/sign-out", {}, app);
+  check("the app's too", last().type === "sign-out" && last().userId === "anna");
+  await call("/sign-out", {}, app);
+  check("but nobody's when the session was already over", last().type === "sign-out" && !last().userId);
   await sessionOf("anna");
   check("a session through the Clerk bridge logged", last().type === "sign-in" && last().userId === "anna");
   await captureConsole(() => call("/sign-up/email", { email: "anna@example.com", password: "whatever1", name: "" }));

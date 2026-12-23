@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.164
+
+- **Sign-in log:** a sign-out from the app now says whose it is. Without a user it usually means
+  the session was already over and the app signed itself out.
+
 ## 0.12.163
 
 - **Google One Tap is back** for signed-out visitors on the app pages (it went away with Clerk in

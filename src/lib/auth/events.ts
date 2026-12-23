@@ -103,7 +103,7 @@ async function secondStepUserId(ctx: HookEndpointContext) {
   return pending ? (await ctx.context.internalAdapter.findVerificationValue(pending))?.value : undefined;
 }
 
-// Whose session an admin ends: only its token is sent, and afterwards it is gone.
+// Whose session an admin or the app's sign-out ends: only its token is sent, and afterwards it is gone.
 const endedSessionOf = new WeakMap<object, string>();
 
 /** The event a finished request makes, if any. */
@@ -122,6 +122,7 @@ async function eventOf(ctx: HookEndpointContext) {
 
   const isAdminAction = type.startsWith("admin-");
   let userId = (isAdminAction ? session : (newSession ?? session))?.user.id;
+  if (path === "/sign-out") userId ??= endedSessionOf.get(ctx.context);
   if (!userId && typeof body.email === "string") {
     userId = (await internalAdapter.findUserByEmail(body.email.toLowerCase()))?.user.id;
   }
@@ -163,6 +164,10 @@ export const eventsPlugin = (save?: SaveEvent) =>
           matcher: (ctx) => ctx.path === "/sign-out",
           handler: createAuthMiddleware(async (ctx) => {
             await getSessionFromCtx(ctx, { disableRefresh: true });
+            // The app's token (`<session>.<signature>`): `bearer` turns it into the cookie only after this hook.
+            const token = (ctx.headers ?? ctx.request?.headers)?.get("authorization")?.match(/^bearer ([^.]+)\./i)?.[1];
+            const found = token && (await ctx.context.internalAdapter.findSession(token).catch(() => null));
+            if (found) endedSessionOf.set(ctx.context, found.user.id);
           }),
         },
         {
