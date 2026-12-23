@@ -23,7 +23,8 @@ export async function sendNews(news: z.infer<typeof newsInput>) {
       const res = await sendFcm({
         topic: `${prefix}news-${language}`,
         notification,
-        android: { ttl: "86400s", notification: { channel_id: "news" } },
+        // The tag: sent again after an unclear failure, it replaces the first one on the phone.
+        android: { ttl: "86400s", notification: { channel_id: "news", tag: notification.title } },
       }).catch(() => null);
       if (!res?.ok) console.error("[push] news failed", { language, status: res?.status });
       (res?.ok ? sent : failed).push(language);
