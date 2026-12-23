@@ -7,7 +7,7 @@ import {
   toolResultCacheKey,
 } from "@/lib/rag/cache";
 import { parseScriptureSelection } from "@/lib/rag/scripture-reference";
-import type { ChatProgressData, SourceChunk } from "@/lib/types";
+import type { ChatProgressData, CorpusLanguage, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import { expandRelatedContext, filterRelatedToLanguage } from "../shared/related-context";
 import { graphRerank } from "../shared/graph-rerank";
@@ -166,7 +166,7 @@ export function createLookupScripturePassageTool({
         // stores English edges, so expandRelatedContext localizes scripture refs
         // to this language; the filter then drops anything still cross-language
         // (e.g. English-only study helps) — single-language direct-passage contract.
-        const passageLanguage = passage[0]?.language ?? language;
+        const passageLanguage = (passage[0]?.language as CorpusLanguage | undefined) ?? language;
         relatedContext = filterRelatedToLanguage(
           await expandRelatedContext(passage, passageLanguage, { cap: RELATED_CONTEXT_CAP }),
           passageLanguage
