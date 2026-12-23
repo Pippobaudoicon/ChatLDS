@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 21, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 23, 2026</p>
         </div>
       }
     >
@@ -343,6 +343,14 @@ export default function PrivacyPolicyPage() {
                 subscription, to confirm the purchase (for some resubscriptions
                 together with that hash), and to cancel its renewal when you
                 delete your account.
+              </li>
+              <li>
+                <strong className={B}>Google Firebase Cloud Messaging</strong>{" "}
+                delivers the Android app&apos;s notifications, if you turn them
+                on. It receives a token that identifies your device and the
+                conversation&apos;s random identifier, never your question, the
+                answer, or the title. We keep the token only while the answer
+                you are waiting for is being written.
               </li>
             </ul>
             <p className={P}>

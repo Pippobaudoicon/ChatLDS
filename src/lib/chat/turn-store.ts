@@ -1,6 +1,7 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, type Conversation } from "@/lib/db/schema";
+import type { ChatGenerationStatus } from "@/lib/types";
 
 // Conversation generation-state writes made by POST /api/chat. The pure rules
 // (active/stale/ownership) live in `generation.ts`.
@@ -40,6 +41,7 @@ export async function releasePendingInitialTurn(
       .set({
         generationStatus: "error",
         generationStartedAt: null,
+        notifyToken: null,
         updatedAt: new Date(),
       })
       .where(
@@ -70,6 +72,7 @@ export async function recoverStaleGeneration(
       activeTurnId: null,
       activeStreamId: null,
       generationStartedAt: null,
+      notifyToken: null,
     })
     .where(
       and(
@@ -114,6 +117,8 @@ export async function claimGeneration({
       activeTurnId: turnId,
       activeStreamId,
       generationStartedAt: new Date(),
+      // A token on a pending first turn was left for this very turn: the row is new.
+      ...(fromPendingInitialTurn ? {} : { notifyToken: null }),
       updatedAt: new Date(),
     })
     .where(
@@ -144,6 +149,7 @@ export async function markGenerationError(
         activeTurnId: null,
         activeStreamId: null,
         generationStartedAt: null,
+        notifyToken: null,
         updatedAt: new Date(),
       })
       .where(ownedActiveTurn(conversationId, turnId));
@@ -152,19 +158,62 @@ export async function markGenerationError(
   }
 }
 
-/** The `complete` update for the turn, to run in a batch with its message write. */
-export function completeGenerationUpdate(
+/**
+ * The `complete` updates for the turn, to run in a batch (one transaction) with its message
+ * write. The first returns the token of the device to notify, if any; the second clears it.
+ */
+export function completeGenerationUpdates(conversationId: string, turnId: string) {
+  const db = getDb();
+  return [
+    db
+      .update(conversations)
+      .set({
+        generationStatus: "complete",
+        activeTurnId: null,
+        activeStreamId: null,
+        generationStartedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(ownedActiveTurn(conversationId, turnId))
+      .returning({ notifyToken: conversations.notifyToken }),
+    db
+      .update(conversations)
+      .set({ notifyToken: null })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          // Not another turn's token, when this one had lost the claim.
+          eq(conversations.generationStatus, "complete"),
+          isNotNull(conversations.notifyToken)
+        )
+      ),
+  ] as const;
+}
+
+/**
+ * Leaves a device token for the running answer (null takes it away) and returns the
+ * generation status, or undefined when the conversation isn't this user's. One statement, so
+ * it is entirely before or after the turn's completion: before (`streaming`), the turn
+ * finds the token and sends; after (`complete`), nothing is stored and the caller sends.
+ */
+export async function setNotifyToken(
   conversationId: string,
-  turnId: string
-) {
-  return getDb()
+  userId: string,
+  token: string | null
+): Promise<ChatGenerationStatus | undefined> {
+  const [row] = await getDb()
     .update(conversations)
     .set({
-      generationStatus: "complete",
-      activeTurnId: null,
-      activeStreamId: null,
-      generationStartedAt: null,
-      updatedAt: new Date(),
+      notifyToken: sql`case when ${conversations.generationStatus} = 'streaming' then ${token}::text end`,
+      // Not activity: the conversation keeps its place in the list.
+      updatedAt: sql`${conversations.updatedAt}`,
     })
-    .where(ownedActiveTurn(conversationId, turnId));
+    .where(ownedConversation(conversationId, userId))
+    .returning({ status: conversations.generationStatus });
+  return row?.status;
+}
+
+/** A conversation row as the API may return it. */
+export function withoutNotifyToken({ notifyToken: _, ...conversation }: Conversation) {
+  return conversation;
 }

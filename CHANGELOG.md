@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.165
+
+- **"Answer ready" push for the Android app (server half).** When the app goes to the background
+  during an answer it calls `POST /api/chat/[id]/notify` with its FCM token, and that device gets one
+  notification when the answer is saved (`DELETE` takes it back). No question, answer or title in it.
+  Contract in `docs/MOBILE.md`. The website has no notifications.
+- New env var `FIREBASE_PROJECT_ID` (unset = off), with the existing service account. Its token code
+  moved from `billing/play.ts` to `src/lib/google/service-account.ts`, one cached token per scope.
+- Privacy policy: Google Firebase Cloud Messaging.
+- **Before deploying:** apply migration `0019_answer_notify_token.sql` (one nullable column). Without
+  it every conversation read fails.
+
 ## 0.12.164
 
 - **Sign-in log:** a sign-out from the app now says whose it is. Without a user it usually means

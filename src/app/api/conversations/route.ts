@@ -13,6 +13,7 @@ import {
   uuidSchema,
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
+import { withoutNotifyToken } from "@/lib/chat/turn-store";
 
 export const runtime = "nodejs";
 
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
           activeTurnId: null,
           activeStreamId: null,
           generationStartedAt: null,
+          notifyToken: null,
         })
         .where(
           and(
@@ -203,5 +205,5 @@ export async function POST(req: Request) {
       .returning();
   }
 
-  return Response.json({ ...convo, initialMessageId }, { status: 201 });
+  return Response.json({ ...withoutNotifyToken(convo), initialMessageId }, { status: 201 });
 }

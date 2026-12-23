@@ -1,3 +1,4 @@
+import { AsyncResource } from "node:async_hooks";
 import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { after } from "next/server";
 import {
@@ -50,12 +51,13 @@ import {
 import { getChatRateLimiter, rateLimitedResponse } from "@/lib/chat/rate-limit";
 import {
   claimGeneration,
-  completeGenerationUpdate,
+  completeGenerationUpdates,
   markGenerationError,
   ownedActiveTurn,
   recoverStaleGeneration,
   releasePendingInitialTurn as releasePendingTurn,
 } from "@/lib/chat/turn-store";
+import { sendAnswerReady } from "@/lib/push/answer-ready";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
 import {
   findRegenerateTarget,
@@ -537,6 +539,10 @@ export async function POST(req: Request) {
   let lastStepMark = performance.now();
   latency.milestone("preStreamMs");
 
+  // onEnd can run outside the request's async context (whoever reads the stream drives it),
+  // where after() throws. A promise, not a callback: the response may already be closed.
+  const keepAlive = AsyncResource.bind((task: Promise<void>) => after(task));
+
   const result = streamText({
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
@@ -675,7 +681,8 @@ export async function POST(req: Request) {
 
       // Persist assistant response + update conversation metadata.
       const responseSources = answerSources.current();
-      const completeConversation = completeGenerationUpdate(conversation.id, turnId);
+      const completeConversation = completeGenerationUpdates(conversation.id, turnId);
+      let completed: { notifyToken: string | null }[];
 
       if (isRegenerateRequest && targetAssistantMessage) {
         const existingVersions =
@@ -693,7 +700,7 @@ export async function POST(req: Request) {
           { text, sources: responseSources },
         ];
 
-        await db.batch([
+        [, completed] = await db.batch([
           db
             .update(messages)
             .set({
@@ -703,10 +710,10 @@ export async function POST(req: Request) {
               detailsJson: details,
             })
             .where(eq(messages.id, targetAssistantMessage.id)),
-          completeConversation,
+          ...completeConversation,
         ]);
       } else {
-        await db.batch([
+        [, completed] = await db.batch([
           db.insert(messages).values({
             conversationId: conversation.id,
             role: "assistant",
@@ -715,9 +722,12 @@ export async function POST(req: Request) {
             versionsJson: [{ text, sources: responseSources }],
             detailsJson: details,
           }),
-          completeConversation,
+          ...completeConversation,
         ]);
       }
+      // Not awaited: the client's finish event must not wait for Google.
+      const notifyToken = completed[0]?.notifyToken;
+      if (notifyToken) keepAlive(sendAnswerReady(notifyToken, conversation.id));
       } catch (error) {
         await markGenerationErrorSafely();
         throw error;

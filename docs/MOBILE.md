@@ -73,6 +73,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
 - **GET `/api/conversations`**, **GET `/api/conversations/[id]`** — list / history (M2).
   The list takes optional `?q=` (case-insensitive title search, 0.12.80).
 - **GET `/api/chat/[id]/stream`** — resume in-flight answer (M2).
+- **POST / DELETE `/api/chat/[id]/notify`** (0.12.165, Android) — "answer ready" push, see the
+  section below.
 - Used by the app since mobile 1.0.5: **POST `/api/conversations/[id]/follow-ups`**
   returns `{ messageId, followUps: string[] }` (suggested next questions for the
   latest answer), also stored as `details.followUps` on that message in
@@ -120,6 +122,29 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   consent step.
 - **Google Play Billing** (0.12.117) — see the section below.
 - On the M2 radar: `/api/feedback`, `/api/memory`, `/api/settings`, `/api/search`.
+
+## "Answer ready" push contract (0.12.165, Android)
+
+The server finishes and saves an answer after the app disconnects. Going to the background during
+one, the app asks for a notification on **this device**, for **this conversation's running answer**.
+Nothing is registered: ask again for every answer.
+
+- **POST `/api/chat/[id]/notify`** `{ "token": "<FCM registration token>" }` (1–4096 characters).
+  `204` always means "nothing more to do": the push comes when the answer is saved, or at once if
+  it was already `complete`, or never if the turn failed or none is running. Also `204` while the
+  server has no `FIREBASE_PROJECT_ID`. `400` bad body, `401` not signed in (guests too), `404` not
+  this user's conversation.
+- **Call it only after the turn's `queued` progress event** (or for a first turn, after
+  `POST /api/conversations`). Before that the server still has the previous turn, which is
+  `complete`: it would announce the old answer.
+- **DELETE `/api/chat/[id]/notify`** when the app returns to the foreground: `204` (`401`, `404` as
+  above). Wait for a POST still in flight first. A push already on its way still arrives.
+- One token per conversation: the last device that asked gets the push.
+- A POST repeated after a lost response can push twice; same `tag`, so one notification shows.
+- The message (FCM HTTP v1, high priority, dropped after 1 hour) is a notification, so Android shows
+  it with the app killed: string resources **`push_answer_title`** and **`push_answer_body`**, channel
+  **`answers`** (the app must create it), `tag` = the conversation id, `data.conversationId` = the
+  conversation to open. It never has the question, the answer or the title.
 
 ## Google Play Billing contract (0.12.117)
 

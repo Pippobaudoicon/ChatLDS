@@ -4,9 +4,9 @@
  * Google is the source of truth: every sync refetches the purchase.
  *
  * API shapes: androidpublisher v3 purchases.subscriptionsv2.get / .cancel and
- * purchases.subscriptions.acknowledge; service-account OAuth (RS256 JWT grant).
+ * purchases.subscriptions.acknowledge.
  */
-import { createHash, createSign } from "node:crypto";
+import { createHash } from "node:crypto";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
@@ -14,15 +14,13 @@ import {
   type NewPlaySubscription,
   type PlaySubscription,
 } from "@/lib/db/schema";
+import { forgetAccessToken, googleAccessToken, hasServiceAccount } from "@/lib/google/service-account";
 
 export const PLAY_PACKAGE_NAME = "it.chatlds.app";
 export const PLAY_PRODUCT_ID = "chatlds_pro";
 
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const PURCHASES_URL = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PLAY_PACKAGE_NAME}/purchases`;
-// Google access tokens live 60 minutes.
-const TOKEN_CACHE_MS = 55 * 60 * 1000;
 
 export class PlayError extends Error {
   constructor(
@@ -81,56 +79,20 @@ async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
   });
   const body = await res.text();
   if (!res.ok) {
-    // A rotated or revoked key must not keep failing for the token's cache life.
-    if (res.status === 401) cachedToken = null;
+    if (res.status === 401) forgetAccessToken(SCOPE);
     throw new PlayError("google", `Google ${res.status}`, res.status);
   }
   return (body ? JSON.parse(body) : {}) as T;
 }
 
-let cachedToken: { value: string; expiresAt: number } | null = null;
-
-function serviceAccountKey() {
-  try {
-    const key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
-    if (key?.client_email && key.private_key) {
-      return key as { client_email: string; private_key: string };
-    }
-  } catch {
-    // Reported as not configured, without echoing the secret.
-  }
-  return null;
-}
-
-export const isPlayConfigured = () => serviceAccountKey() !== null;
+export const isPlayConfigured = hasServiceAccount;
 
 async function accessToken(): Promise<string> {
-  if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
-
-  const key = serviceAccountKey();
-  if (!key) throw new PlayError("not_configured");
-
-  const iat = Math.floor(Date.now() / 1000);
-  const unsigned = [
-    { alg: "RS256", typ: "JWT" },
-    { iss: key.client_email, scope: SCOPE, aud: TOKEN_URL, iat, exp: iat + 3600 },
-  ]
-    .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
-    .join(".");
-  const signature = createSign("RSA-SHA256").update(unsigned).sign(key.private_key, "base64url");
-
-  const { access_token } = await googleFetch<{ access_token: string }>(TOKEN_URL, {
-    method: "POST",
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${unsigned}.${signature}`,
-    }),
-  }).catch((err: PlayError) => {
+  if (!isPlayConfigured()) throw new PlayError("not_configured");
+  return googleAccessToken(SCOPE).catch((err: Error) => {
     // No status: a refused key (400) must not read as a refused purchase token.
-    throw new PlayError("google", `OAuth: ${err.message}`);
+    throw new PlayError("google", err.message);
   });
-  cachedToken = { value: access_token, expiresAt: Date.now() + TOKEN_CACHE_MS };
-  return access_token;
 }
 
 async function publisher<T>(path: string, body?: object): Promise<T> {

@@ -450,6 +450,15 @@ Read this first before deep code exploration.
   - Auth and conversation ownership required.
   - Resumes the current SSE stream through `resumable-stream/generic` when
     Upstash REST is configured; returns `204` when no stream is resumable.
+- `POST` / `DELETE /api/chat/[id]/notify` (0.12.165; contract in `docs/MOBILE.md`)
+  - Signed-in owner only. The Android app, going to the background during an answer, leaves its FCM
+    token for that turn (`DELETE` takes it away).
+  - Exactly one side sends: `setNotifyToken` is one UPDATE that stores the token only while
+    `streaming` and returns the status, and the row lock puts it before or after the completion.
+    Before: the completion returns the token and clears it in its transaction, and the chat route
+    sends. After (`complete`): the notify route sends. Every error, recovery and new claim clears it.
+  - The send (`src/lib/push/answer-ready.ts`) is never awaited: `after(promise)` keeps the function
+    alive for it.
 - `GET /api/search`
   - Auth required.
   - Retrieval only, no generation.
@@ -595,6 +604,9 @@ Read this first before deep code exploration.
     (`idle|streaming|complete|error`, default `idle`), nullable
     `active_turn_id`, nullable `active_stream_id`, and nullable
     `generation_started_at`. Added by migration `0010_sad_pestilence.sql`.
+  - `notify_token` (nullable, migration `0019_answer_notify_token.sql`; apply before deploying): the
+    device to tell when the running answer is ready. Routes that return a row drop it with
+    `withoutNotifyToken()`; the admin reader has no grant on it.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
@@ -1022,8 +1034,11 @@ Notes:
 - `CHAT_MAX_RESPONSE_SOURCES` (optional; defaults to 50) — per-turn cap on unique chunks exposed to the model and persisted/returned with the response
 - `CHAT_RATE_LIMIT_MAX_REQUESTS` (optional; defaults to 30)
 - `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
-- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used by
-  `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used through
+  `src/lib/google/service-account.ts` by `src/lib/billing/play.ts`, which throws `not_configured`
+  without it, and by the "answer ready" push. Server only)
+- `FIREBASE_PROJECT_ID` (optional; the Android app's Firebase project, where the service account
+  above needs the Firebase Cloud Messaging API Admin role. Unset = no push)
 - `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
   `/api/billing/play/rtdn`; unset rejects every notification. Server only)
 - `STRIPE_SECRET_KEY` (without it the website sells nothing; the test key everywhere
@@ -1073,6 +1088,8 @@ Reference template: `.env.example`.
 - API routes:
   - `src/app/api/chat/route.ts`
   - `src/app/api/chat/[id]/stream/route.ts` (resume the owned active stream)
+  - `src/app/api/chat/[id]/notify/route.ts` + `src/lib/push/answer-ready.ts` ("answer ready" push;
+    `pnpm run test:answer-push`)
   - `src/app/api/search/route.ts`
   - `src/app/api/billing/subscription/route.ts`
   - `src/app/api/conversations/route.ts`
@@ -1092,7 +1109,7 @@ Reference template: `.env.example`.
     turn that ended on the server)
   - `src/lib/chat/generation.ts` (active/stale/ownership and persisted-turn rules)
   - `src/lib/chat/turn-store.ts` (the chat route's generation-state DB writes: release
-    pending first turn, stale recovery, claim, error, complete; `ownedActiveTurn()` is
+    pending first turn, stale recovery, claim, error, complete, push token; `ownedActiveTurn()` is
     the WHERE every post-claim write uses)
   - `src/lib/chat/history.ts` (earlier turns with their sources for the model, history cap,
     citation numbers across turns; `pnpm run test:chat-history`)
@@ -1142,6 +1159,7 @@ Reference template: `.env.example`.
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
+  - `src/lib/google/service-account.ts` (Google access tokens, one cached per scope)
   - `src/lib/billing/stripe.ts`, `src/lib/billing/prices.ts` (website subscriptions, see §10)
   - `src/app/api/billing/stripe/{checkout,portal,webhook}/route.ts`
   - `src/lib/billing/overview.ts` (body of the subscription and verify routes)
