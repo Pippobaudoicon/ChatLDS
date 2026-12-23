@@ -96,18 +96,18 @@ async function priorityCheck() {
   const ctx = createRagToolContext({ maxChunks: 4 });
   const passage = ["21", "22", "23"].map((v) => chunk(`scriptures:ita:alma:32:${v}:v1`, "ita", 0.9));
   const topical = ["a", "b", "c"].map((id) => ({ ...conference, id: `conference:eng:${id}` }));
-  const indices = (claimed: { citationIndex: number }[]) => claimed.map((c) => c.citationIndex).join();
-  const [lookupIdx, semanticIdx] = await Promise.all([
+  const ids = (claimed: { chunk: SourceChunk }[]) => claimed.map((c) => c.chunk.id.split(":").at(-1) === "v1" ? c.chunk.id.split(":")[4] : c.chunk.id.split(":")[2]).join();
+  const [lookupIds, semanticIds] = await Promise.all([
     ctx.trackCall(async () => {
       await new Promise((r) => setTimeout(r, 20));
-      return indices(await ctx.claimChunks(passage, 0));
+      return ids(await ctx.claimChunks(passage, 0));
     }),
-    ctx.trackCall(async () => indices(await ctx.claimChunks(topical, 2))),
+    ctx.trackCall(async () => ids(await ctx.claimChunks(topical, 2))),
   ]);
   check(
     "parallel calls share the cap: lookup first, semantic_search not starved",
-    lookupIdx === "1,2" && semanticIdx === "3,4",
-    `lookup=${lookupIdx} semantic=${semanticIdx}`
+    lookupIds === "21,22" && semanticIds === "a,b",
+    `lookup=${lookupIds} semantic=${semanticIds}`
   );
 }
 

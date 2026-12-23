@@ -24,7 +24,7 @@ export interface RunSemanticRetrievalParams {
 
 export interface SemanticRetrievalResult {
   /** Ranked chunks, post-expansion and (flag-gated) graph rerank. NOT yet
-   * registered for citation indices — the caller owns `context.claimChunks`. */
+   * registered for citation — the caller owns `context.claimChunks`. */
   chunks: SourceChunk[];
   cacheHit: boolean;
 }

@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { duplicateVerseKeys, readVerseExport } from "../db/scripture-verses-export";
 import { buildSystemPrompt, buildUserMessage } from "@/lib/rag/system-prompt";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { createRagTools } from "@/lib/rag/tools";
 import { toToolChunk } from "@/lib/rag/tools/shared/chunk-formatting";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
@@ -118,9 +119,9 @@ async function main() {
     const { chunks } = await fetchVerseChunks(parseReferences("Alma 32:21-43"), "ita", store);
     const long = chunks[0];
     check("fixture passage is long", long.text.length > 1200, String(long.text.length));
-    check("toToolChunk keeps a verse chunk whole", toToolChunk(long, 1).text === long.text);
+    check("toToolChunk keeps a verse chunk whole", toToolChunk(long, "k7m").text === long.text);
     const window = { ...long, id: "scriptures:ita:alma:32:21-25:v2" };
-    check("toToolChunk still trims vector chunks", toToolChunk(window, 1).text.length < long.text.length);
+    check("toToolChunk still trims vector chunks", toToolChunk(window, "k7m").text.length < long.text.length);
     const message = buildUserMessage("Alma 32:21-43", chunks, { uiLanguage: "ita" });
     check("preloaded message holds every verse", message.includes(long.text));
     check("preloaded message names the exact verses", message.includes("exact, verse-numbered text"));
@@ -135,8 +136,8 @@ async function main() {
     const run = (references: string, language: "ita" | "eng") =>
       getVerses.execute!({ references, language }, TOOL_OPTIONS) as unknown as Promise<Record<string, unknown>>;
     const out = await run("Zac 9:9-11", "ita");
-    const chunks = out.chunks as { text: string; citationIndex: number; url: string }[];
-    check("tool returns the passage", chunks.length === 1 && chunks[0].citationIndex === 1);
+    const chunks = out.chunks as { text: string; code: string; url: string }[];
+    check("tool returns the passage", chunks.length === 1 && chunks[0].code === context.codeIfGiven(sourced[0]));
     check("tool text is numbered and whole", JSON.stringify(verseNumbers(chunks[0].text)) === "[9,10,11]");
     check("tool registers the source card", sourced[0] === "scriptures:ita:zech:9:9-11:verses");
     const english = await run("John 3:16", "eng");
@@ -172,7 +173,7 @@ async function main() {
       { references: "Zaccaria 9:9-11", language: "ita" },
       TOOL_OPTIONS
     )) as unknown as Record<string, unknown>;
-    check("S7: preloaded verses -> note with their citation", out.total === 0 && String(out.note).startsWith("Already in the Context as [1]"), JSON.stringify(out));
+    check("S7: preloaded verses -> note with their citation", out.total === 0 && String(out.note).startsWith(`Already in the Context as [${context.codeIfGiven(preloaded[0].id)}]`), JSON.stringify(out));
   }
 
   // ── cross-references: only the cited verses, capped ─────────────────────
@@ -330,7 +331,7 @@ async function main() {
     const toolsWith = (value: string | undefined) => {
       if (value === undefined) delete process.env.RAG_VERSE_TABLE;
       else process.env.RAG_VERSE_TABLE = value;
-      const tools = createRagTools({ language: "eng", sources: ["scriptures"], topK: 8 });
+      const tools = createRagTools({ language: "eng", sources: ["scriptures"], topK: 8, codeOf: createSourceCodes() });
       return { tools: Object.keys(tools), prompt: buildSystemPrompt(), lookup: String(tools.lookup_scripture_passage.description) };
     };
     const off = toolsWith(undefined);

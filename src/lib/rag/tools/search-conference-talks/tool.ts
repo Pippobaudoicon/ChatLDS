@@ -69,7 +69,7 @@ export function createSearchConferenceTalksTool({
 }: SearchConferenceTalksDeps) {
   const corpusLanguage = language === "eng" ? "English" : "Italian";
   return tool({
-    description: `Search General Conference talks by topic with optional speaker and year filters. Pass query and title in ${corpusLanguage}; translate them yourself from the user's language while preserving speaker names and years. Returns ranked chunks with citation indices.`,
+    description: `Search General Conference talks by topic with optional speaker and year filters. Pass query and title in ${corpusLanguage}; translate them yourself from the user's language while preserving speaker names and years. Returns ranked chunks with the code to cite each by.`,
     inputSchema,
     execute: async ({ query, title, speaker, year, topK }) => {
       const startedAt = Date.now();
@@ -239,8 +239,8 @@ export function createSearchConferenceTalksTool({
           confirmedTitleMatch,
           completedTalk,
         }),
-        chunks: indexedChunks.map(({ chunk, citationIndex }) =>
-          toToolChunk(chunk, citationIndex)
+        chunks: indexedChunks.map(({ chunk, code }) =>
+          toToolChunk(chunk, code)
         ),
       };
     },

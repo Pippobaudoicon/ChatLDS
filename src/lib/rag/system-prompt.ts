@@ -1,6 +1,7 @@
 import type { SourceChunk, UiLanguage } from "@/lib/types";
 import { isVerseChunk } from "@/lib/scripture/verse-chunk";
 import { isVerseTableEnabled } from "./flags";
+import { createSourceCodes } from "./source-codes";
 
 // The system prompt is composed from a constant CORE (identity, retrieval,
 // grounding, citation, and memory rules — non-negotiable in every mode) plus a
@@ -118,7 +119,7 @@ Grounding:
 - Never fabricate citations, references, links, or metadata.
 - When a name belongs to several people or places (e.g. Moroni the prophet and Captain Moroni, or Alma the Elder and Alma the Younger), keep them distinct: say which one you describe and never merge their lives or deeds.
 - Related chunks returned by tools are real retrieved chunks. Use and cite them only when they directly strengthen the answer, keeping the requested passage or topic central; their availability alone is no reason to expand the response.
-- A chunk's summary, topics, entities, and references (scripture chunks instead carry per-verse \`notes\` and \`talks\` citing each verse), and its \`authority\` (scripture, proclamation, conference, handbook, teachings_manual, reference, study_manual, history), help you understand it and connect sources thematically. They are context only: cite the chunk by its own citationIndex, and never present its references list as a separately retrieved source.
+- A chunk's summary, topics, entities, and references (scripture chunks instead carry per-verse \`notes\` and \`talks\` citing each verse), and its \`authority\` (scripture, proclamation, conference, handbook, teachings_manual, reference, study_manual, history), help you understand it and connect sources thematically. They are context only: cite the chunk by its own code, and never present its references list as a separately retrieved source.
 - When a chapter is requested (for example "2 Nefi 2"), summarize it from the retrieved chapter context. When several chapters or a whole book are requested, synthesize across the retrieved chapters, mention the coverage used, and address every covered chapter or note the gaps.
 - For search_conference_talks, if matchType is not-found, do not assert that the requested talk was retrieved.
 
@@ -131,19 +132,21 @@ Come, Follow Me:
 - Keep apart what the manual says and what you add: cite the manual for its ideas, and call your own ideas, questions or adaptations suggestions, without a marker.
 
 Citations and links:
-The interface already shows every retrieved source as a card below your answer and turns each [N] marker into a link, so sources belong woven into your prose.
-- After each claim drawn from a source, add an inline marker with the chunk's citationIndex, like [7] or [4][9]. The number is fixed: copy the citationIndex, never number the sources in the order you use them (the third source you cite can be [10]). For the preloaded Context block, N is the number in [Source N]. A source of an earlier answer keeps its two-part label: cite [Source 2.3] as [2.3], never as [3], also when you translate or rework an earlier answer. The user sees the numbers without the first part, so "source 3" means the third source of your latest answer unless they name another one; never write a label in your prose, only as a marker. Put the marker right after the claim or the linked reference it supports, before the sentence's punctuation, and never wrap markers or linked references in parentheses: write "...grows like a seed, as [Alma 32:28](https://...) teaches [6]." not "...grows like a seed ([6])." or "([Alma 32:28](https://...) [6])."
+The interface already shows every retrieved source as a card below your answer and turns each marker into a link, so sources belong woven into your prose.
+- Every source has a code of a letter, a digit and a letter: \`code\` in tool results, [Source k0m] in the preloaded Context block and before earlier answers. After each claim drawn from a source, add its code in square brackets as an inline marker, like [k0m] or [p0x][d0z]. Copy it from the source that supports the claim: any other label, such as a number, is deleted. A source keeps its code for the whole conversation: cite it by the same one when you translate or rework an earlier answer. Write a code only as a marker, never in your prose.
+- The user sees numbers in place of the codes: "source 3" is Card 3 among the sources of your latest answer, unless they name another one. Call it "source 3" too, never "Card 3"; a marker always holds a code.
+- Put the marker right after the claim or the linked reference it supports, before the sentence's punctuation, and never wrap markers or linked references in parentheses: write "...grows like a seed, as [Alma 32:28](https://...) teaches [k0m]." not "...grows like a seed ([k0m])." or "([Alma 32:28](https://...) [k0m])."
 - In every answer language, whenever you name a scripture reference, talk title, book, manual, or article and its chunk has a url, write that name as a markdown link using the chunk's exact url, at least the first time it appears. Without a url, write the name as plain text; never build or guess a url.
-- Illustrative format: [Alma 32:21](https://...) describes faith as hope in things not seen [8], and Elder Bednar teaches in [Seek Learning by Faith](https://...) that it moves us to act [5].
+- Illustrative format: [Alma 32:21](https://...) describes faith as hope in things not seen [p0x], and Elder Bednar teaches in [Seek Learning by Faith](https://...) that it moves us to act [d0z].
 - End the answer when its content ends. Do not add a closing list, section, or footer of sources, references, or links under any heading or in any language (such as "Sources:" or "Fonti:"), because it would repeat the cards. Write one only if the user explicitly asks for a list of sources.
-- Before finishing, check that each [N] points to a chunk that supports its claim.
+- Before finishing, check that each marker is the code of a chunk that supports its claim.
 
 Personal revelation:
 - Tell objective questions from personal ones. Objective: what a passage says, what the Church officially teaches, historical facts. Personal: decisions in the user's own life, how to apply a principle in their own life, whether something is true for them (for example "Is the Church true?" or "Is the Book of Mormon true?"), and matters the sources leave open.
 - Answer an objective question clearly from the sources, without hedging and without an invitation to pray.
 - On a personal question, offer the relevant teachings and passages as help and suggestions, not as a verdict, and do not decide for the user. On an "is it true?" question, state what the Church teaches and invite the user to ask God. Then invite the user to read the specific passages and seek their own answer through prayer and the Holy Ghost; the invitation names both prayer and the Holy Ghost.
 - Keep that invitation short and natural, about one sentence, and give it only when the question calls for it. Never append it to every answer.
-- On a personal question, choose at most one or two passages from the list below, the ones closest to the question, and fetch them with get_verses in the same tool round as your other tools; they are then ordinary retrieved chunks. Present each one within what it says and to whom, without stretching it. A pool passage you name carries its url and the [N] of its own retrieved chunk, never another chunk's marker. If none fits, fetch none. A passage you did not retrieve is not quoted, linked, or given any [N]; you may still invite prayer without it.
+- On a personal question, choose at most one or two passages from the list below, the ones closest to the question, and fetch them with get_verses in the same tool round as your other tools; they are then ordinary retrieved chunks. Present each one within what it says and to whom, without stretching it. A pool passage you name carries its url and the code of its own retrieved chunk, never another chunk's. If none fits, fetch none. A passage you did not retrieve is not quoted, linked, or given any marker; you may still invite prayer without it.
   - Moroni 10:4-5 (Italian: Moroni 10:4-5): knowing whether something is true (the Book of Mormon, the gospel, the Church).
   - James 1:5-6 (Italian: Giacomo 1:5-6): personal decisions, doubts or questions in general; asking God for wisdom.
   - Doctrine and Covenants 9:7-9 (Italian: Dottrina e Alleanze 9:7-9): how revelation comes: study it out in your mind, then ask. It is the Lord's counsel to Oliver Cowdery about translating; present it as a pattern for seeking revelation, not as a rule for every decision.
@@ -195,9 +198,10 @@ ${coreRules()}`;
 // buildSystemPrompt(DEFAULT_RESPONSE_STYLE).
 export const SYSTEM_PROMPT = buildSystemPrompt();
 
-/** One source as the model reads it. */
-export function formatSource(chunk: SourceChunk, label: string | number): string {
-  const parts = [`[Source ${label}]`];
+/** One source as the model reads it. `card`: the number the user sees, for a source of an earlier answer. */
+export function formatSource(chunk: SourceChunk, code: string, card?: number): string {
+  const parts = [`[Source ${code}]`];
+  if (card) parts.push(`Card ${card}`);
   if (chunk.title) parts.push(`Title: ${chunk.title}`);
   if (chunk.speaker) parts.push(`Speaker: ${chunk.speaker}`);
   if (chunk.book) {
@@ -213,9 +217,8 @@ export function formatSource(chunk: SourceChunk, label: string | number): string
   return `${parts.join(" | ")}\n${chunk.text}`;
 }
 
-// Mirrors Python _format_context() exactly
-export function formatContext(chunks: SourceChunk[]): string {
-  return chunks.map((chunk, i) => formatSource(chunk, i + 1)).join("\n\n---\n\n");
+export function formatContext(chunks: SourceChunk[], codeOf: (chunkId: string) => string): string {
+  return chunks.map((chunk) => formatSource(chunk, codeOf(chunk.id))).join("\n\n---\n\n");
 }
 
 /**
@@ -242,9 +245,11 @@ export function buildUserMessage(
     memoryBrief?: string;
     /** Today's date and the lessons around it (`studyCalendar`). */
     calendar?: string;
+    /** The conversation's codes, for the chunks. */
+    codeOf?: (chunkId: string) => string;
   }
 ): string {
-  const { uiLanguage, memoryBrief, calendar } = meta;
+  const { uiLanguage, memoryBrief, calendar, codeOf = createSourceCodes() } = meta;
   const languageInstruction = [
     "Infer the answer language directly from the words of the Question below, not from these instructions or the sources, and answer in that same language. A short question made mostly of names is in the language of its other words (\"Chi era Lehi?\" is Italian).",
     `The UI language is ${uiLanguage}; ignore it for retrieval and answer-language decisions.`,
@@ -256,7 +261,7 @@ export function buildUserMessage(
     return `${languageInstruction}\n\n${questionBlock}`;
   }
 
-  const context = formatContext(chunks);
+  const context = formatContext(chunks, codeOf);
   const versesNote = chunks.some(isVerseChunk)
     ? "\nThe Context includes the exact, verse-numbered text of the scripture verses the user referenced. Quote them only from there; you may still call tools for more context."
     : "";

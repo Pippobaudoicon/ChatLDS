@@ -90,7 +90,7 @@ export function createComeFollowMeTool({ context, today, onProgress, store = { l
         const indexed = chunk ? await context.claimChunks([chunk], 0) : [];
         onProgress?.({ phase: "tools", toolName: "come_follow_me", sourceCount: indexed.length, cacheHit: false, elapsedMs: Date.now() - startedAt });
         if (chunk && !indexed.length) {
-          const already = context.citationIndexOf(chunk.id);
+          const already = context.codeIfGiven(chunk.id);
           note = already ? `Already given as [${already}].` : `Found "${chunk.title}", but its text is not given: the sources are full.`;
         }
         return {
@@ -98,7 +98,7 @@ export function createComeFollowMeTool({ context, today, onProgress, store = { l
           total: indexed.length,
           note,
           ...(matches.length > 1 ? { allWeeks: matches.map((match) => `${match.startDate}: ${lessonTitle(match)}`) } : {}),
-          chunks: indexed.map(({ chunk, citationIndex }) => toToolChunk(chunk, citationIndex, { fullText: true })),
+          chunks: indexed.map(({ chunk, code }) => toToolChunk(chunk, code, { fullText: true })),
         };
       } catch (error) {
         console.warn("[come_follow_me] lessons unavailable", error);

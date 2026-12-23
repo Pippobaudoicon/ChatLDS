@@ -73,7 +73,7 @@ def score_run(r):
     ans = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", r["answer"] or "")  # drop markdown link targets
     cites = [int(x) for x in re.findall(r"\[(\d+)\]", ans)]
     res["citations"] = len(set(cites))
-    res["oor_citations"] = sorted({c for c in cites if c < 1 or c > len(srcs)})
+    res["oor_citations"] = r.get("unresolved") or sorted({c for c in cites if c < 1 or c > len(srcs)})
     res["cited_sources"] = sorted(set(cites))
     # answer: scripture references
     bad, ungrounded, cite_mismatch, cite_checked = [], [], [], 0

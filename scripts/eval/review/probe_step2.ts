@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { createRagTools } from "@/lib/rag/tools";
 import { ALL_SOURCES, type SourceChunk } from "@/lib/types";
 
@@ -17,7 +18,7 @@ const SCRAPER = process.env.LDS_SCRAPER ?? resolve(here, "../../../../lds-scrape
 type Payload = { chunks: Array<Record<string, unknown> & { id: string }> };
 async function call(tool: "semantic_search" | "lookup_scripture_passage" | "search_conference_talks", input: Record<string, unknown>) {
   const sources: SourceChunk[] = [];
-  const tools = createRagTools({ language: "eng", sources: ALL_SOURCES, topK: 20, maxChunks: 50, maxRetrievalCalls: 2, onSources: (c) => sources.push(...c) });
+  const tools = createRagTools({ language: "eng", sources: ALL_SOURCES, topK: 20, maxChunks: 50, maxRetrievalCalls: 2, onSources: (c) => sources.push(...c), codeOf: createSourceCodes() });
   const execute = tools[tool].execute as unknown as (i: unknown, o: unknown) => Promise<Payload>;
   // zod defaults are not applied when execute is called directly
   const defaults = { search_conference_talks: { topK: 12 }, lookup_scripture_passage: { topK: 16 }, semantic_search: {} }[tool];

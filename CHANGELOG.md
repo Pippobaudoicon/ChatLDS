@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.169
+
+- **Citations open the right source.** The model now cites each source by a short code (`k7m`) instead of its number.
+  With numbers it sometimes counted the sources as it used them, and the citation opened another one. The server
+  turns the codes into the usual [1], [2]… before the text is sent or saved: nothing changes for the site, the apps,
+  the admin app and saved conversations.
+- A source keeps its code for the whole conversation. This replaces the two-part labels (`[2.3]`) of earlier answers'
+  sources and their special rules.
+- A code that does not exist, or a number, is removed without leaving a space, and recorded in
+  `details.citations.outOfRange` as the model wrote it.
+
 ## 0.12.167
 
 - **"Come, Follow Me" in the chat.** The chat knows today's date where the user is, the lesson of this week and the
