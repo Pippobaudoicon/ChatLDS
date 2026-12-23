@@ -13,6 +13,7 @@
  * later tool. Translated documents (Teachings, Topics) keep only their Italian copy.
  */
 import { filterScripturesByLanguage, preferTranslation } from "@/lib/rag/retriever";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import type { SourceChunk } from "@/lib/types";
 
@@ -75,7 +76,7 @@ check(
     kept.includes("gospel_teachings:eng:manual:teachings-brigham-young:chapter-9:c0:v1")
 );
 
-const languageLock = createRagToolContext();
+const languageLock = createRagToolContext({ codeOf: createSourceCodes() });
 check(
   "first tool locks scripture language for the turn",
   languageLock.resolveScriptureLanguage("ita") === "ita" &&
@@ -83,6 +84,7 @@ check(
 );
 
 const initialLanguageLock = createRagToolContext({
+  codeOf: createSourceCodes(),
   initialChunks: [enExodus],
 });
 check(
@@ -93,7 +95,7 @@ check(
 // Source-cap sharing: a slower specific lookup and a faster semantic_search in
 // the same round split the cap round-robin, lookup first; neither is starved.
 async function priorityCheck() {
-  const ctx = createRagToolContext({ maxChunks: 4 });
+  const ctx = createRagToolContext({ codeOf: createSourceCodes(), maxChunks: 4 });
   const passage = ["21", "22", "23"].map((v) => chunk(`scriptures:ita:alma:32:${v}:v1`, "ita", 0.9));
   const topical = ["a", "b", "c"].map((id) => ({ ...conference, id: `conference:eng:${id}` }));
   const ids = (claimed: { chunk: SourceChunk }[]) => claimed.map((c) => c.chunk.id.split(":").at(-1) === "v1" ? c.chunk.id.split(":")[4] : c.chunk.id.split(":")[2]).join();

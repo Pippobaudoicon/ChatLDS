@@ -37,9 +37,9 @@ const stored = [user("q1"), answer("A says [1]. B says [Source 2], not [7].", a,
 const history = buildChatHistory(stored);
 const [A, B, C] = [a, b, c].map(({ id }) => history.codeOf(id));
 check("an answer follows its sources", same(history.messages.map((m) => m.role), ["user", "user", "assistant", "user", "user", "assistant"]));
-check("sources carry their code and the number the user sees", history.messages[1].content.includes(`[Source ${A}] | Card 1 | Title: a`) && history.messages[1].content.includes("text of b"));
+check("sources carry their code and the number the user sees", history.messages[1].content.includes(`[Source ${A}] | source 1 | Title: a`) && history.messages[1].content.includes("text of b"));
 check("saved numbers become codes; one past the list goes with its space", history.messages[2].content === `A says [${A}]. B says [${B}], not.`, history.messages[2].content);
-check("a repeated source keeps its code and is not sent twice", history.messages[4].content.includes(`[Source ${B}] | Card 1 | Already given above`) && !history.messages[4].content.includes("text of b"));
+check("a repeated source keeps its code and is not sent twice", history.messages[4].content.includes(`[Source ${B}] | source 1 | Already given above`) && !history.messages[4].content.includes("text of b"));
 check("codes resolve to the stored chunks", history.sources.get(C)?.id === "c" && history.sources.get(B)?.id === "b" && history.sources.size === 3);
 check("no history: first answer", same(buildChatHistory([]).messages, []));
 
@@ -50,7 +50,7 @@ check("codes are all different", new Set(codes).size === codes.length);
 check("codes are no word, number or prompt example", codes.every((code) => /^[b-df-hj-km-np-tv-xz][2-9][b-df-hj-km-np-tv-xz]$/.test(code) && !buildSystemPrompt().includes(`[${code}]`)));
 check("a source keeps its code", codeOf("0") === codes[0] && createSourceCodes()("0") === codes[0]);
 
-// A blank stored answer: not sent, sources not citable, but still counted.
+// A blank stored answer: not sent, sources not citable.
 for (const blank of ["", " \n", "[9]"]) {
   const { messages, sources, codeOf } = buildChatHistory([user("q1"), answer(blank, a), user("q2"), answer("A [1].", a)]);
   check(
@@ -77,9 +77,9 @@ const shown = (h: ReturnType<typeof buildChatHistory>) => [...h.sources.values()
 const relevant = buildChatHistory([user("q1"), answer("One [2], two [5].", ...first), user("q2"), answer("Three [Source 3].", ...second), user("q3"), answer("Four [1].", big("3a"), big("3b"), first[3])]);
 check("uncited sources go first, the latest answer keeps all", shown(relevant) === "1b 1e 2c 3a 3b 1d", shown(relevant));
 const code = relevant.codeOf;
-check("codes and card numbers do not shift", relevant.messages[2].content === `One [${code("1b")}], two [${code("1e")}].` && relevant.messages[1].content.includes(`[Source ${code("1e")}] | Card 5 | Title: 1e`) && !relevant.messages[1].content.includes(code("1a")));
+check("codes and card numbers do not shift", relevant.messages[2].content === `One [${code("1b")}], two [${code("1e")}].` && relevant.messages[1].content.includes(`[Source ${code("1e")}] | source 5 | Title: 1e`) && !relevant.messages[1].content.includes(code("1a")));
 check("a trim does not change the codes given before it", code("1a") === codes[0] && code("2a") === codes[6]);
-check("a repeated source whose first copy went is sent whole", relevant.messages[7].content.includes(`[Source ${code("1d")}] | Card 3 | Title: 1d`) && !relevant.messages[7].content.includes("Already given"));
+check("a repeated source whose first copy went is sent whole", relevant.messages[7].content.includes(`[Source ${code("1d")}] | source 3 | Title: 1d`) && !relevant.messages[7].content.includes("Already given"));
 // Answer 1 did not cite its source 1, but answer 2 cites its own copy of it.
 const citedLater = buildChatHistory([user("q1"), answer("One [2].", ...first, ...second.slice(0, 5)), user("q2"), answer("Again [1].", first[0]), user("q3"), answer("x", big("3a"), big("3b"), big("3c"))]);
 check("a source only a later answer cites stays too", shown(citedLater) === "1a 1b 1c 3a 3b 3c", shown(citedLater));
@@ -150,22 +150,32 @@ const FINISH = (unified: "stop" | "tool-calls") => ({
 
 async function main() {
   const noSearch = createAnswerSources(history, 10);
-  const reply = await write(noSearch, [`B [${B[0]}`, `${B.slice(1)}] and C [${C.slice(0, 2)}`, `${C[2]}][${B}], x [Sour`, `ce ${C.toUpperCase()}]. Not [4] nor [2.1], in [1830] [`, "Alma](https://x)."]);
+  const reply = await write(noSearch, [`B [${B[0]}`, `${B.slice(1)}] and C [${C.slice(0, 2)}`, `${C[2]}][${B}], x [Sour`, `ce ${C.toUpperCase()}]. Not [4] nor [k0m], in [1830] [`, "Alma](https://x)."]);
   check("answer without a search: own numbers, in order of citation", reply.saved === "B [1] and C [2][1], x [2]. Not nor, in [1830] [Alma](https://x).", reply.saved);
   check("the saved text is the streamed text", reply.saved === reply.streamed);
   check("only the cited earlier sources are saved", ids(noSearch.current()) === "b,c", ids(noSearch.current()));
-  check("a number is not guessed at: removed and recorded, like an unknown code", same(noSearch.unresolved, ["4", "2.1"]), noSearch.unresolved);
+  check("a number is not guessed at: removed and recorded, like an unknown code", same(noSearch.unresolved, ["4", "k0m"]), noSearch.unresolved);
   check("the web link opens the right source", linkifyInlineCitations("C [2]", noSearch.current()) === "C [\\[2\\]](https://example.org/c)");
 
   // Unknown or miscopied codes leave no hole; a code outside a marker still becomes a number.
-  const text = `One [k0m], two [${A}] [k0m]; three [k0m][${B}, ${A}] (${C}). Four [k77].\n[${C}] end, [sic] p2p https://x.org/${A} ${B}`;
-  const want = "One, two [1]; three [2][1] ([3]). Four.\n[3] end, [sic] p2p https://x.org/" + `${A} [2]`;
+  // Links and words in brackets stay as they are; a code written as a link is a citation.
+  const links = "[1](https://x.org/1), [1Cor 13](https://x.org/13), [1Ne 3](https://x.org/3), [1, 2](https://x.org/2) the [1st] and [2a]";
+  const text = [
+    `One [k0m], two [${A}] [k0m]; three [k0m][${B}, ${A}] (${C}). Four [k77].\n[${C}] end, [sic] p2p https://x.org/${A} ${B}`,
+    `${links} [Alma](https://x.org/${A}/${B}) [Alma](/s/${A}) [${B}](https://x.org/b), [k0m](https://x.org/k) end`,
+    `[${A}-${B}] [${A}/${C}] [k0m/${B}] _${C}_ ${A}/${B} x${A} [${Array(12).fill(A).join(", ")}] [${A},\n${B}] [1-3]`,
+  ].join("\n");
+  const want = [
+    `One, two [1]; three [2][1] ([3]). Four.\n[3] end, [sic] p2p https://x.org/${A} [2]`,
+    `${links} [Alma](https://x.org/${A}/${B}) [Alma](/s/${A}) [2], end`,
+    `[1][2][1][3][2] _[3]_ [1]/[2] x${A} ${"[1]".repeat(12)}[1][2] [1-3]`,
+  ].join("\n");
   const cuts = await Promise.all(
-    Array.from({ length: 9 }, async (_, n) => {
+    Array.from({ length: 13 }, async (_, n) => {
       const sources = createAnswerSources(history, 10);
       const deltas = n ? text.match(new RegExp(`[^]{1,${n}}`, "g"))! : [text];
       const { saved, streamed } = await write(sources, deltas);
-      return saved === want && streamed === want && same(sources.unresolved, ["k0m", "k0m", "k0m", "k77"]) ? "" : `${n}: ${saved}`;
+      return saved === want && streamed === want && same(sources.unresolved, ["k0m", "k0m", "k0m", "k77", "k0m", "k0m"]) ? "" : `${n}: ${saved}`;
     })
   );
   check("the same text however the stream cuts it", cuts.every((cut) => !cut), cuts.filter(Boolean));

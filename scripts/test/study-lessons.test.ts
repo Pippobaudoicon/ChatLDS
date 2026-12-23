@@ -8,6 +8,7 @@ import { readManual } from "@/lib/study-lessons-import";
 import { createComeFollowMeTool, type LessonStore } from "@/lib/rag/tools/come-follow-me/tool";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import { buildUserMessage } from "@/lib/rag/system-prompt";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { findLessons, mondayOf, todayIn, type Lesson } from "@/lib/study-lessons";
 import type { SourceChunk } from "@/lib/types";
 import { captureConsole } from "./capture-console";
@@ -72,7 +73,7 @@ const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) 
 type Result = { total: number; note?: string; allWeeks?: string[]; chunks: { title: string; text: string; url: string; code: string }[] };
 const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store, maxChunks?: number) => {
   const sources: SourceChunk[] = [];
-  const context = createRagToolContext({ maxChunks, onSources: (chunks) => sources.push(...chunks) });
+  const context = createRagToolContext({ codeOf: createSourceCodes(), maxChunks, onSources: (chunks) => sources.push(...chunks) });
   const run = createComeFollowMeTool({ context, today, store: withStore }).execute!;
   return { ...((await run({ find, language }, {} as never)) as Result), sources };
 };
@@ -130,7 +131,7 @@ async function main() {
   check("a page almost empty stops it", String(await read({ "30": new Response(lessonPage(30, "x")) })).includes("only 1 characters"));
   check("a week twice stops it", String(await read({ "30": new Response(lessonPage(29)) })).includes("not one after the other"));
 
-  const message = buildUserMessage("Ciao", [], { uiLanguage: "ita", calendar: "Today is Wednesday, 2026-12-23." });
+  const message = buildUserMessage("Ciao", [], { uiLanguage: "ita", codeOf: createSourceCodes(), calendar: "Today is Wednesday, 2026-12-23." });
   check("the calendar is in the user message, before the question", message.endsWith("Calendar:\nToday is Wednesday, 2026-12-23.\n\nQuestion:\nCiao"));
 
   console.log(`\n${total - failures}/${total} passed`);

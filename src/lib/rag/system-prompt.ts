@@ -1,7 +1,6 @@
 import type { SourceChunk, UiLanguage } from "@/lib/types";
 import { isVerseChunk } from "@/lib/scripture/verse-chunk";
 import { isVerseTableEnabled } from "./flags";
-import { createSourceCodes } from "./source-codes";
 
 // The system prompt is composed from a constant CORE (identity, retrieval,
 // grounding, citation, and memory rules — non-negotiable in every mode) plus a
@@ -134,7 +133,7 @@ Come, Follow Me:
 Citations and links:
 The interface already shows every retrieved source as a card below your answer and turns each marker into a link, so sources belong woven into your prose.
 - Every source has a code of a letter, a digit and a letter: \`code\` in tool results, [Source k0m] in the preloaded Context block and before earlier answers. After each claim drawn from a source, add its code in square brackets as an inline marker, like [k0m] or [p0x][d0z]. Copy it from the source that supports the claim: any other label, such as a number, is deleted. A source keeps its code for the whole conversation: cite it by the same one when you translate or rework an earlier answer. Write a code only as a marker, never in your prose.
-- The user sees numbers in place of the codes: "source 3" is Card 3 among the sources of your latest answer, unless they name another one. Call it "source 3" too, never "Card 3"; a marker always holds a code.
+- The user sees numbers in place of the codes: "source 3" is the one listed as "source 3" before your latest answer, unless they name another one. A marker always holds a code.
 - Put the marker right after the claim or the linked reference it supports, before the sentence's punctuation, and never wrap markers or linked references in parentheses: write "...grows like a seed, as [Alma 32:28](https://...) teaches [k0m]." not "...grows like a seed ([k0m])." or "([Alma 32:28](https://...) [k0m])."
 - In every answer language, whenever you name a scripture reference, talk title, book, manual, or article and its chunk has a url, write that name as a markdown link using the chunk's exact url, at least the first time it appears. Without a url, write the name as plain text; never build or guess a url.
 - Illustrative format: [Alma 32:21](https://...) describes faith as hope in things not seen [p0x], and Elder Bednar teaches in [Seek Learning by Faith](https://...) that it moves us to act [d0z].
@@ -198,10 +197,10 @@ ${coreRules()}`;
 // buildSystemPrompt(DEFAULT_RESPONSE_STYLE).
 export const SYSTEM_PROMPT = buildSystemPrompt();
 
-/** One source as the model reads it. `card`: the number the user sees, for a source of an earlier answer. */
-export function formatSource(chunk: SourceChunk, code: string, card?: number): string {
+/** One source as the model reads it. `shownAs`: the number the user sees, for a source of an earlier answer. */
+export function formatSource(chunk: SourceChunk, code: string, shownAs?: number): string {
   const parts = [`[Source ${code}]`];
-  if (card) parts.push(`Card ${card}`);
+  if (shownAs) parts.push(`source ${shownAs}`);
   if (chunk.title) parts.push(`Title: ${chunk.title}`);
   if (chunk.speaker) parts.push(`Speaker: ${chunk.speaker}`);
   if (chunk.book) {
@@ -246,10 +245,10 @@ export function buildUserMessage(
     /** Today's date and the lessons around it (`studyCalendar`). */
     calendar?: string;
     /** The conversation's codes, for the chunks. */
-    codeOf?: (chunkId: string) => string;
+    codeOf: (chunkId: string) => string;
   }
 ): string {
-  const { uiLanguage, memoryBrief, calendar, codeOf = createSourceCodes() } = meta;
+  const { uiLanguage, memoryBrief, calendar, codeOf } = meta;
   const languageInstruction = [
     "Infer the answer language directly from the words of the Question below, not from these instructions or the sources, and answer in that same language. A short question made mostly of names is in the language of its other words (\"Chi era Lehi?\" is Italian).",
     `The UI language is ${uiLanguage}; ignore it for retrieval and answer-language decisions.`,

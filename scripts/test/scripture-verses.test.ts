@@ -122,16 +122,16 @@ async function main() {
     check("toToolChunk keeps a verse chunk whole", toToolChunk(long, "k7m").text === long.text);
     const window = { ...long, id: "scriptures:ita:alma:32:21-25:v2" };
     check("toToolChunk still trims vector chunks", toToolChunk(window, "k7m").text.length < long.text.length);
-    const message = buildUserMessage("Alma 32:21-43", chunks, { uiLanguage: "ita" });
+    const message = buildUserMessage("Alma 32:21-43", chunks, { uiLanguage: "ita", codeOf: createSourceCodes() });
     check("preloaded message holds every verse", message.includes(long.text));
     check("preloaded message names the exact verses", message.includes("exact, verse-numbered text"));
-    check("plain context has no verse note", !buildUserMessage("x", [{ ...window }], { uiLanguage: "ita" }).includes("verse-numbered"));
+    check("plain context has no verse note", !buildUserMessage("x", [{ ...window }], { uiLanguage: "ita", codeOf: createSourceCodes() }).includes("verse-numbered"));
   }
 
   // ── get_verses tool ───────────────────────────────────────────────────────
   {
     const sourced: string[] = [];
-    const context = createRagToolContext({ maxChunks: 12, onSources: (c) => sourced.push(...c.map((x) => x.id)) });
+    const context = createRagToolContext({ codeOf: createSourceCodes(), maxChunks: 12, onSources: (c) => sourced.push(...c.map((x) => x.id)) });
     const getVerses = createGetVersesTool({ context, store, lookup: fakeLookup });
     const run = (references: string, language: "ita" | "eng") =>
       getVerses.execute!({ references, language }, TOOL_OPTIONS) as unknown as Promise<Record<string, unknown>>;
@@ -145,7 +145,7 @@ async function main() {
     const none = await run("la fede", "ita");
     check("no reference -> answered by the passage lookup", none.total === 1 && typeof none.note === "string", JSON.stringify(none));
     const broken = failingStore("relation does not exist");
-    const failing = createGetVersesTool({ context: createRagToolContext(), store: broken, lookup: fakeLookup });
+    const failing = createGetVersesTool({ context: createRagToolContext({ codeOf: createSourceCodes() }), store: broken, lookup: fakeLookup });
     const { result: downResult, logged: downLogs } = await captureConsole(() =>
       failing.execute!({ references: "Zac 9:9", language: "ita" }, TOOL_OPTIONS)
     );
@@ -159,7 +159,7 @@ async function main() {
     );
     // B4: one tool round per turn, so the fallback runs inside get_verses.
     check("B4: table missing -> lookup results, not an error", down.error === undefined && down.total === 1 && (down.chunks as unknown[]).length === 1, JSON.stringify(down));
-    const empty = createGetVersesTool({ context: createRagToolContext(), store: emptyStore, lookup: fakeLookup });
+    const empty = createGetVersesTool({ context: createRagToolContext({ codeOf: createSourceCodes() }), store: emptyStore, lookup: fakeLookup });
     const blank = (await empty.execute!({ references: "Zaccaria 9:9-11", language: "ita" }, TOOL_OPTIONS)) as unknown as Record<string, unknown>;
     check("B4: table empty -> lookup results, not notFound", blank.notFound === undefined && blank.total === 1 && blank.references === "Zaccaria 9:9-11", JSON.stringify(blank));
     const partial = await run("Zaccaria 9:9; Zaccaria 9:80", "ita");
@@ -168,7 +168,7 @@ async function main() {
   // S7: the preload already put the verses in the Context.
   {
     const preloaded = (await fetchVerseChunks(parseReferences("Zac 9:9-11"), "ita", store)).chunks;
-    const context = createRagToolContext({ initialChunks: preloaded });
+    const context = createRagToolContext({ codeOf: createSourceCodes(), initialChunks: preloaded });
     const out = (await createGetVersesTool({ context, store, lookup: fakeLookup }).execute!(
       { references: "Zaccaria 9:9-11", language: "ita" },
       TOOL_OPTIONS

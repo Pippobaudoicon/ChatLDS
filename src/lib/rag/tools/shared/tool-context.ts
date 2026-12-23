@@ -1,5 +1,4 @@
 import type { Language, SourceChunk } from "@/lib/types";
-import { createSourceCodes } from "@/lib/rag/source-codes";
 import { uniqueById } from "./chunk-formatting";
 
 /** Listener invoked whenever a tool registers new chunks for the response. */
@@ -48,18 +47,18 @@ export interface CreateRagToolContextOptions {
   /** Notified whenever new chunks are added by a tool call. */
   onSources?: ToolSourceListener;
   /** The conversation's codes. */
-  codeOf?: (chunkId: string) => string;
+  codeOf: (chunkId: string) => string;
 }
 
 export function createRagToolContext(
-  options: CreateRagToolContextOptions = {}
+  options: CreateRagToolContextOptions
 ): RagToolContext {
   const maxChunks = options.maxChunks ?? Number.POSITIVE_INFINITY;
   let live = uniqueById(options.initialChunks ?? []).slice(0, maxChunks);
   let scriptureLanguage = live.find(
     (chunk) => chunk.source === "scriptures"
   )?.language as Language | undefined;
-  const { onSources, codeOf = createSourceCodes() } = options;
+  const { onSources, codeOf } = options;
   let inFlight = 0;
   let waiting: {
     chunks: SourceChunk[];

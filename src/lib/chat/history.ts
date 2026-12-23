@@ -23,15 +23,19 @@ const KEPT_HISTORY_CHARS = MAX_HISTORY_CHARS / 2;
 /** Regenerate sends its sources whole: 50K tokens at most, like one full search. */
 export const MAX_FIXED_CHUNKS_CHARS = 120_000;
 
-/** A code, also miscopied (letters and digits mixed), or a number: the saved answers have those, and the model may still write one. */
-const LABEL = String.raw`(?:\d{1,3}(?:\.\d{1,3})?|(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{2,5})`;
-const MARKER = String.raw`\[(?:source\s+)?${LABEL}(?:[,;\s]+${LABEL})*\]`;
+const CODE = String.raw`[a-z]\d[a-z]`;
+/** A code, also miscopied (it starts with a letter: `[1st]` is text), or a number: the saved answers have those, and the model may still write one. */
+const LABEL = String.raw`(?:\d{1,3}|[a-z](?=[a-z]*\d)[a-z\d]{1,4})`;
+/** Not a link such as `[1](https://…)`. A dash or slash separates codes only: `[1-3]` is text. */
+const MARKER = String.raw`\[(?:source\s+)?${LABEL}(?:(?:[,;\s]+|(?<=[a-z])[/–-](?=[a-z]))${LABEL})*\](?!\(https?:)`;
+/** A code written as a link. */
+const LINKED_CODE = new RegExp(String.raw`(\[${CODE}\])\(https?:[^)\s]*\)`, "gi");
 /** Markers in a row, with the space before them: when none stays, the space goes too. */
 const MARKERS = new RegExp(String.raw`([ \t]*)(${MARKER}(?:[ \t]*${MARKER})*)`, "gi");
-/** A code the model wrote outside a marker (not in a link's address). */
-const BARE_CODE = /(?<![\w/#=&?.-])[a-z]\d[a-z](?![\w-])/gi;
+/** An address, to skip, or a code the model wrote in any other form. */
+const ADDRESS_OR_CODE = new RegExp(String.raw`(?:https?:|\]\([/#])[^)\s]*|(?<![a-z\d])${CODE}(?![a-z\d])`, "gi");
 /** The end of a streamed text that its next piece may still change: markers in a row, an open bracket, the last word. */
-const UNFINISHED = new RegExp(String.raw`(?:[ \t]|${MARKER})*(?:\[[^\]\n]{0,40}|\S+)?$`, "i");
+const UNFINISHED = new RegExp(String.raw`(?:[ \t]|${MARKER})*(?:\[[^\]]{0,60}|\S+)?$`, "i");
 
 const labelsIn = (markers: string) => markers.toLowerCase().match(new RegExp(String.raw`\b${LABEL}\b`, "g")) ?? [];
 const replaceMarkers = (text: string, replace: (label: string) => string) =>
@@ -45,7 +49,7 @@ type Source = { chunk: SourceChunk; chars: number };
 type Turn = { message: StoredMessage; sources: (Source | null)[] };
 type CodeOf = ReturnType<typeof createSourceCodes>;
 
-/** Characters of a source as sent. 40: the code, the card number and the separator between sources. */
+/** Characters of a source as sent. 40: the code, the number the user sees and the separator between sources. */
 const sourceChars = (chunk: SourceChunk) => formatSource(chunk, "").length + 40;
 
 /** The first sources that fit in `MAX_FIXED_CHUNKS_CHARS`, in order, so `[n]` keeps its meaning. */
@@ -74,7 +78,7 @@ function renderTurns(turns: Turn[], codeOf: CodeOf): ChatMessage[] {
       if (!source) return [];
       const { chunk } = source;
       const code = codeOf(chunk.id);
-      if (shown.has(chunk.id)) return `[Source ${code}] | Card ${i + 1} | Already given above`;
+      if (shown.has(chunk.id)) return `[Source ${code}] | source ${i + 1} | Already given above`;
       shown.add(chunk.id);
       return formatSource(chunk, code, i + 1);
     });
@@ -184,7 +188,7 @@ export function createAnswerSources(history: Pick<ReturnType<typeof buildChatHis
     return `[${index + 1}]`;
   };
   const toNumbers = (text: string) =>
-    replaceMarkers(text, cite).replace(BARE_CODE, (code) => (byCode.has(code.toLowerCase()) ? cite(code.toLowerCase()) : code));
+    replaceMarkers(text.replace(LINKED_CODE, "$1"), cite).replace(ADDRESS_OR_CODE, (found) => (byCode.has(found.toLowerCase()) ? cite(found.toLowerCase()) : found));
 
   return {
     /** Register retrieved chunks. */

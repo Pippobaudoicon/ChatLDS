@@ -347,7 +347,7 @@ Read this first before deep code exploration.
    Earlier turns reach the model with their sources (0.12.137, `src/lib/chat/history.ts`,
    `buildChatHistory`), rebuilt from `messages.content` + `sources_json`, with no new column:
    before each earlier answer, a user message "Sources of the next answer" lists its sources
-   as `[Source k7m] | Card N` (its code, see "Citation codes" below; N = its position in that
+   as `[Source k7m] | source N` (its code, see "Citation codes" below; N = its position in that
    answer's `sources_json`, the number the user saw), and the `[N]` in the answer text becomes
    `[k7m]`. A source repeated later is only referred to. The result depends only on the stored rows, so it is the same bytes
    on every turn. Cap: 80,000 characters (about 33K tokens; Claude Haiku 5.5 costs 5x above
@@ -924,9 +924,9 @@ Notes:
   the answer's own `[N]` while it streams, before anything is sent or saved; it holds back the
   last word, so a code cut between two chunks never shows. A marker with an unknown code or a
   number is removed with the space before it and recorded in `outOfRange`; a number is never
-  guessed at. The codes in the prompt's examples have a 0, which no real code has.
-  `Card N` in the history only lets the model understand "source 3"; the prompt tells it to
-  write "source 3" too.
+  guessed at. A link such as `[1](https://…)` is not a marker, and a code written as a link is
+  one. The codes in the prompt's examples have a 0, which no real code has.
+  `source N` in the history only lets the model understand "source 3".
   Saved sources = what this turn retrieved, then each earlier source the answer cites
   (only those, when there was no search). The plan's source cap still holds: when the list
   is full, a cited earlier source takes the place of the last retrieved one not cited yet.

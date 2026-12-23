@@ -101,7 +101,7 @@ async function runTurn(question: string, variant: Variant) {
   const result = streamText({
     model: gateway(CHAT_MODEL),
     instructions: system,
-    messages: [{ role: "user", content: buildUserMessage(question, [], { uiLanguage: "ita" }) }],
+    messages: [{ role: "user", content: buildUserMessage(question, [], { uiLanguage: "ita", codeOf: history.codeOf }) }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     stopWhen: isStepCount(4),
     abortSignal: AbortSignal.timeout(180_000),
