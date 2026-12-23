@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 21, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 23, 2026</p>
         </div>
       }
     >
@@ -343,6 +343,16 @@ export default function PrivacyPolicyPage() {
                 subscription, to confirm the purchase (for some resubscriptions
                 together with that hash), and to cancel its renewal when you
                 delete your account.
+              </li>
+              <li>
+                <strong className={B}>Google Firebase Cloud Messaging</strong>{" "}
+                delivers the Android app&apos;s notifications, if they are
+                allowed. It receives an ID of the app on your device and the
+                conversation&apos;s random identifier, never your question, the
+                answer, or the title. We delete that ID when the answer you
+                are waiting for is ready or fails or, if our server is
+                interrupted, when you next open your chats. Firebase also keeps
+                the language your app uses, to deliver ChatLDS news in it.
               </li>
             </ul>
             <p className={P}>

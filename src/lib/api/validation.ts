@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_SOURCES, SUPER_SOURCES } from "@/lib/types";
-import type { CorpusLanguage, SourceType, UiLanguage } from "@/lib/types";
+import type { LessonLanguage, SourceType, UiLanguage } from "@/lib/types";
 import { RESPONSE_STYLE_IDS } from "@/lib/rag/system-prompt";
 import type { ResponseStyleId } from "@/lib/rag/system-prompt";
 
@@ -15,7 +15,7 @@ export const responseStyleSchema = z.enum(
 ) satisfies z.ZodType<ResponseStyleId>;
 
 export const uuidSchema = z.string().uuid();
-export const corpusLanguageSchema = z.enum(["ita", "eng"]) satisfies z.ZodType<CorpusLanguage>;
+export const sourceLanguageSchema = z.enum(["ita", "eng", "spa"]) satisfies z.ZodType<LessonLanguage>;
 export const uiLanguageSchema = z.enum([
   "ita",
   "eng",
@@ -38,7 +38,7 @@ const sourceChunkSchema = z.object({
   text: z.string().max(40_000),
   source: sourceSchema,
   score: z.number().finite(),
-  language: corpusLanguageSchema,
+  language: sourceLanguageSchema,
   book: z.string().optional(),
   chapter: z.number().int().positive().optional(),
   verse: z.string().optional(),
@@ -116,6 +116,9 @@ export const searchParamsSchema = z.object({
 export const playVerifySchema = z.object({
   purchaseToken: z.string().min(1).max(2000),
 });
+
+// POST /api/chat/[id]/notify: a Firebase installation ID.
+export const notifySchema = z.object({ token: z.string().min(1).max(4096) });
 
 // POST /api/billing/stripe/checkout
 export const stripeCheckoutSchema = z.object({ period: z.enum(["month", "year"]) });

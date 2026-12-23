@@ -1,6 +1,7 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, type Conversation } from "@/lib/db/schema";
+import type { ChatGenerationStatus } from "@/lib/types";
 
 // Conversation generation-state writes made by POST /api/chat. The pure rules
 // (active/stale/ownership) live in `generation.ts`.
@@ -11,11 +12,12 @@ const ownedConversation = (conversationId: string, userId: string) =>
 /**
  * The conversation row while `turnId` still owns its generation. Every write a
  * turn makes after its claim is filtered by this, so a turn that lost the claim
- * (or was recovered as stale) changes nothing.
+ * (or was recovered as stale) changes nothing. Not by user: a guest who signs in
+ * during the answer takes the conversation to their account, and it must still be saved.
  */
-export function ownedActiveTurn(conversationId: string, userId: string, turnId: string) {
+export function ownedActiveTurn(conversationId: string, turnId: string) {
   return and(
-    ownedConversation(conversationId, userId),
+    eq(conversations.id, conversationId),
     eq(conversations.generationStatus, "streaming"),
     eq(conversations.activeTurnId, turnId)
   );
@@ -39,6 +41,7 @@ export async function releasePendingInitialTurn(
       .set({
         generationStatus: "error",
         generationStartedAt: null,
+        notifyToken: null,
         updatedAt: new Date(),
       })
       .where(
@@ -69,6 +72,7 @@ export async function recoverStaleGeneration(
       activeTurnId: null,
       activeStreamId: null,
       generationStartedAt: null,
+      notifyToken: null,
     })
     .where(
       and(
@@ -113,6 +117,8 @@ export async function claimGeneration({
       activeTurnId: turnId,
       activeStreamId,
       generationStartedAt: new Date(),
+      // A token on a pending first turn was left for this very turn: the row is new.
+      ...(fromPendingInitialTurn ? {} : { notifyToken: null }),
       updatedAt: new Date(),
     })
     .where(
@@ -133,7 +139,6 @@ export async function claimGeneration({
 /** Marks the turn's generation as `error`. Never throws. */
 export async function markGenerationError(
   conversationId: string,
-  userId: string,
   turnId: string
 ): Promise<void> {
   try {
@@ -144,28 +149,71 @@ export async function markGenerationError(
         activeTurnId: null,
         activeStreamId: null,
         generationStartedAt: null,
+        notifyToken: null,
         updatedAt: new Date(),
       })
-      .where(ownedActiveTurn(conversationId, userId, turnId));
+      .where(ownedActiveTurn(conversationId, turnId));
   } catch (markError) {
     console.error("Failed to persist chat generation error state", markError);
   }
 }
 
-/** The `complete` update for the turn, to run in a batch with its message write. */
-export function completeGenerationUpdate(
+/**
+ * The `complete` updates for the turn, to run in a batch (one transaction) with its message
+ * write. The first returns the token of the device to notify, if any; the second clears it.
+ */
+export function completeGenerationUpdates(conversationId: string, turnId: string) {
+  const db = getDb();
+  return [
+    db
+      .update(conversations)
+      .set({
+        generationStatus: "complete",
+        activeTurnId: null,
+        activeStreamId: null,
+        generationStartedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(ownedActiveTurn(conversationId, turnId))
+      .returning({ notifyToken: conversations.notifyToken }),
+    db
+      .update(conversations)
+      .set({ notifyToken: null })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          // Not another turn's token, when this one had lost the claim.
+          eq(conversations.generationStatus, "complete"),
+          isNotNull(conversations.notifyToken)
+        )
+      ),
+  ] as const;
+}
+
+/**
+ * Leaves a device token for the running answer (null takes it away) and returns the
+ * generation status, or undefined when the conversation isn't this user's. One statement, so
+ * it is entirely before or after the turn's completion: before (`streaming`), the turn
+ * finds the token and sends; after (`complete`), nothing is stored and the caller sends.
+ */
+export async function setNotifyToken(
   conversationId: string,
   userId: string,
-  turnId: string
-) {
-  return getDb()
+  token: string | null
+): Promise<ChatGenerationStatus | undefined> {
+  const [row] = await getDb()
     .update(conversations)
     .set({
-      generationStatus: "complete",
-      activeTurnId: null,
-      activeStreamId: null,
-      generationStartedAt: null,
-      updatedAt: new Date(),
+      notifyToken: sql`case when ${conversations.generationStatus} = 'streaming' then ${token}::text end`,
+      // Not activity: the conversation keeps its place in the list.
+      updatedAt: sql`${conversations.updatedAt}`,
     })
-    .where(ownedActiveTurn(conversationId, userId, turnId));
+    .where(ownedConversation(conversationId, userId))
+    .returning({ status: conversations.generationStatus });
+  return row?.status;
+}
+
+/** A conversation row as the API may return it. */
+export function withoutNotifyToken({ notifyToken: _, ...conversation }: Conversation) {
+  return conversation;
 }

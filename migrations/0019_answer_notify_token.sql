@@ -1,0 +1,1 @@
+ALTER TABLE "rag_conversations" ADD COLUMN "notify_token" text;

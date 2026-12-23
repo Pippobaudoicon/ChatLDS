@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.12.168
+
+- **Study reminder:** the week of 21 December 2026 follows the 2026 Old Testament manual (its Christmas lesson), not
+  Matthew and Luke. Fixed in the seed of `0020_study_weeks.sql` (not yet applied in production) and in the dev row.
+
+## 0.12.167
+
+- **"Come, Follow Me" in the chat.** The chat knows today's date where the user is, the lesson of this week and the
+  next, and the schedule of 2026 and 2027. It finds the week of a day, a passage or a holiday, and prepares personal
+  study, family evenings, children's activities and classes from the official lesson, cited and linked, together with
+  the scriptures and conference talks. In English, Italian and Spanish.
+- New table `study_lessons` (the official manual's lessons) and new tool `come_follow_me`. If the database fails, the
+  answer goes on without them.
+- **New cron `/api/cron/study-lessons`:** every Monday from September to January it loads next year's manual when the
+  Church publishes it, one language per run. It answers 500, and logs why, when a page cannot be read or when the
+  lessons are about to run out.
+- Conference search: a verse quoted in the query is no longer taken for a talk title that does not exist; the talks on
+  the topic come back.
+- Citations: the prompt's examples had the numbers in order ([1], [2]), and the model sometimes numbered the sources as
+  it used them, so a talk opened a scripture. The examples are out of order now and say to copy each source's number.
+- An answer that only reworks the previous one no longer loses the citations written with its own number
+  or a plain one (`[2.1]` or `[1]` for `[1.1]`).
+- A source's `language` can be `"spa"` (only these lessons).
+- **Before deploying:** apply migration `0021_study_lessons.sql`, then
+  `pnpm run db:load-lessons -- <database host, up to the first dot>` (about five minutes).
+
+## 0.12.166
+
+- **Study reminder content for the Android app.** New table `study_weeks`: one row per "Come, Follow Me" week
+  (passage and up to seven questions in English, Italian and Spanish), seeded from 21 December 2026 to the end of 2027.
+  `GET /api/study-weeks` (public) gives this week and the next ones; the phone shows the reminder by itself.
+- **Notifications from the admin app:** `/api/auth/admin/study-weeks`, `save-study-week` and `send-news` (one text per
+  language, to every Android app that allows notifications, by Firebase topic). The two writes are in the sign-in log.
+- Privacy policy: Firebase also knows the app's language, for the news.
+- **Before deploying:** apply migration `0020_study_weeks.sql` (new table with its rows).
+
+## 0.12.165
+
+- **"Answer ready" push for the Android app (server half).** When the app goes to the background
+  during an answer it calls `POST /api/chat/[id]/notify` with its Firebase installation ID, and that device gets one
+  notification when the answer is saved (`DELETE` takes it back). No question, answer or title in it.
+  Contract in `docs/MOBILE.md`. The website has no notifications.
+- New env var `FIREBASE_SERVICE_ACCOUNT_JSON` (unset = off), the Firebase project's own key. Play's token code
+  moved from `billing/play.ts` to `src/lib/google/service-account.ts`, one cached token per scope.
+- Privacy policy: Google Firebase Cloud Messaging.
+- **Before deploying:** apply migration `0019_answer_notify_token.sql` (one nullable column). Without
+  it every conversation read fails.
+
+## 0.12.164
+
+- **Sign-in log:** a sign-out from the app now says whose it is. Without a user it usually means
+  the session was already over and the app signed itself out.
+
+## 0.12.163
+
+- **Google One Tap is back** for signed-out visitors on the app pages (it went away with Clerk in
+  0.12.145): one tap signs in and keeps them on the page. No server change: Google's token goes to
+  `/api/auth/sign-in/social`, as from the Android app. The privacy policy already said so.
+- The service worker leaves other sites' files alone: its CSP would have blocked Google's script.
+- A guest who signs in while an answer is streaming no longer loses it: the turn is saved by its id,
+  whoever owns the conversation by then.
+- **Before deploying:** in Google Cloud, the web client's "Authorized JavaScript origins" must list
+  `https://chatlds.it` (dev's client: `https://dev.chatlds.it`), or Google shows nothing.
+
 ## 0.12.162
 
 - **Link-preview copy speaks of the Church in general**, not a list of sources: title and

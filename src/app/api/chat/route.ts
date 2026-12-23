@@ -1,3 +1,4 @@
+import { AsyncResource } from "node:async_hooks";
 import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { after } from "next/server";
 import {
@@ -22,6 +23,7 @@ import { getUserPreferences } from "@/lib/db/user-settings";
 import { deriveConversationTitle } from "@/lib/rag/cache";
 import { createRagTools } from "@/lib/rag/tools";
 import { preloadReferencedVerses } from "@/lib/scripture/auto-detect";
+import { studyCalendar, todayIn } from "@/lib/study-lessons";
 import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
@@ -50,12 +52,13 @@ import {
 import { getChatRateLimiter, rateLimitedResponse } from "@/lib/chat/rate-limit";
 import {
   claimGeneration,
-  completeGenerationUpdate,
+  completeGenerationUpdates,
   markGenerationError,
   ownedActiveTurn,
   recoverStaleGeneration,
   releasePendingInitialTurn as releasePendingTurn,
 } from "@/lib/chat/turn-store";
+import { sendAnswerReady } from "@/lib/push/answer-ready";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
 import {
   findRegenerateTarget,
@@ -267,7 +270,8 @@ export async function POST(req: Request) {
   // now lazy, inside the English-corpus tools, so a no-tool turn pays nothing.
   // The `ownedConversation` const snapshot keeps the closure's non-null narrowing.
   const ownedConversation = conversation;
-  const [storedMessages, memoryBrief, userPreferences] = await Promise.all([
+  const today = todayIn(req.headers.get("x-vercel-ip-timezone"));
+  const [storedMessages, memoryBrief, userPreferences, calendar] = await Promise.all([
     ownedConversation
       ? latency.phase("messagesLoad", () =>
           db
@@ -286,6 +290,7 @@ export async function POST(req: Request) {
     // Guests have no memory: don't query for it.
       latency.phase("memoryBrief", () => (isGuestId(userId) ? "" : getUserMemoryBrief(userId))),
     latency.phase("prefs", () => getUserPreferences(userId)),
+    latency.phase("calendar", () => studyCalendar(today)),
   ]).catch(async (error) => {
     await releasePendingInitialTurn();
     throw error;
@@ -395,7 +400,7 @@ export async function POST(req: Request) {
   }
 
   const markGenerationErrorSafely = () =>
-    markGenerationError(conversation.id, userId, turnId);
+    markGenerationError(conversation.id, turnId);
 
   try {
     // Persist this turn's style override only after the generation claim, so a
@@ -407,7 +412,7 @@ export async function POST(req: Request) {
       await db
         .update(conversations)
         .set({ responseStyle: requestedResponseStyle })
-        .where(ownedActiveTurn(conversation.id, userId, turnId));
+        .where(ownedActiveTurn(conversation.id, turnId));
       conversation.responseStyle = requestedResponseStyle;
     }
 
@@ -434,7 +439,7 @@ export async function POST(req: Request) {
       await db
         .update(conversations)
         .set({ title, updatedAt: new Date() })
-        .where(ownedActiveTurn(conversation.id, userId, turnId));
+        .where(ownedActiveTurn(conversation.id, turnId));
       if (!conversation.title) {
         conversation.title = title;
         createdConversationTitle = title;
@@ -481,6 +486,7 @@ export async function POST(req: Request) {
     {
       uiLanguage,
       memoryBrief,
+      calendar,
     }
   );
 
@@ -503,6 +509,7 @@ export async function POST(req: Request) {
     {
       ...createRagTools({
         language: indexLanguage,
+        today,
         sources,
         topK: effectiveTopK,
         initialChunks,
@@ -537,10 +544,14 @@ export async function POST(req: Request) {
   let lastStepMark = performance.now();
   latency.milestone("preStreamMs");
 
+  // onEnd can run outside the request's async context (whoever reads the stream drives it),
+  // where after() throws. A promise, not a callback: the response may already be closed.
+  const keepAlive = AsyncResource.bind((task: Promise<void>) => after(task));
+
   const result = streamText({
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
-    // step and turn. What varies (memory brief, UI language) is in the last message.
+    // step and turn. What varies (memory brief, calendar, UI language) is in the last message.
     instructions: buildSystemPrompt(effectiveStyle),
     messages: [...history.messages, { role: "user", content: augmentedQuestion }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,
@@ -613,10 +624,8 @@ export async function POST(req: Request) {
       try {
       const currentGeneration = await db.query.conversations.findFirst({
         columns: { generationStatus: true, activeTurnId: true },
-        where: and(
-          eq(conversations.id, conversation.id),
-          eq(conversations.clerkUserId, userId)
-        ),
+        // Not by user: a guest may have signed in meanwhile (see ownedActiveTurn).
+        where: eq(conversations.id, conversation.id),
       });
       if (
         !currentGeneration ||
@@ -677,7 +686,8 @@ export async function POST(req: Request) {
 
       // Persist assistant response + update conversation metadata.
       const responseSources = answerSources.current();
-      const completeConversation = completeGenerationUpdate(conversation.id, userId, turnId);
+      const completeConversation = completeGenerationUpdates(conversation.id, turnId);
+      let completed: { notifyToken: string | null }[];
 
       if (isRegenerateRequest && targetAssistantMessage) {
         const existingVersions =
@@ -695,7 +705,7 @@ export async function POST(req: Request) {
           { text, sources: responseSources },
         ];
 
-        await db.batch([
+        [, completed] = await db.batch([
           db
             .update(messages)
             .set({
@@ -705,10 +715,10 @@ export async function POST(req: Request) {
               detailsJson: details,
             })
             .where(eq(messages.id, targetAssistantMessage.id)),
-          completeConversation,
+          ...completeConversation,
         ]);
       } else {
-        await db.batch([
+        [, completed] = await db.batch([
           db.insert(messages).values({
             conversationId: conversation.id,
             role: "assistant",
@@ -717,9 +727,12 @@ export async function POST(req: Request) {
             versionsJson: [{ text, sources: responseSources }],
             detailsJson: details,
           }),
-          completeConversation,
+          ...completeConversation,
         ]);
       }
+      // Not awaited: the client's finish event must not wait for Google.
+      const notifyToken = completed[0]?.notifyToken;
+      if (notifyToken) keepAlive(sendAnswerReady(notifyToken, conversation.id));
       } catch (error) {
         await markGenerationErrorSafely();
         throw error;

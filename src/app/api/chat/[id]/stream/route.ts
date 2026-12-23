@@ -63,6 +63,7 @@ export async function GET(_: Request, { params }: Params) {
         activeTurnId: null,
         activeStreamId: null,
         generationStartedAt: null,
+        notifyToken: null,
       })
       .where(
         and(

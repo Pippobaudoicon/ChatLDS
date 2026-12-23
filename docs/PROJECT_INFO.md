@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-17
+Last updated: 2026-12-23
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -153,6 +153,9 @@ Read this first before deep code exploration.
     ones are logged and not sent, with the same answer, so nobody learns who has an account.
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
     the sign-up form, Google or the Clerk bridge.
+  - Google One Tap (`src/components/auth/GoogleOneTap.tsx`) on the app pages, signed-out visitors only:
+    its ID token goes to `/sign-in/social`, as from the apps. The site must be among the web client's
+    "Authorized JavaScript origins" in Google Cloud.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
   - `auth_users.last_active_at` (migration `0016`) is in the database but not in `schema.ts`:
@@ -191,6 +194,10 @@ Read this first before deep code exploration.
     users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+  - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week
+    {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
+    {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
+    PUSH_NOT_CONFIGURED` without `FIREBASE_SERVICE_ACCOUNT_JSON`. Not in the admin service (MCP).
   - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
     takes the account's password. Turning it off, new backup codes and reading the secret need a
     session that gave a code. The page is `/two-factor?redirect_url=` (signed-in admins only):
@@ -243,6 +250,7 @@ Read this first before deep code exploration.
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  A `sign-out` without `user_id`: usually the session was already over and the app signed itself out.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
   old rows every day; crons run on production only.
 - **Clerk bridge** (`clerk-bridge.ts`, temporary; its header lists what to delete with it).
@@ -446,6 +454,15 @@ Read this first before deep code exploration.
   - Auth and conversation ownership required.
   - Resumes the current SSE stream through `resumable-stream/generic` when
     Upstash REST is configured; returns `204` when no stream is resumable.
+- `POST` / `DELETE /api/chat/[id]/notify` (0.12.165; contract in `docs/MOBILE.md`)
+  - Signed-in owner only. The Android app, going to the background during an answer, leaves its Firebase
+    installation ID for that turn (`DELETE` takes it away).
+  - Exactly one side sends: `setNotifyToken` is one UPDATE that stores the token only while
+    `streaming` and returns the status, and the row lock puts it before or after the completion.
+    Before: the completion returns the token and clears it in its transaction, and the chat route
+    sends. After (`complete`): the notify route sends. Every error, recovery and new claim clears it.
+  - The send (`src/lib/push/answer-ready.ts`) is never awaited: `after(promise)` keeps the function
+    alive for it.
 - `GET /api/search`
   - Auth required.
   - Retrieval only, no generation.
@@ -591,6 +608,15 @@ Read this first before deep code exploration.
     (`idle|streaming|complete|error`, default `idle`), nullable
     `active_turn_id`, nullable `active_stream_id`, and nullable
     `generation_started_at`. Added by migration `0010_sad_pestilence.sql`.
+  - `notify_token` (nullable, migration `0019_answer_notify_token.sql`; apply before deploying): the
+    device to tell when the running answer is ready. Routes that return a row drop it with
+    `withoutNotifyToken()`; the admin reader has no grant on it.
+- `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027: the 2026 Old Testament Christmas week, then the 2027 New Testament; apply before deploying)
+  - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
+- `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
+  - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
+    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
+    reads only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
@@ -860,13 +886,24 @@ Notes:
     no filter when nothing matches (partial names fall back to the post-filters); then
     strict speaker/year/title post-filtering, retries title-focused query variants, and returns a
     title-not-found result instead of unrelated same-speaker talks when a
-    requested title is not present in conference metadata; retrieval results are
+    title given in `title` is not present in conference metadata (a title only guessed from quotes in
+    `query` returns the talks on the topic, with a note; of the speaker and year asked, or of anyone if there are none); retrieval results are
     cached in Upstash Redis. **Deterministic title completion:** when a requested
     title is confirmed among the semantic results, the tool identifies the talk by
     its chunk-id prefix (`conference:<lang>:<year>:<session>:<slug>`) and fetches
     the COMPLETE talk in reading order via prefix listing (`fetchConferenceTalkChunks`),
     so the model sees the whole talk rather than whichever chunks semantic search
     surfaced (`matchType` exact/confirmed, `completedTalk: true`).
+  - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
+    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
+    source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
+    2,400) when a year is asked or words match nothing. A book or chapter out of the program gives no source, only the
+    note "Not studied in 2026 or 2027" (the years in the table). Of several weeks that match, the next one from today; the others are in
+    `allWeeks`. Not cached. A database error becomes a `note`, never a failed turn.
+    The user message carries a `Calendar` block (`studyCalendar`): today's date in the time zone of Vercel's
+    `x-vercel-ip-timezone` header (else UTC), "this year"/"next year", and the lessons of this week and the next, each with the `find` that gets it (with the start date alone, 4 of 42
+    lessons for next week were asked for 2027-12-28 instead of 2026-12-28; with it, none of 42). It is
+    there, not in the system prompt, to keep the prompt cache; after 1.5 s or an error only the date is left.
   - `read_personal_memory` — reads the user's full saved personalization memory
     on demand when the compact memory brief is insufficient for the current turn.
   - `update_personal_memory` — stores durable personalization memory only when
@@ -880,6 +917,9 @@ Notes:
   that same answer, and that contract is unchanged. The model writes `[N]` for what it
   retrieved now and `[T.N]` for a source of an earlier answer; `createAnswerSources`
   (`src/lib/chat/history.ts`) rewrites both to the answer's own `[N]` while it streams.
+  With no search in this turn, `[N]` and its own number as `T` mean the previous answer.
+  The prompt's citation examples are out of order on purpose: with [1], [2] the model numbered sources as it used
+  them (youth lessons with a wrong talk number: 10 of 96, then 2 of 90).
   Saved sources = what this turn retrieved, then each earlier source the answer cites
   (only those, when there was no search). The plan's source cap still holds: when the list
   is full, a cited earlier source takes the place of the last retrieved one not cited yet.
@@ -1018,8 +1058,11 @@ Notes:
 - `CHAT_MAX_RESPONSE_SOURCES` (optional; defaults to 50) — per-turn cap on unique chunks exposed to the model and persisted/returned with the response
 - `CHAT_RATE_LIMIT_MAX_REQUESTS` (optional; defaults to 30)
 - `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
-- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used by
-  `src/lib/billing/play.ts`, which throws `not_configured` without it. Server only)
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used through
+  `src/lib/google/service-account.ts` by `src/lib/billing/play.ts`, which throws `not_configured`
+  without it. Server only)
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (optional; key file contents of the Android app's Firebase
+  project, for the "answer ready" push. Server only. Unset = no push)
 - `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
   `/api/billing/play/rtdn`; unset rejects every notification. Server only)
 - `STRIPE_SECRET_KEY` (without it the website sells nothing; the test key everywhere
@@ -1069,6 +1112,8 @@ Reference template: `.env.example`.
 - API routes:
   - `src/app/api/chat/route.ts`
   - `src/app/api/chat/[id]/stream/route.ts` (resume the owned active stream)
+  - `src/app/api/chat/[id]/notify/route.ts` + `src/lib/push/answer-ready.ts` ("answer ready" push;
+    `pnpm run test:answer-push`)
   - `src/app/api/search/route.ts`
   - `src/app/api/billing/subscription/route.ts`
   - `src/app/api/conversations/route.ts`
@@ -1079,6 +1124,10 @@ Reference template: `.env.example`.
     `src/app/api/auth/handoff/route.ts` (native billing handoff)
   - `src/app/api/auth/[...all]/route.ts` (Better Auth), `src/app/api/auth/clerk/route.ts` (token swap)
   - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
+- "Come, Follow Me":
+  - `src/lib/study-lessons.ts` (weeks, search, calendar), `src/lib/rag/tools/come-follow-me/`
+  - `src/lib/study-lessons-import.ts` (reads the manual), used by `scripts/db/load-study-lessons.ts` and
+    `src/app/api/cron/study-lessons/route.ts` (`CRON_SECRET`)
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
@@ -1088,7 +1137,7 @@ Reference template: `.env.example`.
     turn that ended on the server)
   - `src/lib/chat/generation.ts` (active/stale/ownership and persisted-turn rules)
   - `src/lib/chat/turn-store.ts` (the chat route's generation-state DB writes: release
-    pending first turn, stale recovery, claim, error, complete; `ownedActiveTurn()` is
+    pending first turn, stale recovery, claim, error, complete, push token; `ownedActiveTurn()` is
     the WHERE every post-claim write uses)
   - `src/lib/chat/history.ts` (earlier turns with their sources for the model, history cap,
     citation numbers across turns; `pnpm run test:chat-history`)
@@ -1138,6 +1187,7 @@ Reference template: `.env.example`.
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
+  - `src/lib/google/service-account.ts` (Google access tokens, one cached per scope)
   - `src/lib/billing/stripe.ts`, `src/lib/billing/prices.ts` (website subscriptions, see §10)
   - `src/app/api/billing/stripe/{checkout,portal,webhook}/route.ts`
   - `src/lib/billing/overview.ts` (body of the subscription and verify routes)
@@ -1360,6 +1410,13 @@ Reference template: `.env.example`.
   the most recently active of those sharing one; a user that can't be stored is printed and
   doesn't stop the others. Two-factor users come over with one factor. Writing to production
   is the owner's decision.
+- "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host, up to the first dot>` loads into `study_lessons` every manual listed on
+  the Church's "Come, Follow Me" page, in three languages, and stops if `DATABASE_URL` is on another host. A manual is
+  written only when all its pages were read and its weeks follow one another; running it again picks up corrections.
+  Next year's manual comes by itself: `/api/cron/study-lessons`, Mondays 05:00 UTC from September to January, loads one
+  missing manual and language per run. 500 means a page could not be read or a language has no lesson two weeks from
+  now: see `errors` in the response and `[study-lessons]` in the log. The lessons we had stay, and the next Monday retries.
+  It does not write `study_weeks`: the reminder's weeks and questions after 26 December 2027 are added in the admin app.
 - Verse tables: `pnpm run db:load-verses -- <lds-scraper>/data/verses` loads
   `scripture_books`, `scripture_book_names` and `scripture_verses` (needs migration 0013
   and `DATABASE_URL`). It first refuses an export with duplicate primary keys or with

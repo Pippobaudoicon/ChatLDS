@@ -126,7 +126,7 @@ export async function expandScriptureHits(
   try {
     const out = [...chunks];
     // Hits of one search share one language; group anyway so a mixed list stays correct.
-    for (const language of new Set(targets.map((t) => t.chunk.language))) {
+    for (const language of new Set(targets.map((t) => t.chunk.language as CorpusLanguage))) {
       const group = targets.filter((t) => t.chunk.language === language);
       const rows = await store.getSpans(language, group.map((t) => t.span));
       group.forEach(({ index, chunk, span }, i) => {

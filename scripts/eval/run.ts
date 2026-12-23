@@ -40,7 +40,7 @@ import {
   isMultiQueryEnabled,
 } from "@/lib/rag/flags";
 import { DEFAULT_SOURCES } from "@/lib/types";
-import type { Language, SourceChunk } from "@/lib/types";
+import type { CorpusLanguage, Language, SourceChunk } from "@/lib/types";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -231,7 +231,7 @@ async function buildCandidates(
 
   // Mirror lookup_scripture_passage: localize cross-refs to the passage language
   // (in expandRelatedContext) and drop any still cross-language.
-  const passageLanguage = primary[0]?.language ?? language;
+  const passageLanguage = (primary[0]?.language as CorpusLanguage | undefined) ?? language;
   const related =
     c.kind === "scripture"
       ? filterRelatedToLanguage(

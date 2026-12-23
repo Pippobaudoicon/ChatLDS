@@ -1,7 +1,9 @@
-import { index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import { date, index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
+import type { StudyWeek } from "@/lib/study-weeks";
 import type {
   AssistantVersion,
   ChatGenerationStatus,
+  LessonLanguage,
   MessageDetails,
   SourceChunk,
   SourceType,
@@ -33,6 +35,9 @@ export const conversations = pgTable(
     activeTurnId: text("active_turn_id"),
     activeStreamId: text("active_stream_id"),
     generationStartedAt: timestamp("generation_started_at"),
+    // Firebase installation ID of the Android device to tell when the running answer is ready. Set only
+    // while streaming. Never sent to a client: see withoutNotifyToken().
+    notifyToken: text("notify_token"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")
       .notNull()
@@ -294,6 +299,28 @@ export const scriptureVerses = pgTable(
     primaryKey({ columns: [table.language, table.bookId, table.chapter, table.verse] }),
     index("scripture_verses_canonical_idx").on(table.canonicalKey),
   ]
+);
+
+// The app's study reminder: one row per "Come, Follow Me" week, edited in the admin app.
+export const studyWeeks = pgTable("study_weeks", {
+  startDate: date("start_date").primaryKey(), // its Monday
+  content: jsonb("content").$type<Omit<StudyWeek, "startDate">>().notNull(),
+});
+
+// The "Come, Follow Me" lessons as the official manual prints them (src/lib/study-lessons-import.ts).
+// Apart from study_weeks, which the admin app rewrites.
+export const studyLessons = pgTable(
+  "study_lessons",
+  {
+    startDate: date("start_date").notNull(), // its Monday
+    language: text("language").$type<LessonLanguage>().notNull(),
+    manual: text("manual").notNull(), // "Come, Follow Me—For Home and Church: New Testament 2027"
+    title: text("title").notNull(), // "January 4–10: We Have Come to Worship Him"
+    passage: text("passage").notNull(), // "Matthew 2; Luke 2", or "Christmas"
+    url: text("url").notNull(),
+    content: text("content").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.startDate, table.language] })]
 );
 
 export type Conversation = typeof conversations.$inferSelect;

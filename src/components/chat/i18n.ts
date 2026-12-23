@@ -1,5 +1,5 @@
 import { SOURCE_LABELS, SUPPORTED_UI_LANGUAGES, UI_LANGUAGE_BCP47 } from "@/lib/types";
-import type { CorpusLanguage, SourceType, UiLanguage } from "@/lib/types";
+import type { LessonLanguage, SourceType, UiLanguage } from "@/lib/types";
 import { eng } from "./locales/eng";
 import { ita } from "./locales/ita";
 import { spa } from "./locales/spa";
@@ -22,9 +22,10 @@ export const UI_LANGUAGE_NAMES: Record<UiLanguage, string> = {
   deu: "Deutsch",
 };
 
-export const SOURCE_LANGUAGE_NAMES: Record<CorpusLanguage, string> = {
+export const SOURCE_LANGUAGE_NAMES: Record<LessonLanguage, string> = {
   ita: "Italiano",
   eng: "English",
+  spa: "Español",
 };
 
 export const UI_TEXT = { ita, eng, spa } as const;
