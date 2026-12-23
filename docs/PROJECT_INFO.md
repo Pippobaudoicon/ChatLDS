@@ -1036,9 +1036,9 @@ Notes:
 - `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used through
   `src/lib/google/service-account.ts` by `src/lib/billing/play.ts`, which throws `not_configured`
-  without it, and by the "answer ready" push. Server only)
-- `FIREBASE_PROJECT_ID` (optional; the Android app's Firebase project, where the service account
-  above needs the Firebase Cloud Messaging API Admin role. Unset = no push)
+  without it. Server only)
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (optional; key file contents of the Android app's Firebase
+  project, for the "answer ready" push. Server only. Unset = no push)
 - `PLAY_RTDN_SECRET` (shared secret in the Pub/Sub push URL of
   `/api/billing/play/rtdn`; unset rejects every notification. Server only)
 - `STRIPE_SECRET_KEY` (without it the website sells nothing; the test key everywhere

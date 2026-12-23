@@ -129,10 +129,11 @@ The server finishes and saves an answer after the app disconnects. Going to the 
 one, the app asks for a notification on **this device**, for **this conversation's running answer**.
 Nothing is registered: ask again for every answer.
 
-- **POST `/api/chat/[id]/notify`** `{ "token": "<FCM registration token>" }` (1–4096 characters).
+- **POST `/api/chat/[id]/notify`** `{ "token": "<Firebase installation ID>" }` (1–4096 characters): the `fid`
+  of FCM's `onRegistered()`, not a registration token (deprecated by Firebase).
   `204` always means "nothing more to do": the push comes when the answer is saved, or at once if
   it was already `complete`, or never if the turn failed or none is running. Also `204` while the
-  server has no `FIREBASE_PROJECT_ID`. `400` bad body, `401` not signed in (guests too), `404` not
+  server has no `FIREBASE_SERVICE_ACCOUNT_JSON`. `400` bad body, `401` not signed in (guests too), `404` not
   this user's conversation.
 - **Call it only after the turn's `queued` progress event** (or for a first turn, after
   `POST /api/conversations`). Before that the server still has the previous turn, which is

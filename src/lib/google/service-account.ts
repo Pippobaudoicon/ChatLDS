@@ -1,6 +1,6 @@
 /**
- * Access tokens for Google APIs from the one service account (RS256 JWT grant), used by
- * Google Play Billing and the "answer ready" push. No SDK.
+ * Access tokens for Google APIs from a service account key in the environment (RS256 JWT
+ * grant): one for Google Play Billing, one for the "answer ready" push. No SDK.
  */
 import { createSign } from "node:crypto";
 
@@ -11,11 +11,13 @@ const TOKEN_CACHE_MS = 55 * 60 * 1000;
 // One token per scope, so a problem with one API's access can't touch the other's.
 const cachedTokens = new Map<string, { value: string; expiresAt: number }>();
 
-function serviceAccountKey() {
+type KeyVar = "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | "FIREBASE_SERVICE_ACCOUNT_JSON";
+
+export function serviceAccountKey(name: KeyVar) {
   try {
-    const key = JSON.parse(process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || "{}");
+    const key = JSON.parse(process.env[name] || "{}");
     if (key?.client_email && key.private_key) {
-      return key as { client_email: string; private_key: string };
+      return key as { client_email: string; private_key: string; project_id?: string };
     }
   } catch {
     // Reported as not configured, without echoing the secret.
@@ -23,16 +25,14 @@ function serviceAccountKey() {
   return null;
 }
 
-export const hasServiceAccount = () => serviceAccountKey() !== null;
-
 /** After a 401: a rotated or revoked key must not keep failing for the token's cache life. */
 export const forgetAccessToken = (scope: string) => void cachedTokens.delete(scope);
 
-export async function googleAccessToken(scope: string): Promise<string> {
+export async function googleAccessToken(scope: string, name: KeyVar): Promise<string> {
   const cached = cachedTokens.get(scope);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const key = serviceAccountKey();
+  const key = serviceAccountKey(name);
   if (!key) throw new Error("OAuth: no service-account key");
 
   const iat = Math.floor(Date.now() / 1000);

@@ -33,7 +33,7 @@ export const conversations = pgTable(
     activeTurnId: text("active_turn_id"),
     activeStreamId: text("active_stream_id"),
     generationStartedAt: timestamp("generation_started_at"),
-    // FCM token of the Android device to tell when the running answer is ready. Set only
+    // Firebase installation ID of the Android device to tell when the running answer is ready. Set only
     // while streaming. Never sent to a client: see withoutNotifyToken().
     notifyToken: text("notify_token"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

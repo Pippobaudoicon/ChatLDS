@@ -14,7 +14,7 @@ import {
   type NewPlaySubscription,
   type PlaySubscription,
 } from "@/lib/db/schema";
-import { forgetAccessToken, googleAccessToken, hasServiceAccount } from "@/lib/google/service-account";
+import { forgetAccessToken, googleAccessToken, serviceAccountKey } from "@/lib/google/service-account";
 
 export const PLAY_PACKAGE_NAME = "it.chatlds.app";
 export const PLAY_PRODUCT_ID = "chatlds_pro";
@@ -85,11 +85,13 @@ async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
   return (body ? JSON.parse(body) : {}) as T;
 }
 
-export const isPlayConfigured = hasServiceAccount;
+const KEY = "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON";
+
+export const isPlayConfigured = () => serviceAccountKey(KEY) !== null;
 
 async function accessToken(): Promise<string> {
   if (!isPlayConfigured()) throw new PlayError("not_configured");
-  return googleAccessToken(SCOPE).catch((err: Error) => {
+  return googleAccessToken(SCOPE, KEY).catch((err: Error) => {
     // No status: a refused key (400) must not read as a refused purchase token.
     throw new PlayError("google", err.message);
   });

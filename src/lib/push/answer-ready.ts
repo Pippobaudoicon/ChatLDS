@@ -1,8 +1,11 @@
-import { forgetAccessToken, googleAccessToken, hasServiceAccount } from "@/lib/google/service-account";
+import { forgetAccessToken, googleAccessToken, serviceAccountKey } from "@/lib/google/service-account";
 
 const SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
 
-export const isPushConfigured = () => !!process.env.FIREBASE_PROJECT_ID && hasServiceAccount();
+const KEY = "FIREBASE_SERVICE_ACCOUNT_JSON";
+const projectId = () => serviceAccountKey(KEY)?.project_id;
+
+export const isPushConfigured = () => !!projectId();
 
 /**
  * Tells one Android device that an answer is ready (FCM HTTP v1). Never throws, and never
@@ -13,16 +16,16 @@ export async function sendAnswerReady(token: string, conversationId: string): Pr
   if (!isPushConfigured()) return;
   try {
     const res = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${process.env.FIREBASE_PROJECT_ID}/messages:send`,
+      `https://fcm.googleapis.com/v1/projects/${projectId()}/messages:send`,
       {
         method: "POST",
         headers: {
-          authorization: `Bearer ${await googleAccessToken(SCOPE)}`,
+          authorization: `Bearer ${await googleAccessToken(SCOPE, KEY)}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({
           message: {
-            token,
+            fid: token, // a Firebase installation ID: registration tokens are deprecated
             data: { conversationId },
             android: {
               priority: "HIGH",

@@ -26,8 +26,8 @@ const check = (label: string, ok: boolean) => {
 };
 
 process.env.DATABASE_URL = "postgresql://u:p@db.test/db";
-process.env.FIREBASE_PROJECT_ID = "test-project";
-process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = JSON.stringify({
+process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+  project_id: "test-project",
   client_email: "push@test.iam.gserviceaccount.com",
   private_key: generateKeyPairSync("rsa", {
     modulusLength: 2048,
@@ -141,7 +141,7 @@ void (async () => {
     push.body ===
       JSON.stringify({
         message: {
-          token: TOKEN,
+          fid: TOKEN,
           data: { conversationId: ID },
           android: {
             priority: "HIGH",
@@ -166,10 +166,10 @@ void (async () => {
     check(`${label}: logged without the token, never thrown`, logged.length === 1 && !logged[0].includes(TOKEN));
   }
 
-  delete process.env.FIREBASE_PROJECT_ID;
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   const before = google.length;
   await sendAnswerReady(TOKEN, ID);
-  check("no FIREBASE_PROJECT_ID: nothing is sent", google.length === before);
+  check("no FIREBASE_SERVICE_ACCOUNT_JSON: nothing is sent", google.length === before);
 
   if (failures > 0) process.exit(1);
 })();
