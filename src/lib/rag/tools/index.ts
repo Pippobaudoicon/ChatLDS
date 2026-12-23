@@ -35,6 +35,8 @@ export interface CreateRagToolsOptions {
   maxRetrievalCalls?: number;
   /** Notified whenever a tool registers new chunks for the response. */
   onSources?: ToolSourceListener;
+  /** The conversation's codes: the same function the answer's citations are read back with. */
+  codeOf: (chunkId: string) => string;
   /** Notified as tools start and finish so the UI can show live progress. */
   onProgress?: (progress: ChatProgressData) => void;
 }
@@ -42,10 +44,8 @@ export interface CreateRagToolsOptions {
 /**
  * Build the RAG tool set for a single chat turn.
  *
- * All tools share a {@link RagToolContext} so that citation indices stay
- * stable across multiple tool calls within the same turn — a chunk first
- * surfaced by `semantic_search` keeps its index even if `lookup_scripture_passage`
- * later returns the same chunk.
+ * All tools share a {@link RagToolContext}, so that a chunk first surfaced by
+ * `semantic_search` is not given again if `lookup_scripture_passage` later returns it.
  *
  * Tools exposed:
  *   - `semantic_search` — general topical retrieval (default for any
@@ -67,10 +67,11 @@ export function createRagTools(options: CreateRagToolsOptions) {
     maxChunks,
     maxRetrievalCalls,
     onSources,
+    codeOf,
     onProgress,
   } = options;
 
-  const context = createRagToolContext({ initialChunks, maxChunks, onSources });
+  const context = createRagToolContext({ initialChunks, maxChunks, onSources, codeOf });
 
   // Parallel calls in the round share the source cap (see claimChunks). The round
   // waits for every tool anyway, so this adds no latency. ponytail: only calls

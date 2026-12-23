@@ -29,12 +29,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSystemPrompt, buildUserMessage } from "@/lib/rag/system-prompt";
+import { buildChatHistory, createAnswerSources } from "@/lib/chat/history";
 import { createRagTools } from "@/lib/rag/tools";
 import { prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
 import { retrievalFlagsSignature } from "@/lib/rag/flags";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
-import { DEFAULT_SOURCES, type SourceChunk } from "@/lib/types";
+import { DEFAULT_SOURCES } from "@/lib/types";
 
 // Production flags (signature lr0rr1mq0mmr0), forced so .env drift can't leak in.
 Object.assign(process.env, {
@@ -77,7 +78,8 @@ const gatewayMeta = (step: { providerMetadata?: unknown }) =>
   };
 
 async function runTurn(question: string, variant: Variant) {
-  const sources: SourceChunk[] = [];
+  const history = buildChatHistory([]);
+  const answerSources = createAnswerSources(history, 50);
   const retrievals: Array<{ tool: string; ms?: number; n?: number }> = [];
   const ragTools = createRagTools({
     language: getIndexLanguage(),
@@ -86,7 +88,8 @@ async function runTurn(question: string, variant: Variant) {
     initialChunks: [],
     maxChunks: 50,
     maxRetrievalCalls: 2,
-    onSources: (chunks) => sources.push(...chunks),
+    onSources: answerSources.add,
+    codeOf: history.codeOf,
     onProgress: (p) => {
       if (p.phase === "tools" && p.toolName) retrievals.push({ tool: p.toolName, ms: p.elapsedMs, n: p.sourceCount });
     },
@@ -98,14 +101,14 @@ async function runTurn(question: string, variant: Variant) {
   const result = streamText({
     model: gateway(CHAT_MODEL),
     instructions: system,
-    messages: [{ role: "user", content: buildUserMessage(question, [], { uiLanguage: "ita" }) }],
+    messages: [{ role: "user", content: buildUserMessage(question, [], { uiLanguage: "ita", codeOf: history.codeOf }) }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     stopWhen: isStepCount(4),
     abortSignal: AbortSignal.timeout(180_000),
     tools,
     prepareStep: ({ steps }) => prepareChatToolStep(steps),
     providerOptions: variant === "nothink" ? { deepseek: { thinking: { type: "disabled" } } } : undefined,
-    experimental_transform: smoothStream({ delayInMs: 20, chunking: "word" }),
+    experimental_transform: [answerSources.transform, smoothStream({ delayInMs: 20, chunking: "word" })],
   });
 
   // Per-step first text-delta: the final step's is the first ANSWER text (step 0's
@@ -130,6 +133,7 @@ async function runTurn(question: string, variant: Variant) {
   const usage = await within(result.usage, undefined).catch(() => undefined);
 
   const answer = steps.at(-1)?.text ?? "";
+  const sources = answerSources.current();
   const cited = extractCitationMarkers(answer);
 
   return {
@@ -152,7 +156,7 @@ async function runTurn(question: string, variant: Variant) {
     providers: steps.map((s) => gatewayMeta(s).routing?.finalProvider ?? "?"),
     sourceCount: sources.length,
     uniqueCitations: cited.length,
-    outOfRangeCitations: cited.filter((n) => n > sources.length).length,
+    outOfRangeCitations: answerSources.unresolved.length,
     answerChars: answer.length,
     stepTexts: steps.map((s) => s.text),
     answer,

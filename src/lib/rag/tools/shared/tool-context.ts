@@ -4,20 +4,19 @@ import { uniqueById } from "./chunk-formatting";
 /** Listener invoked whenever a tool registers new chunks for the response. */
 export type ToolSourceListener = (chunks: SourceChunk[]) => void;
 
-/** A chunk together with the 1-based citation index assigned for this turn. */
-export interface IndexedToolChunk {
+/** A chunk together with the code the model cites it by (see `source-codes.ts`). */
+export interface CodedToolChunk {
   chunk: SourceChunk;
-  citationIndex: number;
+  code: string;
 }
 
 /**
  * Per-request context shared by every RAG tool in a single chat turn.
  *
  * Responsibilities:
- *   - Track the canonical ordered list of chunks the model has been shown so
- *     that citation indices stay stable across multiple tool calls.
- *   - Hand out monotonically-increasing `citationIndex` values when a tool
- *     introduces new chunks.
+ *   - Track the canonical ordered list of chunks the model has been shown in
+ *     this turn, so that no tool call gives one twice.
+ *   - Pair each new chunk with its code.
  *   - Surface added chunks to the route via `onSources` so they can be
  *     persisted and rendered as source cards.
  */
@@ -26,18 +25,18 @@ export interface RagToolContext {
   resolveScriptureLanguage(requested: Language): Language;
   /**
    * Register a tool call's chunks for the current response. Returns the newly
-   * added chunks paired with the citation index the model should use.
+   * added chunks paired with the code the model should cite.
    *
    * Parallel calls wait for each other (see `trackCall`) and then share the
    * source cap round-robin, lower `priority` first. That way no call is starved
    * by a faster or longer one: a requested passage and topical context both get
    * slots.
    */
-  claimChunks(chunks: SourceChunk[], priority: number): Promise<IndexedToolChunk[]>;
+  claimChunks(chunks: SourceChunk[], priority: number): Promise<CodedToolChunk[]>;
   /** Run a tool execution as part of the current round. `claimChunks` waits for every tracked call. */
   trackCall<T>(run: () => Promise<T>): Promise<T>;
-  /** Citation index of a chunk already in the turn's context (preloaded or claimed), if any. */
-  citationIndexOf(chunkId: string): number | undefined;
+  /** Code of a chunk already in the turn's context (preloaded or claimed), if any. */
+  codeIfGiven(chunkId: string): string | undefined;
 }
 
 export interface CreateRagToolContextOptions {
@@ -47,39 +46,41 @@ export interface CreateRagToolContextOptions {
   maxChunks?: number;
   /** Notified whenever new chunks are added by a tool call. */
   onSources?: ToolSourceListener;
+  /** The conversation's codes. */
+  codeOf: (chunkId: string) => string;
 }
 
 export function createRagToolContext(
-  options: CreateRagToolContextOptions = {}
+  options: CreateRagToolContextOptions
 ): RagToolContext {
   const maxChunks = options.maxChunks ?? Number.POSITIVE_INFINITY;
   let live = uniqueById(options.initialChunks ?? []).slice(0, maxChunks);
   let scriptureLanguage = live.find(
     (chunk) => chunk.source === "scriptures"
   )?.language as Language | undefined;
-  const onSources = options.onSources;
+  const { onSources, codeOf } = options;
   let inFlight = 0;
   let waiting: {
     chunks: SourceChunk[];
     priority: number;
-    resolve: (indexed: IndexedToolChunk[]) => void;
+    resolve: (coded: CodedToolChunk[]) => void;
   }[] = [];
 
-  const registerChunks = (chunks: SourceChunk[]): IndexedToolChunk[] => {
+  const registerChunks = (chunks: SourceChunk[]): CodedToolChunk[] => {
     const next = [...live];
     const added: SourceChunk[] = [];
-    const indexed: IndexedToolChunk[] = [];
+    const coded: CodedToolChunk[] = [];
     for (const chunk of chunks) {
       const existingIndex = next.findIndex((existing) => existing.id === chunk.id);
       if (existingIndex >= 0) continue;
       if (next.length >= maxChunks) continue;
       next.push(chunk);
       added.push(chunk);
-      indexed.push({ chunk, citationIndex: next.length });
+      coded.push({ chunk, code: codeOf(chunk.id) });
     }
     live = next;
     if (added.length > 0) onSources?.(added);
-    return indexed;
+    return coded;
   };
 
   // Once every in-flight call has claimed (or failed), deal the free slots one
@@ -120,9 +121,8 @@ export function createRagToolContext(
         flush();
       });
     },
-    citationIndexOf(chunkId) {
-      const i = live.findIndex((chunk) => chunk.id === chunkId);
-      return i >= 0 ? i + 1 : undefined;
+    codeIfGiven(chunkId) {
+      return live.some((chunk) => chunk.id === chunkId) ? codeOf(chunkId) : undefined;
     },
     async trackCall(run) {
       inFlight += 1;

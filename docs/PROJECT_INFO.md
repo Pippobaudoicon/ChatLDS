@@ -316,7 +316,7 @@ Read this first before deep code exploration.
 - Tool-assisted answer refinement for:
   - scripture passage lookup
   - conference talk lookup with optional speaker/year constraints
-  - citation index validation against current source list
+  - citation codes validated against the sources shown to the model
 - Visual tool-use feedback in chat responses (tool badges similar to major AI chats).
 
 ## 4) Runtime architecture flow
@@ -347,16 +347,16 @@ Read this first before deep code exploration.
    Earlier turns reach the model with their sources (0.12.137, `src/lib/chat/history.ts`,
    `buildChatHistory`), rebuilt from `messages.content` + `sources_json`, with no new column:
    before each earlier answer, a user message "Sources of the next answer" lists its sources
-   as `[Source T.N]` (T = number of the answer in the chat, N = its position in that answer's
-   `sources_json`), and the `[N]` in the answer text becomes `[T.N]`. A source repeated later
-   is only referred to. The result depends only on the stored rows, so it is the same bytes
+   as `[Source k7m] | source N` (its code, see "Citation codes" below; N = its position in that
+   answer's `sources_json`, the number the user saw), and the `[N]` in the answer text becomes
+   `[k7m]`. A source repeated later is only referred to. The result depends only on the stored rows, so it is the same bytes
    on every turn. Cap: 80,000 characters (about 33K tokens; Claude Haiku 5.5 costs 5x above
    100K input tokens). Over it, history drops to half in one step (texts beyond 20,000
    characters go too). Since 0.12.138 the sources that no answer in the chat cites go first,
    then cited ones; in both, the oldest answer's first, from its last source. The latest
-   answer keeps all its sources unless they alone pass the cap. The other labels do not shift, and the
+   answer keeps all its sources unless they alone pass the cap. The other codes do not change, and the
    marker of a dropped cited source is removed from the answer text.
-   A blank stored answer is skipped with its sources, but keeps its number. Regenerate with
+   A blank stored answer is skipped with its sources. Regenerate with
    fixed chunks sends the first ones that fit in 120,000 characters (about 50K tokens); each
    chunk text is at most 40,000 characters (`src/lib/api/validation.ts`).
 6. Server constructs an AI SDK `streamText` call with the RAG tool set and lets the model decide how to retrieve.
@@ -377,7 +377,7 @@ Read this first before deep code exploration.
     only step 4, the last one, and regenerate with fixed chunks send `toolChoice: "none"`.
     When the earlier sources already answer the question, the model calls no tool.
 9. Tool results register chunks in a shared per-turn `RagToolContext` so all
-   citation indices remain stable across multiple tool calls.
+   citation codes remain stable across multiple tool calls.
 10. The model generates the final answer in the original language of the user's prompt.
 11. Before generation starts, the route claims the conversation with an atomic
    compare-and-set: a pending first row (`streaming` + null `active_turn_id`) or a
@@ -696,7 +696,8 @@ Notes:
   `CHAT_MODEL` alias), and `citations: { cited, outOfRange }` — a zero-token
   check of the final text's `[N]` markers (`extractCitationMarkers` in
   `src/lib/rag/citation-markers.ts`). `outOfRange` = markers that named no source the
-  model was shown; they are removed from the text (0.12.137).
+  model was shown (a wrong code or a number, as the model wrote them; plain numbers in rows
+  before 0.12.169); they are removed from the text (0.12.137).
 - Assistant `details_json` also stores a versioned `latency` trace
   (`LatencyTrace` in `types.ts`) for quantifying chat-response latency from real
   traffic. It records independent pre-stream phase durations (auth, entitlements,
@@ -879,7 +880,7 @@ Notes:
     runs `lookup_scripture_passage` on the same reference and returns that result with
     a `note`: the turn has one tool round, so an error telling the model to call the
     lookup would be unanswerable. Verses already in the Context (preload) are not
-    repeated: `note: "Already in the Context as [n]"`.
+    repeated: `note: "Already in the Context as [k7m]"`.
   - `search_conference_talks` — conference-talk retrieval with optional
     speaker / year / title filters; speaker and year are first vector-store filters
     (`speaker_name` = calling-stripped name, `year`), relaxed to speaker only, then year only, then to
@@ -913,13 +914,19 @@ Notes:
   a `shared/` folder for cross-cutting infrastructure (`tool-context.ts`,
   `chunk-formatting.ts`, `text-normalize.ts`). The package entry point is
   `src/lib/rag/tools/index.ts` which exposes `createRagTools()`.
-- **Citation numbers across turns (0.12.137):** clients open `[N]` as `sources[N - 1]` of
-  that same answer, and that contract is unchanged. The model writes `[N]` for what it
-  retrieved now and `[T.N]` for a source of an earlier answer; `createAnswerSources`
-  (`src/lib/chat/history.ts`) rewrites both to the answer's own `[N]` while it streams.
-  With no search in this turn, `[N]` and its own number as `T` mean the previous answer.
-  The prompt's citation examples are out of order on purpose: with [1], [2] the model numbered sources as it used
-  them (youth lessons with a wrong talk number: 10 of 96, then 2 of 90).
+- **Citation codes (0.12.169):** clients open `[N]` as `sources[N - 1]` of that same answer, and
+  answers are saved that way: unchanged. The model never sees those numbers as labels: with them
+  it sometimes counted the sources as it used them, and a citation opened the wrong one. It
+  cites by code: consonant, digit, consonant (`k7m`), one per source (chunk id) for the whole
+  conversation, given by `createSourceCodes` (`src/lib/rag/source-codes.ts`) in order of first
+  appearance, so history rebuilt from the database has the same codes (prompt cache) and old
+  conversations need nothing. `createAnswerSources` (`src/lib/chat/history.ts`) turns codes into
+  the answer's own `[N]` while it streams, before anything is sent or saved; it holds back the
+  last word, so a code cut between two chunks never shows. A marker with an unknown code or a
+  number is removed with the space before it and recorded in `outOfRange`; a number is never
+  guessed at. A link such as `[1](https://…)` is not a marker, and a code written as a link is
+  one. The codes in the prompt's examples have a 0, which no real code has.
+  `source N` in the history only lets the model understand "source 3".
   Saved sources = what this turn retrieved, then each earlier source the answer cites
   (only those, when there was no search). The plan's source cap still holds: when the list
   is full, a cited earlier source takes the place of the last retrieved one not cited yet.
@@ -931,10 +938,9 @@ Notes:
   the provider account that holds its cache. A turn's sources are written to the cache again
   on the next turn (the live tool result has another form than history) and read from then
   on. Entries expire after 5 minutes without use: a later reply pays the history in full.
-- All tools share a per-turn `RagToolContext` so citation indices are stable
-  across multiple tool calls. Persisted/UI source ordering matches the
-  citation indices: chunks are listed in the order they were first
-  registered by tools.
+- All tools share a per-turn `RagToolContext`, and the conversation's codes, so a chunk has
+  one code across multiple tool calls. Persisted/UI sources are listed in the order they were
+  first registered by tools.
 - System prompt enforces:
   - retrieval unless the sources of earlier answers already hold the answer (follow-ups,
     clarifications, translations, "explain source 2" call no tool; the model decides, with no
@@ -946,7 +952,7 @@ Notes:
   - no unsupported claims,
   - no fabricated citations,
   - citation mapping to tool-returned chunks and sources of earlier answers only,
-  - inline `[N]` markers plus markdown links on named scripture references, talk
+  - inline code markers (`[N]` for the reader) plus markdown links on named scripture references, talk
     titles, books, manuals, and articles in every answer language, only with the url
     in chunk metadata; markers and linked references are never wrapped in parentheses,
   - no closing list of sources unless the user explicitly asks, because the source
@@ -967,7 +973,7 @@ Notes:
     John 14:26; English and Italian names): the model fetches at most one or two,
     the closest to the question, with `get_verses` (`lookup_scripture_passage` with
     `RAG_VERSE_TABLE` off) in the same tool round, so they are ordinary cited
-    chunks carrying their own `[N]`; a passage not retrieved is never quoted,
+    chunks carrying their own code; a passage not retrieved is never quoted,
     linked or marked. The invitation names both prayer and the Holy Ghost. Each
     style adapts the invitation in its voice block.
 - The system prompt is composed from a constant CORE (identity + the retrieval,
@@ -1140,7 +1146,7 @@ Reference template: `.env.example`.
     pending first turn, stale recovery, claim, error, complete, push token; `ownedActiveTurn()` is
     the WHERE every post-claim write uses)
   - `src/lib/chat/history.ts` (earlier turns with their sources for the model, history cap,
-    citation numbers across turns; `pnpm run test:chat-history`)
+    citation codes to numbers; `pnpm run test:chat-history`)
   - `src/lib/chat/turn.ts` (pure per-turn helpers: tool names,
     regenerate target/history, usage details, retrieval-trace events)
   - `src/lib/chat/rate-limit.ts` (plan-aware chat limiter + guest per-IP cap, 429 response)
@@ -1166,6 +1172,7 @@ Reference template: `.env.example`.
   - `src/lib/rag/flags.ts` (retrieval feature flags)
   - `src/lib/rag/cache.ts`
   - `src/lib/rag/scripture-reference.ts`
+  - `src/lib/rag/source-codes.ts` (the codes the model cites by)
   - `src/lib/rag/citation-links.ts`
   - `src/lib/rag/citation-markers.ts` (post-answer `[N]` citation check)
   - `src/lib/rag/tools/index.ts` (factory)

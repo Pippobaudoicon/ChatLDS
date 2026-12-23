@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { retrieve } from "@/lib/rag/retriever";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { createRagTools } from "@/lib/rag/tools";
 import { parseScriptureSelection } from "@/lib/rag/scripture-reference";
 import { ALL_SOURCES } from "@/lib/types";
@@ -63,7 +64,7 @@ async function main() {
   // the whole chapter must come back (complete) and a verse reference must still return its chunk first.
   // A fresh tool set per case: the turn context locks the scripture language and dedups claimed chunks.
   const newLookup = () =>
-    createRagTools({ language: "eng", sources: ALL_SOURCES, topK: 20, initialChunks: [], maxChunks: 50, maxRetrievalCalls: 2, onSources: () => {} })
+    createRagTools({ language: "eng", sources: ALL_SOURCES, topK: 20, initialChunks: [], maxChunks: 50, maxRetrievalCalls: 2, onSources: () => {}, codeOf: createSourceCodes() })
       .lookup_scripture_passage as unknown as {
       execute: (i: { reference: string; language: string; topK: number }, o: unknown) => Promise<{ chunks: { id: string }[]; truncated?: string }>;
     };

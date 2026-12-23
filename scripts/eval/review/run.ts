@@ -13,12 +13,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSystemPrompt, buildUserMessage } from "@/lib/rag/system-prompt";
+import { buildChatHistory, createAnswerSources } from "@/lib/chat/history";
 import { createRagTools } from "@/lib/rag/tools";
 import { toToolChunk } from "@/lib/rag/tools/shared/chunk-formatting";
 import { prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
 import { retrievalFlagsSignature } from "@/lib/rag/flags";
-import { ALL_SOURCES, SUPER_SOURCES, type SourceChunk } from "@/lib/types";
+import { ALL_SOURCES, SUPER_SOURCES } from "@/lib/types";
 
 for (const k of Object.keys(process.env)) if (k.startsWith("UPSTASH") || k.startsWith("KV_")) delete process.env[k];
 
@@ -39,7 +40,8 @@ const meta = (s: { providerMetadata?: unknown }) =>
   };
 
 async function runTurn(q: Q) {
-  const sources: SourceChunk[] = [];
+  const history = buildChatHistory([]);
+  const answerSources = createAnswerSources(history, 50);
   const tools: ToolSet = createRagTools({
     language: getIndexLanguage(),
     sources: SCOPE === "super" ? SUPER_SOURCES : ALL_SOURCES,
@@ -47,7 +49,8 @@ async function runTurn(q: Q) {
     initialChunks: [],
     maxChunks: 50, // Pro cap (CHAT_MAX_RESPONSE_SOURCES)
     maxRetrievalCalls: 2,
-    onSources: (c) => sources.push(...c),
+    onSources: answerSources.add,
+    codeOf: history.codeOf,
   });
   const system = buildSystemPrompt();
   const t0 = performance.now();
@@ -57,12 +60,13 @@ async function runTurn(q: Q) {
   const result = streamText({
     model: gateway(CHAT_MODEL),
     instructions: system,
-    messages: [{ role: "user", content: buildUserMessage(q.q, [], { uiLanguage: q.lang }) }],
+    messages: [{ role: "user", content: buildUserMessage(q.q, [], { uiLanguage: q.lang, codeOf: history.codeOf }) }],
     maxOutputTokens: 6000,
     stopWhen: isStepCount(4),
     abortSignal: AbortSignal.timeout(180_000),
     tools,
     prepareStep: ({ steps }) => prepareChatToolStep(steps),
+    experimental_transform: answerSources.transform,
   });
   try {
     for await (const part of result.stream) {
@@ -89,7 +93,8 @@ async function runTurn(q: Q) {
     answer: steps.at(-1)?.text ?? "",
     preamble: steps.length > 1 ? steps[0].text : "",
     // text = full chunk (for scoring); seen = exactly what the model got (toToolChunk), for the judge.
-    sources: sources.map((s, i) => {
+    unresolved: answerSources.unresolved, // what the model wrote that named no source
+    sources: answerSources.current().map((s, i) => {
       const seen = toToolChunk(s);
       return {
         n: i + 1, id: s.id, source: s.source, language: s.language, score: s.score,
