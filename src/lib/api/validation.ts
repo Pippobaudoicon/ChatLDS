@@ -117,7 +117,7 @@ export const playVerifySchema = z.object({
   purchaseToken: z.string().min(1).max(2000),
 });
 
-// POST /api/chat/[id]/notify: an FCM registration token.
+// POST /api/chat/[id]/notify: a Firebase installation ID.
 export const notifySchema = z.object({ token: z.string().min(1).max(4096) });
 
 // POST /api/billing/stripe/checkout

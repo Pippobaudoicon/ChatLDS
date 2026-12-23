@@ -451,8 +451,8 @@ Read this first before deep code exploration.
   - Resumes the current SSE stream through `resumable-stream/generic` when
     Upstash REST is configured; returns `204` when no stream is resumable.
 - `POST` / `DELETE /api/chat/[id]/notify` (0.12.165; contract in `docs/MOBILE.md`)
-  - Signed-in owner only. The Android app, going to the background during an answer, leaves its FCM
-    token for that turn (`DELETE` takes it away).
+  - Signed-in owner only. The Android app, going to the background during an answer, leaves its Firebase
+    installation ID for that turn (`DELETE` takes it away).
   - Exactly one side sends: `setNotifyToken` is one UPDATE that stores the token only while
     `streaming` and returns the status, and the row lock puts it before or after the completion.
     Before: the completion returns the token and clears it in its transaction, and the chat route
