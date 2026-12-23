@@ -1,6 +1,7 @@
 import type { ToolExecutionOptions } from "ai";
 import type { ChatProgressData, Language, SourceChunk, SourceType } from "@/lib/types";
 import { isVerseTableEnabled } from "@/lib/rag/flags";
+import { createComeFollowMeTool } from "./come-follow-me/tool";
 import { createGetVersesTool } from "./get-verses/tool";
 import { createLookupScripturePassageTool } from "./lookup-scripture-passage/tool";
 import { createSearchConferenceTalksTool } from "./search-conference-talks/tool";
@@ -17,6 +18,8 @@ export interface CreateRagToolsOptions {
   /** Semantic corpus language (English by default) expected in semantic /
    * conference tool arguments. */
   language: Language;
+  /** Today where the user is (YYYY-MM-DD). Defaults to today in UTC. */
+  today?: string;
   /** Sources selected in the chat UI for this turn. */
   sources: SourceType[];
   /** topK selected in the chat UI for this turn. */
@@ -52,10 +55,12 @@ export interface CreateRagToolsOptions {
  *     (only with RAG_VERSE_TABLE on).
  *   - `search_conference_talks` — conference-talk retrieval with optional
  *     speaker / year / title filters.
+ *   - `come_follow_me` — the "Come, Follow Me" schedule and lessons.
  */
 export function createRagTools(options: CreateRagToolsOptions) {
   const {
     language,
+    today = new Date().toISOString().slice(0, 10),
     sources,
     topK,
     initialChunks,
@@ -100,6 +105,7 @@ export function createRagTools(options: CreateRagToolsOptions) {
     search_conference_talks: tracked(
       createSearchConferenceTalksTool({ language, context, onProgress })
     ),
+    come_follow_me: tracked(createComeFollowMeTool({ context, today, onProgress })),
   };
 
   // Only topical search counts against the budget: a specific lookup is what the

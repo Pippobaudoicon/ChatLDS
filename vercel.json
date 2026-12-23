@@ -10,6 +10,9 @@
     },
     "src/app/api/cron/memory/route.ts": {
       "maxDuration": 180
+    },
+    "src/app/api/cron/study-lessons/route.ts": {
+      "maxDuration": 300
     }
   },
   "crons": [
@@ -20,6 +23,10 @@
     {
       "path": "/api/cron/auth-events",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/study-lessons",
+      "schedule": "0 5 * 1,9-12 1"
     }
   ]
 }

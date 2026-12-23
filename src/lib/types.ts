@@ -14,6 +14,8 @@ export type SourceType =
   | "gospel_history"
   | "gospel_youth";
 export type CorpusLanguage = "ita" | "eng";
+/** "Come, Follow Me" lessons are also in Spanish; the rest of the corpus is not. */
+export type LessonLanguage = CorpusLanguage | "spa";
 export type UiLanguage = "ita" | "eng" | "fra" | "spa" | "por" | "deu";
 export type Language = CorpusLanguage;
 export type ChatGenerationStatus = "idle" | "streaming" | "complete" | "error";
@@ -110,7 +112,7 @@ export interface SourceChunk {
   text: string;
   source: SourceType;
   score: number; // 0.0–1.0 cosine similarity
-  language: CorpusLanguage;
+  language: LessonLanguage;
   // Optional metadata (varies by namespace)
   book?: string;
   chapter?: number;

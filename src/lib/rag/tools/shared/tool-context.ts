@@ -56,7 +56,7 @@ export function createRagToolContext(
   let live = uniqueById(options.initialChunks ?? []).slice(0, maxChunks);
   let scriptureLanguage = live.find(
     (chunk) => chunk.source === "scriptures"
-  )?.language;
+  )?.language as Language | undefined;
   const onSources = options.onSources;
   let inFlight = 0;
   let waiting: {
