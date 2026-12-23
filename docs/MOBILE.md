@@ -83,6 +83,14 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   `{ "standard": [...ALL_SOURCES], "super": [...SUPER_SOURCES] }` (ids only, display
   order, straight from `types.ts`). Apps read the source lists from here instead of
   hardcoding them; Standard now includes `gospel_teachings`.
+- **GET `/api/study-weeks`** (0.12.166) — public, no auth, cached 5 min: `{ "weeks": [{ "startDate": "2026-12-28",
+  "eng": { "passage", "questions": [...] }, "ita": {...}, "spa": {...} }] }`: the week we are in (sometimes also the
+  one just over) and the next ones, six at most. `startDate` is a Monday; the first question is Monday's; with fewer
+  than seven they start over. The app shows the daily study reminder by itself, from its last good answer.
+- **News** (0.12.166): the admin app sends one notification per language to the Firebase topic `news-eng`,
+  `news-ita` or `news-spa` (`dev-news-…` from every server but production). The app subscribes to its own language's
+  topic, once notifications are allowed, and must create the channel **`news`**. With the app open Firebase shows nothing: the app
+  does it from `onMessageReceived`. A tap just opens the app.
 - **Default sources** (0.12.108): `DEFAULT_SOURCES` = scriptures, conference, handbook,
   study_helps, gospel_teachings. The apps keep a hand-copied list; saved choices on
   existing installs are not migrated.

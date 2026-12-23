@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { badRequestFromZod, notifySchema, uuidSchema } from "@/lib/api/validation";
 import { getUserId } from "@/lib/auth/user";
 import { setNotifyToken } from "@/lib/chat/turn-store";
-import { isPushConfigured, sendAnswerReady } from "@/lib/push/answer-ready";
+import { sendAnswerReady } from "@/lib/push/answer-ready";
+import { isPushConfigured } from "@/lib/push/fcm";
 
 export const runtime = "nodejs";
 

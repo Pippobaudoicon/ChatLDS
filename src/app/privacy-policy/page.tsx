@@ -351,7 +351,8 @@ export default function PrivacyPolicyPage() {
                 conversation&apos;s random identifier, never your question, the
                 answer, or the title. We delete that ID when the answer you
                 are waiting for is ready or fails or, if our server is
-                interrupted, when you next open your chats.
+                interrupted, when you next open your chats. Firebase also keeps
+                the language your app uses, to deliver ChatLDS news in it.
               </li>
             </ul>
             <p className={P}>

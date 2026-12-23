@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.166
+
+- **Study reminder content for the Android app.** New table `study_weeks`: one row per "Come, Follow Me" week
+  (passage and up to seven questions in English, Italian and Spanish), seeded from 21 December 2026 to the end of 2027.
+  `GET /api/study-weeks` (public) gives this week and the next ones; the phone shows the reminder by itself.
+- **Notifications from the admin app:** `/api/auth/admin/study-weeks`, `save-study-week` and `send-news` (one text per
+  language, to every Android app that allows notifications, by Firebase topic). The two writes are in the sign-in log.
+- Privacy policy: Firebase also knows the app's language, for the news.
+- **Before deploying:** apply migration `0020_study_weeks.sql` (new table with its rows).
+
 ## 0.12.165
 
 - **"Answer ready" push for the Android app (server half).** When the app goes to the background

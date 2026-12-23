@@ -141,6 +141,13 @@
       "when": 1798022659311,
       "tag": "0019_answer_notify_token",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798040315781,
+      "tag": "0020_study_weeks",
+      "breakpoints": true
     }
   ]
 }

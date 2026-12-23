@@ -10,6 +10,9 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { z } from "zod";
 import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { isPushConfigured } from "@/lib/push/fcm";
+import { newsInput, sendNews } from "@/lib/push/news";
+import { listStudyWeeks, saveStudyWeek, studyWeekInput } from "@/lib/study-weeks";
 import { deleteAccount } from "./delete-account";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { logEvent, type SaveEvent } from "./events";
@@ -99,6 +102,25 @@ const adminGuard = (save?: SaveEvent) =>
         "/admin/revoke-session",
         { method: "POST", body: z.object({ userId: z.string(), sessionId: z.string() }) },
         async (ctx) => ctx.json(await revokeSession(ctx.context, ctx.body.userId, ctx.body.sessionId))
+      ),
+      adminStudyWeeks: createAuthEndpoint("/admin/study-weeks", { method: "GET" }, async (ctx) =>
+        ctx.json({ weeks: await listStudyWeeks() })
+      ),
+      adminSaveStudyWeek: createAuthEndpoint(
+        "/admin/save-study-week",
+        { method: "POST", body: studyWeekInput },
+        async (ctx) => {
+          await saveStudyWeek(ctx.body);
+          return ctx.json({ success: true });
+        }
+      ),
+      adminSendNews: createAuthEndpoint(
+        "/admin/send-news",
+        { method: "POST", body: newsInput },
+        async (ctx) => {
+          if (!isPushConfigured()) throw new APIError("SERVICE_UNAVAILABLE", { code: "PUSH_NOT_CONFIGURED", message: "No Firebase key on this deployment" });
+          return ctx.json(await sendNews(ctx.body));
+        }
       ),
     },
     hooks: {
