@@ -15,7 +15,8 @@
   the topic come back.
 - Citations: the prompt's examples had the numbers in order ([1], [2]), and the model sometimes numbered the sources as
   it used them, so a talk opened a scripture. The examples are out of order now and say to copy each source's number.
-- An answer that only reworks the previous one no longer loses the citations written with its own number (`[2.1]` for `[1.1]`).
+- An answer that only reworks the previous one no longer loses the citations written with its own number
+  or a plain one (`[2.1]` or `[1]` for `[1.1]`).
 - A source's `language` can be `"spa"` (only these lessons).
 - **Before deploying:** apply migration `0021_study_lessons.sql`, then
   `pnpm run db:load-lessons -- <database host, up to the first dot>` (about five minutes).

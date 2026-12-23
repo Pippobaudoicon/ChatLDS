@@ -142,6 +142,8 @@ export function createSearchConferenceTalksTool({
                 ...(yearString ? chunks.filter(yearMatches) : []),
               ]);
 
+      const bySpeakerAndYear = chunks.filter((chunk) => speakerMatches(chunk) && yearMatches(chunk));
+
       const final =
         strict.length > 0
           ? strict
@@ -149,9 +151,9 @@ export function createSearchConferenceTalksTool({
             ? relaxed
             : title
               ? []
-              : requestedTitle
-                ? chunks.filter((chunk) => speakerMatches(chunk) && yearMatches(chunk)) // only inferred from the query, it may be a quoted verse: keep the topic's results
-                : chunks;
+              : requestedTitle && bySpeakerAndYear.length > 0
+                ? bySpeakerAndYear // only inferred from the query, it may be a quoted verse: keep the topic's results
+                : chunks; // nothing by that speaker or year, maybe misread too ("strengthened by the Holy Ghost")
 
       const exactTitleMatch =
         !!requestedTitle && final.some((chunk) => hasExactTitleEvidence(chunk.title, requestedTitle));
@@ -231,6 +233,7 @@ export function createSearchConferenceTalksTool({
         note: buildNote({
           requestedTitle,
           strategy,
+          noneBy: bySpeakerAndYear.length > 0 ? "" : [effectiveSpeaker && `by ${effectiveSpeaker}`, yearString && `from ${yearString}`].filter(Boolean).join(" "),
           returnedCount: returned.length,
           exactTitleMatch,
           confirmedTitleMatch,
@@ -299,14 +302,18 @@ function pickDominantTalkKey(chunks: SourceChunk[]): string | undefined {
 function buildNote(args: {
   requestedTitle: string | undefined;
   strategy: Strategy;
+  /** The speaker and year asked for, when no talk has them: "by Nelson from 2020". */
+  noneBy: string;
   returnedCount: number;
   exactTitleMatch: boolean;
   confirmedTitleMatch: boolean;
   completedTalk: boolean;
 }): string {
-  const { requestedTitle, strategy, returnedCount, exactTitleMatch, confirmedTitleMatch, completedTalk } = args;
+  const { requestedTitle, strategy, noneBy, returnedCount, exactTitleMatch, confirmedTitleMatch, completedTalk } = args;
 
   if (returnedCount > 0) {
+    if (strategy === "title-not-found" && noneBy)
+      return `No talk is titled "${requestedTitle}" and none ${noneBy} was found: these are other talks on the topic, each with its own speaker and date.`;
     if (strategy === "title-not-found") return `No talk is titled "${requestedTitle}": these are talks on the topic.`;
     if (completedTalk)
       return "Returned the complete talk, fetched deterministically by id — these are all of that talk's chunks in reading order.";

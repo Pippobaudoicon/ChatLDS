@@ -157,11 +157,11 @@ export function createAnswerSources(history: Pick<ReturnType<typeof buildChatHis
 
   const cite = (label: string): string => {
     const [first, second] = label.split(".");
+    const n = second ?? first;
     const chunk =
-      second === undefined ? retrieved[Number(first) - 1]
-      : Number(first) !== history.turn ? history.sources.get(label)
-      : retrieved.length ? retrieved[Number(second) - 1]
-      : history.sources.get(`${history.turn - 1}.${second}`); // nothing retrieved in this answer: it can only mean the previous one
+      second !== undefined && Number(first) !== history.turn ? history.sources.get(label)
+      : retrieved.length ? retrieved[Number(n) - 1]
+      : history.sources.get(`${history.turn - 1}.${n}`); // nothing retrieved in this answer: it can only mean the previous one
     if (chunk && !has(list, chunk)) {
       const free = list.length < max ? list.length : list.findLastIndex((source) => !cited.has(source.id));
       if (free >= 0) list = [...list.slice(0, free), chunk, ...list.slice(free + 1)];

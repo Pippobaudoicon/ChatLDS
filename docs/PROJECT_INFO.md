@@ -887,7 +887,7 @@ Notes:
     strict speaker/year/title post-filtering, retries title-focused query variants, and returns a
     title-not-found result instead of unrelated same-speaker talks when a
     title given in `title` is not present in conference metadata (a title only guessed from quotes in
-    `query` returns the talks on the topic, with a note); retrieval results are
+    `query` returns the talks on the topic, with a note; of the speaker and year asked, or of anyone if there are none); retrieval results are
     cached in Upstash Redis. **Deterministic title completion:** when a requested
     title is confirmed among the semantic results, the tool identifies the talk by
     its chunk-id prefix (`conference:<lang>:<year>:<session>:<slug>`) and fetches
@@ -901,7 +901,8 @@ Notes:
     note "Not studied in 2026 or 2027" (the years in the table). Of several weeks that match, the next one from today; the others are in
     `allWeeks`. Not cached. A database error becomes a `note`, never a failed turn.
     The user message carries a `Calendar` block (`studyCalendar`): today's date in the time zone of Vercel's
-    `x-vercel-ip-timezone` header (else UTC), "this year"/"next year", and the lessons of this week and the next. It is
+    `x-vercel-ip-timezone` header (else UTC), "this year"/"next year", and the lessons of this week and the next, each with the `find` that gets it (with the start date alone, 4 of 42
+    lessons for next week were asked for 2027-12-28 instead of 2026-12-28; with it, none of 42). It is
     there, not in the system prompt, to keep the prompt cache; after 1.5 s or an error only the date is left.
   - `read_personal_memory` — reads the user's full saved personalization memory
     on demand when the compact memory brief is insufficient for the current turn.
@@ -916,7 +917,7 @@ Notes:
   that same answer, and that contract is unchanged. The model writes `[N]` for what it
   retrieved now and `[T.N]` for a source of an earlier answer; `createAnswerSources`
   (`src/lib/chat/history.ts`) rewrites both to the answer's own `[N]` while it streams.
-  With no search in this turn, its own number as `T` means the previous answer.
+  With no search in this turn, `[N]` and its own number as `T` mean the previous answer.
   The prompt's citation examples are out of order on purpose: with [1], [2] the model numbered sources as it used
   them (youth lessons with a wrong talk number: 10 of 96, then 2 of 90).
   Saved sources = what this turn retrieved, then each earlier source the answer cites

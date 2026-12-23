@@ -148,6 +148,12 @@ async function main() {
 
   const slip = await write(createAnswerSources(history, 10), ["Longer [3.2], again [3.2], and [3.1]. Not [3.9]."]);
   check("answer without a search: its own number means the previous answer", slip.saved === "Longer [1], again [1], and [2]. Not .", slip.saved);
+  const plain = createAnswerSources(history, 10);
+  const plainReply = await write(plain, ["Longer [2], and [1]. Not [3]."]);
+  check("so does a plain number", plainReply.saved === "Longer [1], and [2]. Not ." && ids(plain.current()) === "c,b", plainReply.saved);
+  const searched = createAnswerSources(history, 10);
+  searched.add([chunk("n1")]);
+  check("after a search a plain number is only a new source", (await write(searched, ["New [1], not [2]."])).saved === "New [1], not .");
 
   const mixed = createAnswerSources(history, 10);
   mixed.add([chunk("n1"), chunk("n2"), chunk("n1"), b]);

@@ -105,7 +105,7 @@ export async function studyCalendar(today: string): Promise<string> {
   const lessons = await Promise.race([load, new Promise<Lesson[]>((resolve) => setTimeout(resolve, CALENDAR_TIMEOUT_MS, []))]);
   const line = (label: string, startDate: string) => {
     const lesson = lessons.find((row) => row.startDate === startDate);
-    return lesson ? [`"Come, Follow Me" ${label}: ${lesson.title} (${lesson.passage}). Manual: ${lesson.manual}.`] : [];
+    return lesson ? [`"Come, Follow Me" ${label}: ${lesson.title} (${lesson.passage}). Manual: ${lesson.manual}. For its lesson, come_follow_me with find "${startDate}".`] : [];
   };
   const weekday = new Date(today).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
   const year = Number(today.slice(0, 4)); // said outright: in the last days of December the week is already in next year's manual
