@@ -611,7 +611,7 @@ Read this first before deep code exploration.
   - `notify_token` (nullable, migration `0019_answer_notify_token.sql`; apply before deploying): the
     device to tell when the running answer is ready. Routes that return a row drop it with
     `withoutNotifyToken()`; the admin reader has no grant on it.
-- `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027; apply before deploying)
+- `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027: the 2026 Old Testament Christmas week, then the 2027 New Testament; apply before deploying)
   - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
