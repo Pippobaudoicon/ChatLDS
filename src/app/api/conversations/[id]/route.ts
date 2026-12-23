@@ -8,6 +8,7 @@ import {
   uuidSchema,
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
+import { withoutNotifyToken } from "@/lib/chat/turn-store";
 
 export const runtime = "nodejs";
 
@@ -53,6 +54,7 @@ export async function GET(req: Request, { params }: Params) {
         activeTurnId: null,
         activeStreamId: null,
         generationStartedAt: null,
+        notifyToken: null,
       })
       .where(
         and(
@@ -92,7 +94,7 @@ export async function GET(req: Request, { params }: Params) {
     .where(eq(messages.conversationId, convo.id))
     .orderBy(asc(messages.createdAt), asc(messages.id));
 
-  return Response.json({ ...convo, messages: msgs });
+  return Response.json({ ...withoutNotifyToken(convo), messages: msgs });
 }
 
 // PATCH /api/conversations/[id] — rename and/or change the response-style
@@ -124,7 +126,7 @@ export async function PATCH(req: Request, { params }: Params) {
     .where(eq(conversations.id, convo.id))
     .returning();
 
-  return Response.json(updated);
+  return Response.json(withoutNotifyToken(updated));
 }
 
 // DELETE /api/conversations/[id] — delete conversation + messages (cascade)
