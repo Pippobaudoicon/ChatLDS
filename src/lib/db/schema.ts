@@ -3,6 +3,7 @@ import type { StudyWeek } from "@/lib/study-weeks";
 import type {
   AssistantVersion,
   ChatGenerationStatus,
+  LessonLanguage,
   MessageDetails,
   SourceChunk,
   SourceType,
@@ -305,6 +306,22 @@ export const studyWeeks = pgTable("study_weeks", {
   startDate: date("start_date").primaryKey(), // its Monday
   content: jsonb("content").$type<Omit<StudyWeek, "startDate">>().notNull(),
 });
+
+// The "Come, Follow Me" lessons as the official manual prints them (src/lib/study-lessons-import.ts).
+// Apart from study_weeks, which the admin app rewrites.
+export const studyLessons = pgTable(
+  "study_lessons",
+  {
+    startDate: date("start_date").notNull(), // its Monday
+    language: text("language").$type<LessonLanguage>().notNull(),
+    manual: text("manual").notNull(), // "Come, Follow Me—For Home and Church: New Testament 2027"
+    title: text("title").notNull(), // "January 4–10: We Have Come to Worship Him"
+    passage: text("passage").notNull(), // "Matthew 2; Luke 2", or "Christmas"
+    url: text("url").notNull(),
+    content: text("content").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.startDate, table.language] })]
+);
 
 export type Conversation = typeof conversations.$inferSelect;
 export type NewConversation = typeof conversations.$inferInsert;

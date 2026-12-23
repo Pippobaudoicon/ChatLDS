@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-17
+Last updated: 2026-12-23
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -613,6 +613,10 @@ Read this first before deep code exploration.
     `withoutNotifyToken()`; the admin reader has no grant on it.
 - `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027; apply before deploying)
   - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
+- `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
+  - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
+    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
+    reads only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
@@ -882,13 +886,22 @@ Notes:
     no filter when nothing matches (partial names fall back to the post-filters); then
     strict speaker/year/title post-filtering, retries title-focused query variants, and returns a
     title-not-found result instead of unrelated same-speaker talks when a
-    requested title is not present in conference metadata; retrieval results are
+    title given in `title` is not present in conference metadata (a title only guessed from quotes in
+    `query` returns the talks on the topic, with a note); retrieval results are
     cached in Upstash Redis. **Deterministic title completion:** when a requested
     title is confirmed among the semantic results, the tool identifies the talk by
     its chunk-id prefix (`conference:<lang>:<year>:<session>:<slug>`) and fetches
     the COMPLETE talk in reading order via prefix listing (`fetchConferenceTalkChunks`),
     so the model sees the whole talk rather than whichever chunks semantic search
     surfaced (`matchType` exact/confirmed, `completedTalk: true`).
+  - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
+    `find` is a day, a chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
+    source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
+    2,400) when a year is asked or nothing matches. Of several weeks that match, the next one from today; the others are in
+    `allWeeks`. Not cached. A database error becomes a `note`, never a failed turn.
+    The user message carries a `Calendar` block (`studyCalendar`): today's date in the time zone of Vercel's
+    `x-vercel-ip-timezone` header (else UTC), "this year"/"next year", and the lessons of this week and the next. It is
+    there, not in the system prompt, to keep the prompt cache; after 1.5 s or an error only the date is left.
   - `read_personal_memory` — reads the user's full saved personalization memory
     on demand when the compact memory brief is insufficient for the current turn.
   - `update_personal_memory` — stores durable personalization memory only when
@@ -1106,6 +1119,10 @@ Reference template: `.env.example`.
     `src/app/api/auth/handoff/route.ts` (native billing handoff)
   - `src/app/api/auth/[...all]/route.ts` (Better Auth), `src/app/api/auth/clerk/route.ts` (token swap)
   - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
+- "Come, Follow Me":
+  - `src/lib/study-lessons.ts` (weeks, search, calendar), `src/lib/rag/tools/come-follow-me/`
+  - `src/lib/study-lessons-import.ts` (reads the manual), used by `scripts/db/load-study-lessons.ts` and
+    `src/app/api/cron/study-lessons/route.ts` (`CRON_SECRET`)
 - User settings:
   - `src/lib/db/user-settings.ts` (read/write `rag_user_settings`)
 - Chat generation lifecycle:
@@ -1388,6 +1405,13 @@ Reference template: `.env.example`.
   the most recently active of those sharing one; a user that can't be stored is printed and
   doesn't stop the others. Two-factor users come over with one factor. Writing to production
   is the owner's decision.
+- "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host>` loads into `study_lessons` every manual listed on
+  the Church's "Come, Follow Me" page, in three languages, and stops if `DATABASE_URL` is on another host. A manual is
+  written only when all its pages were read and its weeks follow one another; running it again picks up corrections.
+  Next year's manual comes by itself: `/api/cron/study-lessons`, Mondays 05:00 UTC from September to January, loads one
+  missing manual and language per run. 500 means a page could not be read or a language has no lesson two weeks from
+  now: see `errors` in the response and `[study-lessons]` in the log. The lessons we had stay, and the next Monday retries.
+  It does not write `study_weeks`: the reminder's weeks and questions after 26 December 2027 are added in the admin app.
 - Verse tables: `pnpm run db:load-verses -- <lds-scraper>/data/verses` loads
   `scripture_books`, `scripture_book_names` and `scripture_verses` (needs migration 0013
   and `DATABASE_URL`). It first refuses an export with duplicate primary keys or with

@@ -23,6 +23,7 @@ import { getUserPreferences } from "@/lib/db/user-settings";
 import { deriveConversationTitle } from "@/lib/rag/cache";
 import { createRagTools } from "@/lib/rag/tools";
 import { preloadReferencedVerses } from "@/lib/scripture/auto-detect";
+import { studyCalendar, todayIn } from "@/lib/study-lessons";
 import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
@@ -269,7 +270,8 @@ export async function POST(req: Request) {
   // now lazy, inside the English-corpus tools, so a no-tool turn pays nothing.
   // The `ownedConversation` const snapshot keeps the closure's non-null narrowing.
   const ownedConversation = conversation;
-  const [storedMessages, memoryBrief, userPreferences] = await Promise.all([
+  const today = todayIn(req.headers.get("x-vercel-ip-timezone"));
+  const [storedMessages, memoryBrief, userPreferences, calendar] = await Promise.all([
     ownedConversation
       ? latency.phase("messagesLoad", () =>
           db
@@ -288,6 +290,7 @@ export async function POST(req: Request) {
     // Guests have no memory: don't query for it.
       latency.phase("memoryBrief", () => (isGuestId(userId) ? "" : getUserMemoryBrief(userId))),
     latency.phase("prefs", () => getUserPreferences(userId)),
+    latency.phase("calendar", () => studyCalendar(today)),
   ]).catch(async (error) => {
     await releasePendingInitialTurn();
     throw error;
@@ -483,6 +486,7 @@ export async function POST(req: Request) {
     {
       uiLanguage,
       memoryBrief,
+      calendar,
     }
   );
 
@@ -505,6 +509,7 @@ export async function POST(req: Request) {
     {
       ...createRagTools({
         language: indexLanguage,
+        today,
         sources,
         topK: effectiveTopK,
         initialChunks,
@@ -546,7 +551,7 @@ export async function POST(req: Request) {
   const result = streamText({
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
-    // step and turn. What varies (memory brief, UI language) is in the last message.
+    // step and turn. What varies (memory brief, calendar, UI language) is in the last message.
     instructions: buildSystemPrompt(effectiveStyle),
     messages: [...history.messages, { role: "user", content: augmentedQuestion }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,

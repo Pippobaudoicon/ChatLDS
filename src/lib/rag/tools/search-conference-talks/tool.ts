@@ -147,9 +147,9 @@ export function createSearchConferenceTalksTool({
           ? strict
           : relaxed.length > 0
             ? relaxed
-            : requestedTitle
+            : title
               ? []
-              : chunks;
+              : chunks; // a title only inferred from the query may be a quoted verse: keep the topic's results
 
       const exactTitleMatch =
         !!requestedTitle && final.some((chunk) => hasExactTitleEvidence(chunk.title, requestedTitle));
@@ -303,6 +303,7 @@ function buildNote(args: {
   const { requestedTitle, returnedCount, exactTitleMatch, confirmedTitleMatch, completedTalk } = args;
 
   if (returnedCount > 0) {
+    if (requestedTitle && !exactTitleMatch && !confirmedTitleMatch) return `No talk is titled "${requestedTitle}": these are talks on the topic.`;
     if (completedTalk)
       return "Returned the complete talk, fetched deterministically by id — these are all of that talk's chunks in reading order.";
     if (exactTitleMatch) return "Results include at least one exact title match.";

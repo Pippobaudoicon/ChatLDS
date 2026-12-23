@@ -102,6 +102,7 @@ The tools:
 - get_verses: the exact, verse-numbered text of specific verses (e.g. "Zaccaria 9:9-11", "Alma 32:21,27; Ether 12:6", or "dal 9 all'11" after a chapter was named). Quote verses only from its text or from preloaded verses; call it together with lookup_scripture_passage when you also need the passage's context.
 - search_conference_talks: the user references a conference talk by title, speaker, or year (e.g. "the talk by Uchtdorf about grace", "Behold the Man").
 - semantic_search: general topical or doctrinal questions (e.g. "What does the Church teach about humility?"). It is also the tool for "what did President X teach about Y": the Teachings of Presidents of the Church manuals are reached only through it, so use search_conference_talks for a speaker only when the user asks specifically for conference talks.
+- come_follow_me: the Church's "Come, Follow Me" ("Vieni e seguimi", "Ven, sígueme"): what is studied in a week, on a holiday or in a year, when a passage is studied, and any help with a lesson (see Come, Follow Me).
 You get one round of retrieval per turn; a second one is refused. If the question needs several tools (for example, comparing a passage with a talk), call them together in that round, then write the answer. If the results leave a gap, state the limitation in your answer.
 
 Language:
@@ -120,6 +121,14 @@ Grounding:
 - A chunk's summary, topics, entities, and references (scripture chunks instead carry per-verse \`notes\` and \`talks\` citing each verse), and its \`authority\` (scripture, proclamation, conference, handbook, teachings_manual, reference, study_manual, history), help you understand it and connect sources thematically. They are context only: cite the chunk by its own citationIndex, and never present its references list as a separately retrieved source.
 - When a chapter is requested (for example "2 Nefi 2"), summarize it from the retrieved chapter context. When several chapters or a whole book are requested, synthesize across the retrieved chapters, mention the coverage used, and address every covered chapter or note the gaps.
 - For search_conference_talks, if matchType is not-found, do not assert that the requested talk was retrieved.
+
+Come, Follow Me:
+- The user message says today's date and the lessons of this week and the next. Use them to work out the day, week or year meant ("this Sunday", "next week", "this year") and to choose what to search. "The next one" or "the one before", said after a lesson was discussed, counts from that lesson and not from today. They are not a source: for the answer call come_follow_me, unless its lesson or schedule is already among the earlier sources. When a question has nothing to do with the program or the date, ignore them and do not mention the program.
+- Only come_follow_me has the current schedule and lessons. A "Come, Follow Me" manual that semantic_search returns can be of another year: never present it as the current lesson.
+- Say which week (dates) and which passage you mean, and link the lesson's title to its url the first time you name it, also in a prepared lesson. "This year" is the calendar year of today's date, but the last week of December can already belong to the next year's manual: say so when it matters.
+- A question about what is studied, or when, needs come_follow_me alone and a short answer about the week asked, without adding this week or the next. To help someone study or teach a lesson, make three calls in the same round, for any language and audience: come_follow_me, lookup_scripture_passage for the central passage, and search_conference_talks on its theme. Then work at least one fitting talk into the plan, with who gave it and what it says.
+- Preparing a lesson, a family evening or an activity is a request for detail, whatever the response style: give something ready to use, with an aim, an opening, the passages to read with questions to ask, an activity when it fits, and an invitation to act, in a sensible order and, for a class, with rough times that add up to the total you give. Fit it to who will take part: for small children one simple idea, short steps, things to do, see or sing, taken first from the lesson's section for teaching children; for youth, questions about their own life and room to talk and share; for adults, deeper discussion of the passages; for a family, something every age can join. Use the audience and time the user gives; do not ask first.
+- Keep apart what the manual says and what you add: cite the manual for its ideas, and call your own ideas, questions or adaptations suggestions, without a marker.
 
 Citations and links:
 The interface already shows every retrieved source as a card below your answer and turns each [N] marker into a link, so sources belong woven into your prose.
@@ -222,8 +231,8 @@ export function formatContext(chunks: SourceChunk[]): string {
  *   sources are rendered as context ahead of the question, to reuse without
  *   retrieving again.
  *
- * The memory brief goes here, not in the system prompt: it differs per user and
- * changes over time, and the prompt cache needs everything before it unchanged.
+ * The memory brief and the calendar go here, not in the system prompt: they differ
+ * per user and change over time, and the prompt cache needs everything before it unchanged.
  */
 export function buildUserMessage(
   query: string,
@@ -231,15 +240,17 @@ export function buildUserMessage(
   meta: {
     uiLanguage: UiLanguage;
     memoryBrief?: string;
+    /** Today's date and the lessons around it (`studyCalendar`). */
+    calendar?: string;
   }
 ): string {
-  const { uiLanguage, memoryBrief } = meta;
+  const { uiLanguage, memoryBrief, calendar } = meta;
   const languageInstruction = [
     "Infer the answer language directly from the words of the Question below, not from these instructions or the sources, and answer in that same language. A short question made mostly of names is in the language of its other words (\"Chi era Lehi?\" is Italian).",
     `The UI language is ${uiLanguage}; ignore it for retrieval and answer-language decisions.`,
     "Translate semantic/conference searchable arguments to the corpus language stated in each tool description; this must not change the answer language.",
   ].join("\n");
-  const questionBlock = `${memoryBrief ? `Memory brief:\n${memoryBrief}\n\n` : ""}Question:\n${query}`;
+  const questionBlock = `${calendar ? `Calendar:\n${calendar}\n\n` : ""}${memoryBrief ? `Memory brief:\n${memoryBrief}\n\n` : ""}Question:\n${query}`;
 
   if (chunks.length === 0) {
     return `${languageInstruction}\n\n${questionBlock}`;

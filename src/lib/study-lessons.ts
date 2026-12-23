@@ -1,0 +1,105 @@
+import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+import { studyLessons } from "@/lib/db/schema";
+import { foldText, parseReferences } from "@/lib/scripture/references";
+import type { LessonLanguage } from "@/lib/types";
+
+const { content: _content, ...withoutContent } = getTableColumns(studyLessons);
+
+/** A "Come, Follow Me" week, without the text of its lesson. */
+export type Lesson = Omit<typeof studyLessons.$inferSelect, "content">;
+
+/** Every week we have in these languages, oldest first. */
+export const listLessons = (languages: LessonLanguage[]): Promise<Lesson[]> =>
+  getDb().select(withoutContent).from(studyLessons).where(inArray(studyLessons.language, languages)).orderBy(asc(studyLessons.startDate));
+
+export async function getLessonText({ startDate, language }: Lesson): Promise<string> {
+  const [row] = await getDb()
+    .select({ content: studyLessons.content })
+    .from(studyLessons)
+    .where(and(eq(studyLessons.startDate, startDate), eq(studyLessons.language, language)));
+  return row.content;
+}
+
+/** The year of the lesson's manual, from its address: the 2027 manual starts on 28 December 2026. */
+export const manualYear = (lesson: Lesson) => lesson.url.match(/-(\d{4})\//)![1];
+
+const DAY_MS = 86_400_000;
+export const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
+
+/** The Monday of a day's week. Lessons run Monday to Sunday. */
+export const mondayOf = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
+
+/** Today (YYYY-MM-DD) where the user is; UTC when the time zone is missing or unknown. */
+export function todayIn(timeZone: string | null, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timeZone || "UTC" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/** The chapters of an English passage as the manual writes it: "Luke 8; 13", "Galatians", "1 and 2 Peter". */
+function chaptersOf(passage: string): { bookId: string; chapter?: number }[] {
+  let book = "";
+  return passage.split(";").flatMap((part) => {
+    part = part.trim();
+    if (/^\d+(\D+\d+)?$/.test(part)) part = `${book} ${part}`; // "13" after "Luke 8"
+    const refs = parseReferences(part);
+    if (refs.length) {
+      book = part.replace(/[\s\d–,-]+$/, "");
+      return refs.flatMap(({ bookId, spans }) => spans.map(({ chapter }) => ({ bookId, chapter })));
+    }
+    // Whole books: "1–3 John" is 1, 2 and 3 John.
+    const [, first, last, name] = part.match(/^(\d)(?:–| and )(\d) (.+)$/) ?? [];
+    const books = name ? Array.from({ length: +last - +first + 1 }, (_, i) => `${+first + i} ${name}`) : [part];
+    return books.flatMap((title) => parseReferences(`${title} 1`).map(({ bookId }) => ({ bookId })));
+  });
+}
+
+/**
+ * The weeks that study a passage ("Romans 8"), or whose title or passage has these words
+ * ("Easter"). A year in the text keeps that year's manual only.
+ */
+export function findLessons(text: string, lessons: Lesson[]): string[] {
+  const year = text.match(/\b20\d\d\b/)?.[0];
+  const words = foldText(text.replace(year ?? "", "")).trim();
+  const wanted = parseReferences(text).flatMap(({ bookId, spans }) => spans.map(({ chapter }) => ({ bookId, chapter })));
+  const found = lessons.filter((lesson) => {
+    if (year && manualYear(lesson) !== year) return false;
+    if (!wanted.length) return words !== "" && foldText(`${lesson.title} ${lesson.passage}`).includes(words);
+    return (
+      lesson.language === "eng" &&
+      chaptersOf(lesson.passage).some((c) => wanted.some((w) => w.bookId === c.bookId && (c.chapter ?? w.chapter) === w.chapter))
+    );
+  });
+  return [...new Set(found.map(({ startDate }) => startDate))];
+}
+
+/** The read gives up after this long, as the verse preload does (the Neon HTTP driver has no timeout). */
+const CALENDAR_TIMEOUT_MS = 1500;
+
+/**
+ * Today and the lessons of this week and the next, for the user message: the model can then
+ * look up the lesson, its passages and talks in its single tool round. Only the date if the
+ * database fails or is slow.
+ */
+export async function studyCalendar(today: string): Promise<string> {
+  const monday = mondayOf(today);
+  const load = getDb()
+    .select(withoutContent)
+    .from(studyLessons)
+    .where(and(eq(studyLessons.language, "eng"), inArray(studyLessons.startDate, [monday, addDays(monday, 7)])))
+    .catch((error): Lesson[] => {
+      console.warn("[study-lessons] calendar skipped: lessons unavailable", error);
+      return [];
+    });
+  const lessons = await Promise.race([load, new Promise<Lesson[]>((resolve) => setTimeout(resolve, CALENDAR_TIMEOUT_MS, []))]);
+  const line = (label: string, startDate: string) => {
+    const lesson = lessons.find((row) => row.startDate === startDate);
+    return lesson ? [`"Come, Follow Me" ${label}: ${lesson.title} (${lesson.passage}). Manual: ${lesson.manual}.`] : [];
+  };
+  const weekday = new Date(today).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const year = Number(today.slice(0, 4)); // said outright: in the last days of December the week is already in next year's manual
+  return [`Today is ${weekday}, ${today}. "This year" is ${year}, "next year" ${year + 1}.`, ...line("this week", monday), ...line("next week", addDays(monday, 7))].join("\n");
+}

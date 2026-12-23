@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.12.167
+
+- **"Come, Follow Me" in the chat.** The chat knows today's date where the user is, the lesson of this week and the
+  next, and the schedule of 2026 and 2027. It finds the week of a day, a passage or a holiday, and prepares personal
+  study, family evenings, children's activities and classes from the official lesson, cited and linked, together with
+  the scriptures and conference talks. In English, Italian and Spanish.
+- New table `study_lessons` (the official manual's lessons) and new tool `come_follow_me`. If the database fails, the
+  answer goes on without them.
+- **New cron `/api/cron/study-lessons`:** every Monday from September to January it loads next year's manual when the
+  Church publishes it, one language per run. It answers 500, and logs why, when a page cannot be read or when the
+  lessons are about to run out.
+- Conference search: a verse quoted in the query is no longer taken for a talk title that does not exist; the talks on
+  the topic come back.
+- A source's `language` can be `"spa"` (only these lessons).
+- **Before deploying:** apply migration `0021_study_lessons.sql`, then `pnpm run db:load-lessons -- <database host>`
+  (about five minutes).
+
 ## 0.12.166
 
 - **Study reminder content for the Android app.** New table `study_weeks`: one row per "Come, Follow Me" week
