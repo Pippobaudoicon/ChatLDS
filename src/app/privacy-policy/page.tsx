@@ -349,8 +349,9 @@ export default function PrivacyPolicyPage() {
                 delivers the Android app&apos;s notifications, if you turn them
                 on. It receives a token that identifies your device and the
                 conversation&apos;s random identifier, never your question, the
-                answer, or the title. We keep the token only while the answer
-                you are waiting for is being written.
+                answer, or the title. We delete the token when the answer you
+                are waiting for is ready or fails or, if our server is
+                interrupted, when you next open your chats.
               </li>
             </ul>
             <p className={P}>
