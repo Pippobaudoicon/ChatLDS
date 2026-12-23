@@ -19,6 +19,7 @@ import {
   type RoutingModelRequest,
 } from "@/lib/rag/language-routing";
 import { buildSystemPrompt, buildUserMessage } from "@/lib/rag/system-prompt";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { captureConsole } from "./capture-console";
 
 let failures = 0;
@@ -193,7 +194,7 @@ async function main() {
   const greetingMsg = buildUserMessage(
     "Ciao, come stai?",
     [],
-    { uiLanguage: "eng" }
+    { uiLanguage: "eng", codeOf: createSourceCodes() }
   );
   check("`Ciao, come stai?` message does not assert a detected language", !/Answer in Italian \(it\)/.test(greetingMsg));
   check("message delegates answer-language inference to the main model", /Infer the answer language directly/.test(greetingMsg));
@@ -202,14 +203,14 @@ async function main() {
   const misdetectedMsg = buildUserMessage(
     "Chi erano i consiglieri di Mosè?",
     [],
-    { uiLanguage: "eng" }
+    { uiLanguage: "eng", codeOf: createSourceCodes() }
   );
   check("misdetected Italian prompt carries no French answer hint", !/French|\\(fr\\)/i.test(misdetectedMsg));
 
   // Short name questions ("Chi era Moroni?") detect as `und` and sit under
   // English instructions: the message must point the model at the Question's
   // own words, not at the English wrapper, and still assert no language.
-  const shortNameMsg = buildUserMessage("Chi era Moroni?", [], { uiLanguage: "ita" });
+  const shortNameMsg = buildUserMessage("Chi era Moroni?", [], { uiLanguage: "ita", codeOf: createSourceCodes() });
   check("`Chi era Moroni?` detects as und (no hint possible)", detectPromptLanguage("Chi era Moroni?").code === "und");
   check("message infers the language from the Question's words, not the instructions", /from the words of the Question below, not from these instructions or the sources/.test(shortNameMsg));
   check("message covers short questions made mostly of names", shortNameMsg.includes("A short question made mostly of names is in the language of its other words"));

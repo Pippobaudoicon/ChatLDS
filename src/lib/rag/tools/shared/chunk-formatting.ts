@@ -27,7 +27,8 @@ export function uniqueStrings(values: string[]): string[] {
  */
 export interface ToolChunkPayload {
   id: string;
-  citationIndex?: number;
+  /** What the model cites the chunk by: `[k7m]`. */
+  code?: string;
   source: SourceChunk["source"];
   score: number;
   title?: string;
@@ -68,12 +69,12 @@ function flattenEntities(entities?: SourceChunk["entities"]): string[] | undefin
 
 export function toToolChunk(
   chunk: SourceChunk,
-  citationIndex?: number,
+  code?: string,
   options: { fullText?: boolean } = {}
 ): ToolChunkPayload {
   return {
     id: chunk.id,
-    citationIndex,
+    code,
     source: chunk.source,
     score: chunk.score,
     title: chunk.title,

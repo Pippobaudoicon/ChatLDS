@@ -14,6 +14,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { toToolChunk } from "@/lib/rag/tools/shared/chunk-formatting";
 import { fetchCrossRefChunks, passageContextVerses } from "@/lib/scripture/cross-refs";
 import { parseReferences } from "@/lib/scripture/references";
@@ -32,7 +33,8 @@ const QUESTIONS: [string, CorpusLanguage][] = [
   ["James 1:5-6", "eng"],
 ];
 const RELATED_CONTEXT_CAP = 24;
-const tokens = (chunks: SourceChunk[]) => Math.round(JSON.stringify(chunks.map((c, i) => toToolChunk(c, i + 1))).length / 4);
+const codeOf = createSourceCodes();
+const tokens = (chunks: SourceChunk[]) => Math.round(JSON.stringify(chunks.map((c) => toToolChunk(c, codeOf(c.id)))).length / 4);
 const range = (verse?: string) => {
   const m = /^(\d+)(?:-(\d+))?$/.exec(verse ?? "");
   return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null;

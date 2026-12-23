@@ -89,20 +89,20 @@ export function createGetVersesTool({ context, onProgress, store, lookup }: GetV
       const claimed = new Set(indexed.map(({ chunk }) => chunk.id));
       const already = result.chunks
         .filter((chunk) => !claimed.has(chunk.id))
-        .map((chunk) => context.citationIndexOf(chunk.id))
-        .filter((index): index is number => index !== undefined);
+        .map((chunk) => context.codeIfGiven(chunk.id))
+        .filter((code) => code !== undefined);
       return {
         references,
         language,
         total: indexed.length,
         ...(already.length
-          ? { note: `Already in the Context as ${already.map((n) => `[${n}]`).join(", ")}: quote and cite those verses from there.` }
+          ? { note: `Already in the Context as ${already.map((code) => `[${code}]`).join(", ")}: quote and cite those verses from there.` }
           : {}),
         ...(result.missing.length ? { notFound: `No verses found for: ${result.missing.join("; ")}.` } : {}),
         ...(result.truncated.length
           ? { truncated: `Only the first ${MAX_VERSES} verses of the first ${MAX_SPANS} chapters are returned; cut: ${result.truncated.join("; ")}. Ask for a narrower range for the rest.` }
           : {}),
-        chunks: indexed.map(({ chunk, citationIndex }) => toToolChunk(chunk, citationIndex)),
+        chunks: indexed.map(({ chunk, code }) => toToolChunk(chunk, code)),
       };
     },
   });

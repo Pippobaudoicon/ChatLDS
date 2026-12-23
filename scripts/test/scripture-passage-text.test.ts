@@ -29,9 +29,9 @@ const related: SourceChunk = { ...passage, id: "scriptures:ita:matt:21:1-11:v1",
 
 const payload = toPassagePayload(
   [
-    { chunk: passage, citationIndex: 1 },
-    { chunk: nextPassage, citationIndex: 2 },
-    { chunk: related, citationIndex: 3 },
+    { chunk: passage, code: "k7m" },
+    { chunk: nextPassage, code: "p4x" },
+    { chunk: related, code: "d9z" },
   ],
   new Set([passage.id, nextPassage.id])
 );
@@ -47,7 +47,7 @@ check(
 );
 check("instruction not to call a covered verse unavailable", /never say it is unavailable/.test(payload.passageNote ?? ""));
 
-const fallback = toPassagePayload([{ chunk: related, citationIndex: 1 }], new Set());
+const fallback = toPassagePayload([{ chunk: related, code: "k7m" }], new Set());
 check("no strict passage: no ranges, preview cut", fallback.passageVerses === undefined && fallback.chunks[0].text.length === 1203);
 
 if (failures > 0) process.exit(1);

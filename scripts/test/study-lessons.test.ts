@@ -8,6 +8,7 @@ import { readManual } from "@/lib/study-lessons-import";
 import { createComeFollowMeTool, type LessonStore } from "@/lib/rag/tools/come-follow-me/tool";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import { buildUserMessage } from "@/lib/rag/system-prompt";
+import { createSourceCodes } from "@/lib/rag/source-codes";
 import { findLessons, mondayOf, todayIn, type Lesson } from "@/lib/study-lessons";
 import type { SourceChunk } from "@/lib/types";
 import { captureConsole } from "./capture-console";
@@ -69,10 +70,10 @@ check("no or unknown time zone: UTC", todayIn(null, lateEvening) === "2026-12-27
 
 const TEXT = "x".repeat(9000);
 const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) => languages.includes(lesson.language)), text: async () => TEXT };
-type Result = { total: number; note?: string; allWeeks?: string[]; chunks: { title: string; text: string; url: string; citationIndex: number }[] };
+type Result = { total: number; note?: string; allWeeks?: string[]; chunks: { title: string; text: string; url: string; code: string }[] };
 const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store, maxChunks?: number) => {
   const sources: SourceChunk[] = [];
-  const context = createRagToolContext({ maxChunks, onSources: (chunks) => sources.push(...chunks) });
+  const context = createRagToolContext({ codeOf: createSourceCodes(), maxChunks, onSources: (chunks) => sources.push(...chunks) });
   const run = createComeFollowMeTool({ context, today, store: withStore }).execute!;
   return { ...((await run({ find, language }, {} as never)) as Result), sources };
 };
@@ -80,7 +81,7 @@ const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" =
 async function main() {
   const sunday = await ask("2026-12-27");
   check("a Sunday belongs to the week it ends", sunday.chunks[0].title === "21–27 dicembre: Sperato (Natale)", sunday.chunks[0].title);
-  check("the lesson is whole, citable, and a study manual", sunday.chunks[0].text === TEXT && sunday.chunks[0].citationIndex === 1 && sunday.sources[0].source === "gospel_study" && sunday.sources[0].section!.endsWith("Antico Testamento 2026"));
+  check("the lesson is whole, citable, and a study manual", sunday.chunks[0].text === TEXT && /^[a-z]\d[a-z]$/.test(sunday.chunks[0].code) && sunday.sources[0].source === "gospel_study" && sunday.sources[0].section!.endsWith("Antico Testamento 2026"));
   const easter = await ask("Easter");
   check("of several weeks, the next one, with the others listed", easter.chunks[0].title.startsWith("22–28 marzo") && easter.allWeeks?.length === 2, easter);
   check("all in the past: the last one", (await ask("Easter", "2027-12-01")).chunks[0].title.startsWith("22–28 marzo"));
@@ -130,7 +131,7 @@ async function main() {
   check("a page almost empty stops it", String(await read({ "30": new Response(lessonPage(30, "x")) })).includes("only 1 characters"));
   check("a week twice stops it", String(await read({ "30": new Response(lessonPage(29)) })).includes("not one after the other"));
 
-  const message = buildUserMessage("Ciao", [], { uiLanguage: "ita", calendar: "Today is Wednesday, 2026-12-23." });
+  const message = buildUserMessage("Ciao", [], { uiLanguage: "ita", codeOf: createSourceCodes(), calendar: "Today is Wednesday, 2026-12-23." });
   check("the calendar is in the user message, before the question", message.endsWith("Calendar:\nToday is Wednesday, 2026-12-23.\n\nQuestion:\nCiao"));
 
   console.log(`\n${total - failures}/${total} passed`);

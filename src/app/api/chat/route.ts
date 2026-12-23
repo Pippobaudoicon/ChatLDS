@@ -487,6 +487,7 @@ export async function POST(req: Request) {
       uiLanguage,
       memoryBrief,
       calendar,
+      codeOf: history.codeOf,
     }
   );
 
@@ -518,6 +519,7 @@ export async function POST(req: Request) {
         // always run; parallel calls split the source cap (see claimChunks).
         maxRetrievalCalls: entitlements.isPro ? MAX_RETRIEVAL_CALLS : 1,
         onSources: answerSources.add,
+        codeOf: history.codeOf,
         onProgress: (progress) => {
           // A tool's terminal "tools" event carries its result stats — capture
           // them for the persisted retrieval trace, then forward to the stream.
@@ -666,7 +668,7 @@ export async function POST(req: Request) {
         // Zero-token citation check: markers that named no source were removed from the text.
         citations: {
           cited: extractCitationMarkers(text).length,
-          outOfRange: answerSources.unresolved.map(Number),
+          outOfRange: answerSources.unresolved,
         },
         latencyMs: Date.now() - startTime,
         model: CHAT_MODEL,

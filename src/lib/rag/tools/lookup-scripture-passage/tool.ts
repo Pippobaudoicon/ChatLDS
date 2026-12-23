@@ -16,7 +16,7 @@ import { parseReferences } from "@/lib/scripture/references";
 import { getVerseStore, type VerseStore } from "@/lib/scripture/verse-store";
 import { fetchVerseChunks } from "@/lib/scripture/verses";
 import { fetchCrossRefChunks, passageContextVerses, type CrossRefResult } from "@/lib/scripture/cross-refs";
-import type { IndexedToolChunk, RagToolContext } from "../shared/tool-context";
+import type { CodedToolChunk, RagToolContext } from "../shared/tool-context";
 
 const inputSchema = z.object({
   reference: z
@@ -56,7 +56,7 @@ const MAX_PASSAGE_CHUNKS = 30;
  * related context trimmed as usual, plus the verse ranges the passage covers so
  * the model never calls a verse inside them unavailable.
  */
-export function toPassagePayload(indexed: IndexedToolChunk[], passageIds: Set<string>) {
+export function toPassagePayload(indexed: CodedToolChunk[], passageIds: Set<string>) {
   const passageVerses = indexed
     .filter(({ chunk }) => passageIds.has(chunk.id) && chunk.chapter !== undefined && chunk.verse)
     .map(({ chunk }) => `${chunk.book ?? ""} ${chunk.chapter}:${chunk.verse}`.trim());
@@ -68,8 +68,8 @@ export function toPassagePayload(indexed: IndexedToolChunk[], passageIds: Set<st
             "The requested passage chunks hold the complete text of these verse ranges (their `verse` field). A verse inside a returned range is present in its chunk: never say it is unavailable or missing.",
         }
       : {}),
-    chunks: indexed.map(({ chunk, citationIndex }) =>
-      toToolChunk(chunk, citationIndex, { fullText: passageIds.has(chunk.id) })
+    chunks: indexed.map(({ chunk, code }) =>
+      toToolChunk(chunk, code, { fullText: passageIds.has(chunk.id) })
     ),
   };
 }

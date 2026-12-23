@@ -85,7 +85,7 @@ export function createSemanticSearchTool({
   const corpusLanguage = language === "eng" ? "English" : "Italian";
 
   return tool({
-    description: `Run a general semantic search across the user's selected LDS sources. Pass the query in ${corpusLanguage}; translate it yourself from the user's language while preserving names and scripture references. Use this when the question is topical and does not target a specific scripture reference or conference talk. Returns ranked chunks with citation indices.`,
+    description: `Run a general semantic search across the user's selected LDS sources. Pass the query in ${corpusLanguage}; translate it yourself from the user's language while preserving names and scripture references. Use this when the question is topical and does not target a specific scripture reference or conference talk. Returns ranked chunks with the code to cite each by.`,
     inputSchema,
     execute: async ({ query, scriptureLanguage, topK, sources }) => {
       const startedAt = Date.now();
@@ -127,8 +127,8 @@ export function createSemanticSearchTool({
         sources: effectiveSources,
         cacheHit,
         total: indexedChunks.length,
-        chunks: indexedChunks.map(({ chunk, citationIndex }) =>
-          toToolChunk(chunk, citationIndex)
+        chunks: indexedChunks.map(({ chunk, code }) =>
+          toToolChunk(chunk, code)
         ),
       };
     },
