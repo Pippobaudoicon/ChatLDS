@@ -925,6 +925,8 @@ Notes:
   last word, so a code cut between two chunks never shows. A marker with an unknown code or a
   number is removed with the space before it and recorded in `outOfRange`; a number is never
   guessed at. The codes in the prompt's examples have a 0, which no real code has.
+  `Card N` in the history only lets the model understand "source 3"; the prompt tells it to
+  write "source 3" too.
   Saved sources = what this turn retrieved, then each earlier source the answer cites
   (only those, when there was no search). The plan's source cap still holds: when the list
   is full, a cited earlier source takes the place of the last retrieved one not cited yet.
