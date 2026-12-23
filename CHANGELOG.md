@@ -11,6 +11,11 @@
 - A code that does not exist, or a number, is removed without leaving a space, and recorded in
   `details.citations.outOfRange` as the model wrote it.
 
+## 0.12.168
+
+- **Study reminder:** the week of 21 December 2026 follows the 2026 Old Testament manual (its Christmas lesson), not
+  Matthew and Luke. Fixed in the seed of `0020_study_weeks.sql` (not yet applied in production) and in the dev row.
+
 ## 0.12.167
 
 - **"Come, Follow Me" in the chat.** The chat knows today's date where the user is, the lesson of this week and the
