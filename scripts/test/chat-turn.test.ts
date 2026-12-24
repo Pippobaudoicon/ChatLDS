@@ -3,6 +3,7 @@
  *
  * Run: `pnpm run test:chat-turn`
  */
+import { safeError } from "@/lib/safe-error";
 import {
   findRegenerateTarget,
   gatewayDetails,
@@ -88,6 +89,12 @@ check(
     { toolName: "semantic_search", sourceCount: 4, cacheHit: true, elapsedMs: 12 }
   )
 );
+
+// safeError: nothing of the failed query reaches what is logged.
+const failed = Object.assign(new Error('Failed query: insert … params: "my private question"'), {
+  cause: { code: "53100" },
+});
+check("a rethrown database error keeps only name and code", safeError("chat turn", failed).message === "chat turn failed (Error 53100)");
 
 console.log(`\n${total - failures}/${total} passed`);
 if (failures > 0) process.exit(1);

@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, type Conversation } from "@/lib/db/schema";
+import { errorSummary } from "@/lib/safe-error";
 import type { ChatGenerationStatus } from "@/lib/types";
 
 // Conversation generation-state writes made by POST /api/chat. The pure rules
@@ -52,7 +53,7 @@ export async function releasePendingInitialTurn(
         )
       );
   } catch (error) {
-    console.error("Failed to release pending initial chat turn", error);
+    console.error("Failed to release pending initial chat turn", errorSummary(error));
   }
 }
 
@@ -154,7 +155,7 @@ export async function markGenerationError(
       })
       .where(ownedActiveTurn(conversationId, turnId));
   } catch (markError) {
-    console.error("Failed to persist chat generation error state", markError);
+    console.error("Failed to persist chat generation error state", errorSummary(markError));
   }
 }
 

@@ -1,10 +1,11 @@
-import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
+import { CLIENT_IP_HEADER, network } from "@/lib/auth/client-ip";
+import { isGuestId } from "@/lib/auth/guest";
 import type { Ratelimit } from "@upstash/ratelimit";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
 import { planKey, planLimiter } from "@/lib/billing/limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 
-// Plan-aware chat rate limit for POST /api/chat.
+// Plan-aware chat rate limit for POST /api/chat, and hourly caps for the other write routes.
 
 const GUEST_IP_LIMIT_MULTIPLIER = 4;
 
@@ -25,9 +26,43 @@ export function getChatRateLimiter(entitlements: BillingEntitlements) {
       "chat:guest-ip",
       entitlements.limits.chatRequests * GUEST_IP_LIMIT_MULTIPLIER,
       entitlements.limits.window
-    )!.limit(ip);
+    )!.limit(network(ip));
     return ipResult.success ? result : ipResult;
   };
+}
+
+/**
+ * Hourly cap on a route that the chat quota does not count: the 429 to return, or null to go on.
+ * Guests are capped per IP too, as in chat. Like chat: no cap without Redis, errors are thrown.
+ */
+export async function limitRoute(
+  req: Request,
+  userId: string,
+  name: string,
+  perHour: { user: number; guest?: number }
+): Promise<Response | null> {
+  const guest = isGuestId(userId);
+  const limit = (guest && perHour.guest) || perHour.user;
+  const own = getSlidingWindowRateLimit(`api:${name}`, limit, "1 h");
+  if (!own) return null;
+
+  let result = await own.limit(userId);
+  const ip = req.headers.get(CLIENT_IP_HEADER)?.split(",")[0]?.trim();
+  if (result.success && guest && ip) {
+    result = await getSlidingWindowRateLimit(
+      `api:${name}:guest-ip`,
+      limit * GUEST_IP_LIMIT_MULTIPLIER,
+      "1 h"
+    )!.limit(network(ip));
+  }
+  if (result.success) return null;
+  return Response.json(
+    { error: "Rate limit exceeded", reset: result.reset },
+    {
+      status: 429,
+      headers: { "Retry-After": String(Math.max(1, Math.ceil((result.reset - Date.now()) / 1000))) },
+    }
+  );
 }
 
 export function rateLimitedResponse(

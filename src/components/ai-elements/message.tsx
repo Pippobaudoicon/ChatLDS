@@ -11,6 +11,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { streamdownComponents, withoutImageShapes } from "@/components/ai-elements/answer-markup";
 import { cn } from "@/lib/utils";
 import { cjk } from "@streamdown/cjk";
 import type { UIMessage } from "ai";
@@ -337,27 +338,13 @@ function useLazyPlugins(): StreamdownPlugins {
       import("@streamdown/math").then((m) => m.math),
       import("@streamdown/mermaid").then((m) => m.mermaid),
     ]).then(([code, math, mermaid]) => {
-      if (!cancelled) setPlugins({ cjk, code, math, mermaid });
+      if (!cancelled) setPlugins({ cjk, code, math, mermaid: withoutImageShapes(mermaid) });
     });
     return () => { cancelled = true; };
   }, []);
 
   return plugins;
 }
-
-const streamdownComponents: NonNullable<ComponentProps<typeof Streamdown>["components"]> = {
-  a: ({ href, children, ...props }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      {...props}
-      className={cn("underline underline-offset-2 hover:opacity-80", props.className)}
-    >
-      {children}
-    </a>
-  ),
-};
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => {

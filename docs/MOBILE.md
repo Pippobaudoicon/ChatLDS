@@ -232,6 +232,17 @@ delete confirmation must say "An active Google Play subscription will be cancell
 
 `POST /api/billing/play/rtdn` is for Google Pub/Sub only; the app never calls it.
 
+## Limits (0.12.171)
+
+- A question over 12,000 characters gets `400`, on the first message (as before) and now on every later one in
+  `POST /api/chat`. The apps don't check it yet: they show their generic error. `regenerateQuestion` has the same
+  limit (it was 4,000).
+- In `fixedChunks`, `id` and `verse` are at most 500 characters. The server's own sources are far shorter.
+- `POST /api/feedback` ignores `sources`. `comment`, `question` and `answerText` keep their limits.
+- Hourly caps answer `429 { "error": "Rate limit exceeded", "reset": <epoch ms> }` with `Retry-After`: feedback 120
+  (guests 30), new conversations 400 (guests 30), follow-ups 400. Normal use doesn't reach them.
+- Answers load no images, on the website (since 0.12.171) and in the apps' Markdown renderers. Keep it so.
+
 ## Copied types
 
 The native apps' hand-copied models (`../chatlds-app`) are a subset of `src/lib/types.ts` +

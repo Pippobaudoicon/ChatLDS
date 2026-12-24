@@ -166,6 +166,7 @@ export const spa = {
     cancel: "Cancelar",
     sendFeedback: "Enviar comentarios",
     placeholder: "Haz una pregunta a ChatLDS...",
+    tooLong: "Tu mensaje es demasiado largo (máximo {max} caracteres). Acórtalo para enviarlo.",
     voice: {
       start: "Conversación por voz",
       stop: "Detener la conversación por voz",

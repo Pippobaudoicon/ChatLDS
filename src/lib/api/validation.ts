@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_SOURCES, SUPER_SOURCES } from "@/lib/types";
+import { DEFAULT_SOURCES, MAX_QUESTION_CHARS, SUPER_SOURCES } from "@/lib/types";
 import type { LessonLanguage, SourceType, UiLanguage } from "@/lib/types";
 import { RESPONSE_STYLE_IDS } from "@/lib/rag/system-prompt";
 import type { ResponseStyleId } from "@/lib/rag/system-prompt";
@@ -33,7 +33,9 @@ const sourcesSchema = z
   .transform((sources) => [...new Set(sources)] as SourceType[]);
 
 const sourceChunkSchema = z.object({
-  id: z.string().min(1),
+  // `id`, and `verse` without a `book`, are stored but outside the size total: capped here.
+  // Longest real id: 214 characters.
+  id: z.string().min(1).max(500),
   // Longest real chunk: Joseph Smith—History 1 as one exact-verse source, 36.5K characters.
   text: z.string().max(40_000),
   source: sourceSchema,
@@ -41,7 +43,7 @@ const sourceChunkSchema = z.object({
   language: sourceLanguageSchema,
   book: z.string().optional(),
   chapter: z.number().int().positive().optional(),
-  verse: z.string().optional(),
+  verse: z.string().max(500).optional(),
   speaker: z.string().optional(),
   title: z.string().optional(),
   date: z.string().optional(),
@@ -50,7 +52,19 @@ const sourceChunkSchema = z.object({
 });
 
 export const chatRequestSchema = z.object({
-  messages: z.array(z.any()).default([]),
+  messages: z
+    .array(z.any())
+    .default([])
+    .refine(
+      (messages) => {
+        // The question the chat route reads: the last message's first text part, or its content.
+        const last = messages.at(-1);
+        const text =
+          last?.parts?.find?.((p: { type?: string } | null) => p?.type === "text")?.text ?? last?.content;
+        return typeof text !== "string" || text.length <= MAX_QUESTION_CHARS;
+      },
+      { message: `Question is longer than ${MAX_QUESTION_CHARS} characters` }
+    ),
   conversationId: uuidSchema.optional().nullable(),
   language: uiLanguageSchema.default("ita"),
   sources: sourcesSchema.default(DEFAULT_SOURCES),
@@ -59,7 +73,7 @@ export const chatRequestSchema = z.object({
   responseStyle: responseStyleSchema.optional(),
   topK: z.number().int().min(1).max(50).default(20),
   fixedChunks: z.array(sourceChunkSchema).max(120).optional(),
-  regenerateQuestion: z.string().max(4000).optional(),
+  regenerateQuestion: z.string().max(MAX_QUESTION_CHARS).optional(),
   trigger: z.string().max(100).optional(),
   messageId: z.union([z.string().max(100), z.number().int().positive()]).optional(),
   // Returned by POST /api/conversations when the first turn is persisted before
@@ -72,7 +86,7 @@ export const createConversationSchema = z.object({
   sources: sourcesSchema.default(DEFAULT_SOURCES),
   responseStyle: responseStyleSchema.optional(),
   title: z.string().trim().min(1).max(200).optional(),
-  initialMessage: z.string().trim().min(1).max(12000).optional(),
+  initialMessage: z.string().trim().min(1).max(MAX_QUESTION_CHARS).optional(),
 });
 
 // PATCH /api/conversations/[id] — rename and/or change the per-conversation
@@ -131,7 +145,7 @@ export const feedbackRequestSchema = z.object({
   comment: z.string().trim().max(2000).nullable().optional(),
   question: z.string().trim().max(2000).nullable().optional(),
   answerText: z.string().trim().max(12000).nullable().optional(),
-  sources: z.array(sourceChunkSchema).max(120).nullable().optional(),
+  // Older clients also send `sources`: not listed, so dropped, never refused.
 });
 
 export function badRequestFromZod(error: z.ZodError): Response {

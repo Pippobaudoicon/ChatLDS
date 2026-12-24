@@ -246,7 +246,6 @@ export function ChatMessage({
                   message.id,
                   "up",
                   displayedText,
-                  displayedSources,
                   previousUserQuery,
                   null
                 );
@@ -271,7 +270,6 @@ export function ChatMessage({
                   message.id,
                   "down",
                   displayedText,
-                  displayedSources,
                   previousUserQuery,
                   null
                 );
@@ -427,7 +425,6 @@ export function ChatMessage({
                       message.id,
                       composer.value,
                       displayedText,
-                      displayedSources,
                       previousUserQuery,
                       feedback.feedbackCommentDraft.trim() || null
                     );

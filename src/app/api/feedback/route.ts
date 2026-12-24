@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
 import { badRequestFromZod, feedbackRequestSchema } from "@/lib/api/validation";
 import { recordFeedbackMemory } from "@/lib/memory/conversation-memory";
+import { limitRoute } from "@/lib/chat/rate-limit";
+import { safeError } from "@/lib/safe-error";
 
 export const runtime = "nodejs";
 
@@ -12,6 +14,8 @@ export async function POST(req: Request) {
   if (!userId) {
     return new Response("Unauthorized", { status: 401 });
   }
+  const limited = await limitRoute(req, userId, "feedback", { user: 120, guest: 30 });
+  if (limited) return limited;
   const parsedBody = feedbackRequestSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsedBody.success) {
     return badRequestFromZod(parsedBody.error);
@@ -25,7 +29,6 @@ export async function POST(req: Request) {
     comment = null,
     question = null,
     answerText = null,
-    sources = null,
   } = parsedBody.data;
 
   const db = getDb();
@@ -74,10 +77,12 @@ export async function POST(req: Request) {
           comment,
           question,
           answerText,
-          sourcesJson: sources,
           createdAt: new Date(),
         })
-        .where(eq(messageFeedback.id, existing.id));
+        .where(eq(messageFeedback.id, existing.id))
+        .catch((error) => {
+          throw safeError("feedback update", error);
+        });
 
       await recordFeedbackMemory({
         clerkUserId: userId,
@@ -91,17 +96,22 @@ export async function POST(req: Request) {
     }
   }
 
-  await db.insert(messageFeedback).values({
-    conversationId,
-    assistantMessageId,
-    clerkUserId: userId,
-    clientMessageId,
-    feedback,
-    comment,
-    question,
-    answerText,
-    sourcesJson: sources,
-  });
+  // No copy of the sources: they stay on the rated message, and parallel votes can each insert a row.
+  await db
+    .insert(messageFeedback)
+    .values({
+      conversationId,
+      assistantMessageId,
+      clerkUserId: userId,
+      clientMessageId,
+      feedback,
+      comment,
+      question,
+      answerText,
+    })
+    .catch((error) => {
+      throw safeError("feedback insert", error);
+    });
 
   await recordFeedbackMemory({
     clerkUserId: userId,

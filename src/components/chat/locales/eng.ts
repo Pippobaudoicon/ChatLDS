@@ -167,6 +167,7 @@ export const eng = {
     cancel: "Cancel",
     sendFeedback: "Send feedback",
     placeholder: "Ask a question to ChatLDS...",
+    tooLong: "Your message is too long ({max} characters at most). Shorten it to send it.",
     voice: {
       start: "Voice conversation",
       stop: "Stop voice conversation",
