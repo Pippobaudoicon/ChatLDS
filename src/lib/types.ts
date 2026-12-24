@@ -246,6 +246,8 @@ export interface MessageDetails {
   toolNames?: string[];
   retrieval?: RetrievalTrace;
   latency?: LatencyTrace;
+  /** The answer's message id in the stream; votes sent with it find the stored row. */
+  streamMessageId?: string;
   /** Suggested next questions, added after the turn by
    *  POST /api/conversations/[id]/follow-ups. */
   followUps?: string[];

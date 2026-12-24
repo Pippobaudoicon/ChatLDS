@@ -59,6 +59,7 @@ import {
   releasePendingInitialTurn as releasePendingTurn,
 } from "@/lib/chat/turn-store";
 import { sendAnswerReady } from "@/lib/push/answer-ready";
+import { attachEarlyVotes } from "@/lib/chat/feedback";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
 import {
   findRegenerateTarget,
@@ -504,6 +505,8 @@ export async function POST(req: Request) {
 
   // ── 7. Stream with AI SDK v7 ──────────────────────────────────────────────
   const toolNamesUsed: string[] = [];
+  // Chosen here so it can be saved with the answer: the client's message has this id until a reload.
+  const streamMessageId = generateId();
 
   // Wrap every tool's execute to record per-tool name / wall-time / success into
   // the latency trace (covers retrieval tools and memory).
@@ -664,6 +667,7 @@ export async function POST(req: Request) {
 
       // Build details object for persistence
       const details: MessageDetails = {
+        streamMessageId,
         ...usageDetails(usage),
         ...gatewayDetails(steps),
         // Zero-token citation check: markers that named no source were removed from the text.
@@ -719,6 +723,7 @@ export async function POST(req: Request) {
             })
             .where(eq(messages.id, targetAssistantMessage.id)),
           ...completeConversation,
+          attachEarlyVotes(conversation.id, streamMessageId),
         ]);
       } else {
         [, completed] = await db.batch([
@@ -731,6 +736,7 @@ export async function POST(req: Request) {
             detailsJson: details,
           }),
           ...completeConversation,
+          attachEarlyVotes(conversation.id, streamMessageId),
         ]);
       }
       // Not awaited: the client's finish event must not wait for Google.
@@ -772,7 +778,7 @@ export async function POST(req: Request) {
         toUIMessageStream({
           stream: result.stream,
           tools: chatTools,
-          generateMessageId: generateId,
+          generateMessageId: () => streamMessageId,
           messageMetadata: ({ part }) => {
             // Send the sources as soon as a tool step has retrieved them, or the
             // text cites one of an earlier answer, so the citation chips render
