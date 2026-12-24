@@ -16,7 +16,8 @@ Read this first before deep code exploration.
 
 ## 2) Current stack
 
-- Framework/UI: Next.js 16.5.2, React 19, Tailwind 4.
+- Framework/UI: Next.js 16.5.3, React 19, Tailwind 4. The shadcn variants and keyframes the UI uses are in
+  `src/app/shadcn.css`; the `shadcn` CLI is not a dependency (`pnpm dlx shadcn` to add a component).
 - Package manager: pnpm 10.34.5, pinned through `packageManager`; installs are
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
   auto-detects pnpm 10 for dependency installation.
@@ -26,7 +27,7 @@ Read this first before deep code exploration.
 - Vector DB: Qdrant (Pinecone was the original backend; commented out since 0.12.136 — see the HOWTO in `src/lib/rag/vector-store.ts`).
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
 - Runtime: Node.js 22+ (24 recommended), required by AI SDK 7.
-- LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`).
+- LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`). `toUIMessageStream` is called with `redactToolErrors: true`: a failed tool's error text is not sent to clients. `streamdown`'s control classes are listed in `@source inline(...)` in `globals.css`, because Tailwind does not scan `node_modules`.
 - Cache and resumable stream transport: Upstash Redis REST plus
   `resumable-stream/generic` (status-polling fallback when Redis is absent).
 - Observability: Vercel Analytics + Speed Insights.
@@ -883,7 +884,7 @@ Notes:
   a turn allows one retrieval round with at most two `semantic_search` calls (one
   for free/guest; specific lookups are not counted, see §4 step 8);
   the tools refuse a second round (`createRagTools`), and the fourth and last step sends
-  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line at the end of the messages that repeats the raw question ("Now answer this question, in the language it is written in: ..."; after a tool step the model sometimes answers in English even when the passages are Italian, cause not established, and repeating the question reduces it). Retrieval caching lives in the tool layer
+  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line at the end of the messages that repeats the raw question ("Now answer this question, in the language it is written in: ..."; after a tool step the model sometimes answers in English even when the passages are Italian, cause not established, and repeating the question reduces it). If the model returns a tool call despite `none`, `ai` raises `ToolChoiceViolationError` after the text: the route does not fail the turn on it, and `keepTextOnToolChoiceViolation` removes it from the stream when text was written (the finish event still says `finishReason: "error"`). Retrieval caching lives in the tool layer
   for `semantic_search`, `lookup_scripture_passage`, and `search_conference_talks`.
   `stopWhen: isStepCount(4)` is the emergency cap for model + tool steps per
   turn. The only pre-seeded context is the regenerate-with-fixed-chunks path
