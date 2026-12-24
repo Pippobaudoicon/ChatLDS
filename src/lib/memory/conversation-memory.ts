@@ -3,7 +3,7 @@ import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { isGuestId } from "@/lib/auth/guest";
-import { errorSummary } from "@/lib/safe-error";
+import { errorSummary, safeError } from "@/lib/safe-error";
 import {
   conversations,
   conversationMemories,
@@ -323,6 +323,9 @@ export async function refreshPeriodSummary(
         refreshedAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   return true;
@@ -606,6 +609,9 @@ export async function refreshRecentConversationMemory({
         summarizedAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   await db
@@ -642,6 +648,9 @@ export async function refreshRecentConversationMemory({
         lastProfiledAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   return { status: "updated", conversationsScanned: input.conversations.length };

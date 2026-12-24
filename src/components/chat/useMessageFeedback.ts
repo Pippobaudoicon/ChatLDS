@@ -54,9 +54,10 @@ export function useMessageFeedback(
             assistantMessageId: Number.isInteger(numericMessageId) ? numericMessageId : null,
             clientMessageId: messageId,
             feedback,
-            comment,
-            question,
-            answerText,
+            // The API's limits: over them the vote would be refused.
+            comment: comment?.slice(0, 2000) ?? null,
+            question: question?.slice(0, 2000) ?? null,
+            answerText: answerText.slice(0, 12000),
           }),
         });
 

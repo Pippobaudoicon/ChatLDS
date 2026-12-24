@@ -1,4 +1,4 @@
-import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
+import { CLIENT_IP_HEADER, network } from "@/lib/auth/client-ip";
 import { isGuestId } from "@/lib/auth/guest";
 import type { Ratelimit } from "@upstash/ratelimit";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
@@ -26,7 +26,7 @@ export function getChatRateLimiter(entitlements: BillingEntitlements) {
       "chat:guest-ip",
       entitlements.limits.chatRequests * GUEST_IP_LIMIT_MULTIPLIER,
       entitlements.limits.window
-    )!.limit(ip);
+    )!.limit(network(ip));
     return ipResult.success ? result : ipResult;
   };
 }
@@ -53,7 +53,7 @@ export async function limitRoute(
       `api:${name}:guest-ip`,
       limit * GUEST_IP_LIMIT_MULTIPLIER,
       "1 h"
-    )!.limit(ip);
+    )!.limit(network(ip));
   }
   if (result.success) return null;
   return Response.json(

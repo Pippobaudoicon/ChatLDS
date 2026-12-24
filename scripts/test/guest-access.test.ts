@@ -40,6 +40,14 @@ const ask = (length: number) =>
   chatRequestSchema.safeParse({ messages: [{ role: "user", parts: [{ type: "text", text: "a".repeat(length) }] }] });
 check("question capped at 12,000 characters", ask(12_000).success && !ask(12_001).success);
 
+// A regenerate's sources are saved with the answer: the two fields outside the size total are capped.
+const chunk = { id: "x", text: "t", source: "scriptures", score: 1, language: "eng" };
+const fixed = (field: object) => chatRequestSchema.safeParse({ fixedChunks: [{ ...chunk, ...field }] }).success;
+check(
+  "source id and verse capped at 500 characters",
+  fixed({ id: "a".repeat(500), verse: "1".repeat(500) }) && !fixed({ id: "a".repeat(501) }) && !fixed({ verse: "1".repeat(501) })
+);
+
 void (async () => {
   // Write routes: a guest is stopped by the per-IP count even with a fresh cookie.
   process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";

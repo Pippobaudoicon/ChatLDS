@@ -33,7 +33,9 @@ const sourcesSchema = z
   .transform((sources) => [...new Set(sources)] as SourceType[]);
 
 const sourceChunkSchema = z.object({
-  id: z.string().min(1),
+  // `id`, and `verse` without a `book`, are stored but outside the size total: capped here.
+  // Longest real id: 214 characters.
+  id: z.string().min(1).max(500),
   // Longest real chunk: Joseph Smith—History 1 as one exact-verse source, 36.5K characters.
   text: z.string().max(40_000),
   source: sourceSchema,
@@ -41,7 +43,7 @@ const sourceChunkSchema = z.object({
   language: sourceLanguageSchema,
   book: z.string().optional(),
   chapter: z.number().int().positive().optional(),
-  verse: z.string().optional(),
+  verse: z.string().max(500).optional(),
   speaker: z.string().optional(),
   title: z.string().optional(),
   date: z.string().optional(),
@@ -71,7 +73,7 @@ export const chatRequestSchema = z.object({
   responseStyle: responseStyleSchema.optional(),
   topK: z.number().int().min(1).max(50).default(20),
   fixedChunks: z.array(sourceChunkSchema).max(120).optional(),
-  regenerateQuestion: z.string().max(4000).optional(),
+  regenerateQuestion: z.string().max(MAX_QUESTION_CHARS).optional(),
   trigger: z.string().max(100).optional(),
   messageId: z.union([z.string().max(100), z.number().int().positive()]).optional(),
   // Returned by POST /api/conversations when the first turn is persisted before

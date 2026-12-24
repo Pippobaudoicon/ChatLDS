@@ -423,7 +423,8 @@ Read this first before deep code exploration.
   - Retrieval + generation + streaming.
   - Per-user, plan-aware Upstash Redis rate limiting.
   - The question may be at most `MAX_QUESTION_CHARS` (12,000, `src/lib/types.ts`):
-    `400` otherwise. The web composer shows a message and holds the send.
+    `400` otherwise. The web composer shows a message and holds the send. `regenerateQuestion`
+    has the same cap. In `fixedChunks`, `id` and `verse` are at most 500 characters.
   - Accepts an owned `conversationId` and optional `persistedUserMessageId`.
     When that id is present, it must be the matching tail user row for the current
     turn; the route reuses it instead of inserting a duplicate.
@@ -455,11 +456,12 @@ Read this first before deep code exploration.
 - Hourly caps on the other write routes (`limitRoute`, `src/lib/chat/rate-limit.ts`;
   sliding window, fixed numbers, not counted against the chat quota): `POST /api/feedback`
   120 (guests 30), `POST /api/conversations` 400 (guests 30), follow-up model calls 400,
-  `POST /api/memory` 10. Guests are also counted per IP at 4× their number. Over it:
+  `POST /api/memory` 10. Guests are also counted per IP (IPv6: per /64) at 4× their number. Over it:
   `429 { error, reset }` with `Retry-After`. Like the chat limit, off without Redis and a
   Redis error fails the request.
-- Errors raised next to conversation text are logged and rethrown by name and code only
-  (`src/lib/safe-error.ts`): database errors carry the query parameters.
+- Errors raised next to conversation text are logged and rethrown by name, code, HTTP status,
+  finish reason and stack lines only (`src/lib/safe-error.ts`): database errors carry the query
+  parameters.
 - `GET /api/chat/[id]/stream`
   - Auth and conversation ownership required.
   - Resumes the current SSE stream through `resumable-stream/generic` when
@@ -542,8 +544,9 @@ Read this first before deep code exploration.
 - `POST /api/feedback`
   - Auth or guest cookie, conversation ownership checked. `{ conversationId, assistantMessageId?,
     clientMessageId?, feedback: "up"|"down", comment? (2000), question? (2000), answerText? (12000) }`.
-    One row per rated answer (updated on a second vote). The row's sources are the saved
-    answer's; a `sources` field from older clients is ignored. A signed-in user's thumbs down,
+    One row per rated answer (updated on a second vote; simultaneous first votes can each add one).
+    No sources are copied into it (0.12.171): they stay on the rated message (`sources_json`,
+    `versions_json`). A `sources` field from older clients is ignored. A signed-in user's thumbs down,
     or thumbs up with a comment, updates their memory profile.
 - `GET /api/conversations/[id]`
   - Fetch conversation with full messages.
@@ -639,7 +642,7 @@ Read this first before deep code exploration.
     `sources_json`, `versions_json`, `details_json`, timestamp.
 - `rag_message_feedback`
   - UUID conversation FK, optional assistant message FK, owner, rating/comment,
-    copied answer context, timestamp.
+    copied question and answer text, timestamp. `sources_json` is no longer written (0.12.171).
 - `rag_user_settings`
   - Owner (`clerk_user_id`) primary key, `default_response_style`,
     `onboarding_status` (`pending|completed|skipped`), `onboarding_step`

@@ -4,14 +4,17 @@
 
 - **Request size and rate limits** on feedback, follow-ups, conversations and memory. Per hour: feedback 120 (guests
   30), new conversations 400 (guests 30), follow-up generations 400, manual memory refresh 10; guests are also counted
-  per IP, at 4 times their limit. Over a limit the route answers `429` with `reset` and `Retry-After`.
+  per IP (an IPv6 address counts as its /64), at 4 times their limit. Over a limit the route answers `429` with `reset` and `Retry-After`.
 - A chat question may be at most 12,000 characters, the limit a new conversation already had. The website says so
-  under the composer and holds the send; the API answers `400`.
-- `POST /api/feedback` ignores `sources`: it keeps the ones saved with the rated answer. Older app versions still work.
+  under the composer and holds the send; the API answers `400`. Regenerate accepts the same length.
+- `POST /api/feedback` ignores `sources`, and a feedback row no longer copies them: they stay on the rated message.
+  Older app versions still work. The website cuts long feedback fields to the API's limits, so the vote is kept.
+- A source sent back to regenerate an answer may have an `id` and a `verse` of at most 500 characters.
 - Follow-up suggestions are stored also when there are none, and the question in their prompt is clipped like the
   answer. Memory model calls have an output cap.
-- Answers show no images (their alt text instead), and Mermaid diagrams with `@{ … }` shape data are not drawn.
-- Error logs next to conversation text keep only the error's name and code.
+- Answers show no images (their alt text instead). Mermaid diagrams with `@{ … }` shape data, image or media HTML
+  tags, or CSS `url()` / `@import` are not drawn.
+- Error logs next to conversation text keep only the error's name, code, HTTP status, finish reason and stack lines.
 - zod 4.6.7.
 
 ## 0.12.170

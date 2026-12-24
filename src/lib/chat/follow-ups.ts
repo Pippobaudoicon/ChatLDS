@@ -4,6 +4,7 @@
 
 import { generateText, gateway } from "ai";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
+import { errorSummary } from "@/lib/safe-error";
 import type { SourceChunk } from "@/lib/types";
 
 // A small, fast multilingual model: three short suggestions need no more.
@@ -182,7 +183,7 @@ async function generateOnce(prompt: string, question: string): Promise<string[]>
     });
     return parseFollowUpText(result.text, question);
   } catch (error) {
-    console.error("Follow-up suggestion generation failed", error);
+    console.error("Follow-up suggestion generation failed", errorSummary(error));
     return [];
   }
 }

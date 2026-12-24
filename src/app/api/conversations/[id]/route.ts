@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
 import { withoutNotifyToken } from "@/lib/chat/turn-store";
+import { safeError } from "@/lib/safe-error";
 
 export const runtime = "nodejs";
 
@@ -124,7 +125,10 @@ export async function PATCH(req: Request, { params }: Params) {
     .update(conversations)
     .set(patch)
     .where(eq(conversations.id, convo.id))
-    .returning();
+    .returning()
+    .catch((error) => {
+      throw safeError("conversation update", error);
+    });
 
   return Response.json(withoutNotifyToken(updated));
 }

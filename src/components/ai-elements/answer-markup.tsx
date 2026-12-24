@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import type { ComponentProps } from "react";
 import type { DiagramPlugin, Streamdown } from "streamdown";
 
-// Mermaid fetches the image of an `@{ img: … }` node itself: such a diagram is not drawn.
+// Mermaid fetches images itself (an `@{ img: … }` node, an HTML tag in a label, CSS in the
+// diagram's config): such a diagram is not drawn. A list of the known forms, not a full block.
 export function withoutImageShapes(plugin: DiagramPlugin): DiagramPlugin {
   return {
     ...plugin,
@@ -13,8 +14,8 @@ export function withoutImageShapes(plugin: DiagramPlugin): DiagramPlugin {
       return {
         ...mermaid,
         render: (id, source) =>
-          source.includes("@{")
-            ? Promise.reject(new Error("Shape data is not supported"))
+          /@\{|@import|url\(|<(?:img|image|picture|video|audio|input)\b/i.test(source)
+            ? Promise.reject(new Error("Diagrams that load images are not supported"))
             : mermaid.render(id, source),
       };
     },

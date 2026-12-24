@@ -6,7 +6,6 @@ import { badRequestFromZod, feedbackRequestSchema } from "@/lib/api/validation";
 import { recordFeedbackMemory } from "@/lib/memory/conversation-memory";
 import { limitRoute } from "@/lib/chat/rate-limit";
 import { safeError } from "@/lib/safe-error";
-import type { SourceChunk } from "@/lib/types";
 
 export const runtime = "nodejs";
 
@@ -43,8 +42,6 @@ export async function POST(req: Request) {
   }
 
   let assistantMessageId: number | null = null;
-  // The answer's sources as the server saved them, never what a client sends.
-  let sources: SourceChunk[] | null = null;
   if (rawAssistantMessageId != null) {
     const assistantMessage = await db.query.messages.findFirst({
       where: and(
@@ -59,7 +56,6 @@ export async function POST(req: Request) {
     }
 
     assistantMessageId = rawAssistantMessageId;
-    sources = assistantMessage.sourcesJson;
   }
 
   if (assistantMessageId) {
@@ -81,7 +77,6 @@ export async function POST(req: Request) {
           comment,
           question,
           answerText,
-          sourcesJson: sources,
           createdAt: new Date(),
         })
         .where(eq(messageFeedback.id, existing.id))
@@ -101,6 +96,7 @@ export async function POST(req: Request) {
     }
   }
 
+  // No copy of the sources: they stay on the rated message, and parallel votes can each insert a row.
   await db
     .insert(messageFeedback)
     .values({
@@ -112,7 +108,6 @@ export async function POST(req: Request) {
       comment,
       question,
       answerText,
-      sourcesJson: sources,
     })
     .catch((error) => {
       throw safeError("feedback insert", error);
