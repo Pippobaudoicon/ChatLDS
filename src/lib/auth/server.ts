@@ -16,7 +16,7 @@ import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { adminPlugins } from "./admin";
 import { endClerkAccess, setClerkBan } from "./clerk-bridge";
 import { CLIENT_IP_HEADER } from "./client-ip";
-import { sendCode, sendExistingAccount } from "./email";
+import { canEmail, sendCode, sendExistingAccount } from "./email";
 import { eventsPlugin, type SaveEvent } from "./events";
 import { ADMIN_ORIGIN, COOKIE_PREFIX } from "./hosts";
 import { sentinelPlugin } from "./sentinel";
@@ -43,6 +43,98 @@ const startSessionPlugin = {
     ),
   },
 } satisfies BetterAuthPlugin;
+
+/**
+ * A new account starts when its email is confirmed: with the password sent with the code, and no
+ * Google link or session from before. (Better Auth does this itself for a sign-in with a code, and
+ * then there is no password.) Released apps send the code alone and keep the password of the
+ * sign-up; if there was a second sign-up with another password, neither is kept, and they set one
+ * with a reset.
+ */
+const unconfirmed = new WeakMap<object, string>();
+const VERIFY = "/email-otp/verify-email";
+const RESET = "/email-otp/reset-password";
+const confirmedPasswordPlugin = {
+  id: "chatlds-confirmed-password",
+  hooks: {
+    before: [
+      {
+        matcher: (ctx) => ctx.path === VERIFY || ctx.path === RESET,
+        handler: createAuthMiddleware(async (ctx) => {
+          const { email, password } = (ctx.body ?? {}) as { email?: unknown; password?: unknown };
+          // Sign-up already looked it up among breached ones, and this step has no field for another.
+          if (ctx.path === VERIFY && password !== undefined) {
+            if (typeof password !== "string" || password.length < 8) {
+              throw new APIError("BAD_REQUEST", { code: "PASSWORD_TOO_SHORT", message: "Password too short" });
+            }
+            if (password.length > 128) throw new APIError("BAD_REQUEST", { code: "PASSWORD_TOO_LONG", message: "Password too long" });
+          }
+          const found = typeof email === "string" && (await ctx.context.internalAdapter.findUserByEmail(email));
+          if (found && !found.user.emailVerified) unconfirmed.set(ctx.context, found.user.id);
+        }),
+      },
+    ],
+    after: [
+      {
+        matcher: (ctx) => ctx.path === "/sign-up/email",
+        handler: createAuthMiddleware(async (ctx) => {
+          if (isAPIError(ctx.context.returned)) return;
+          const { email, password } = ctx.body as { email: string; password: string };
+          const { internalAdapter, password: passwords } = ctx.context;
+          const found = await internalAdapter.findUserByEmail(email, { includeAccounts: true });
+          const made = (ctx.context.returned as { user?: { id: string } } | undefined)?.user?.id;
+          if (!found || found.user.emailVerified || found.user.id === made) return;
+          const stored = found.accounts.find((account) => account.providerId === "credential");
+          if (stored?.password && !(await passwords.verify({ hash: stored.password, password }))) {
+            await internalAdapter.deleteAccount(stored.id);
+          }
+        }),
+      },
+      {
+        matcher: (ctx) => ctx.path === VERIFY || ctx.path === RESET,
+        handler: createAuthMiddleware(async (ctx) => {
+          const userId = unconfirmed.get(ctx.context);
+          if (!userId || isAPIError(ctx.context.returned)) return;
+          const { internalAdapter, newSession } = ctx.context;
+          // A reset has already stored its own.
+          const { password } = ctx.body as { password?: string };
+          const typed = ctx.path === VERIFY && password ? await ctx.context.password.hash(password) : null;
+          for (const account of await internalAdapter.findAccounts(userId)) {
+            if (typed || account.providerId !== "credential") await internalAdapter.deleteAccount(account.id);
+          }
+          if (typed) {
+            await internalAdapter.createAccount({ userId, providerId: "credential", accountId: userId, password: typed });
+          }
+          const sessions = await internalAdapter.listSessions(userId);
+          const others = sessions.map(({ token }) => token).filter((token) => token !== newSession?.session.token);
+          if (others.length) await internalAdapter.deleteSessions(others);
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
+/**
+ * Sign-up, and signing in before the email is confirmed, send a code too. Over the hourly limit of
+ * an address none is made, so that the last one received still works (sentinel.ts does the same
+ * where a code is asked for).
+ */
+function withinEmailLimit<T extends ReturnType<typeof emailOTP>>(codes: T) {
+  const init: T["init"] = (ctx) => {
+    const send = codes.init(ctx)?.options.emailVerification.sendVerificationEmail;
+    if (!send) return;
+    return {
+      options: {
+        emailVerification: {
+          async sendVerificationEmail(data, request) {
+            if (await canEmail(data.user.email)) await send(data, request);
+          },
+        },
+      },
+    };
+  };
+  return { ...codes, init };
+}
 
 /**
  * Sessions from before the cookie was shared with the admin app have one for this host only.
@@ -87,11 +179,13 @@ export function createAuth(
       allowedHosts: [
         "chatlds.it",
         "dev.chatlds.it",
-        "chatlds-*-tommasos-projects-e3963150.vercel.app",
+        ...(process.env.VERCEL_ENV === "production" ? [] : ["chatlds-*-tommasos-projects-e3963150.vercel.app"]),
         ...(process.env.NODE_ENV === "production" ? [] : ["localhost:*"]),
       ],
       fallback: "https://chatlds.it",
     },
+    // Other ways to ask for or try a code, which neither the website nor the apps use.
+    disabledPaths: ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"],
     trustedOrigins: adminOrigin ? [adminOrigin] : [],
     // 90 days, pushed forward once a day while in use: active users stay signed in.
     session: { expiresIn: 90 * DAY, updateAge: DAY },
@@ -102,6 +196,8 @@ export function createAuth(
       onPasswordReset: ({ user }) => endOldAccess(user.id),
       onExistingUserSignUp: ({ user }, request) =>
         sendExistingAccount(user.email, request?.headers),
+      // The answer to a known email, equal to a new account's: the admin plugin gives those a role.
+      customSyntheticUser: ({ coreFields, id }) => ({ ...coreFields, role: "user", id }),
       password: {
         hash: hashPassword,
         // Passwords brought over from Clerk are bcrypt.
@@ -136,7 +232,8 @@ export function createAuth(
     rateLimit: {
       // Worthless to an attacker. The first is asked on every page load; the second must
       // work even without Redis.
-      customRules: { "/get-session": false, "/sign-out": false },
+      // Sign-ups, each an email to a new address: a room full of people on one Wi-Fi, a few tries each.
+      customRules: { "/get-session": false, "/sign-out": false, "/sign-up/email": { window: 60 * 60, max: 60 } },
       customStorage: {
         consume: async (key, { max, window }) => {
           const limiter = getSlidingWindowRateLimit("auth", max, `${window} s`);
@@ -165,15 +262,18 @@ export function createAuth(
       crossSubDomainCookies: adminOrigin ? { enabled: true, domain: "chatlds.it" } : undefined,
     },
     plugins: [
-      emailOTP({
-        expiresIn: 10 * 60,
-        storeOTP: "hashed",
-        // Accounts are made by the sign-up form or Google, not by asking for a code.
-        disableSignUp: true,
-        overrideDefaultEmailVerification: true,
-        sendVerificationOTP: ({ email, otp, type }, ctx) =>
-          sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
-      }),
+      withinEmailLimit(
+        emailOTP({
+          expiresIn: 10 * 60,
+          storeOTP: "hashed",
+          // Accounts are made by the sign-up form or Google, not by asking for a code.
+          disableSignUp: true,
+          overrideDefaultEmailVerification: true,
+          sendVerificationOTP: ({ email, otp, type }, ctx) =>
+            sendCode(email, otp, type, ctx?.headers ?? ctx?.request?.headers),
+        })
+      ),
+      confirmedPasswordPlugin,
       startSessionPlugin,
       ...adminPlugins(saveEvent),
       // The app's token is the `set-auth-token` response header: signed, so a leaked

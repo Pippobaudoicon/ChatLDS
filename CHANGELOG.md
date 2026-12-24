@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.12.172
+
+Sign-up, code and redirect checks. No change to the database or the environment variables.
+
+- **Confirming a new account** (`/api/auth/email-otp/verify-email`) takes an optional `password`, which becomes the
+  account's password. The website sends the one just typed. Released apps don't: they keep the password of the sign-up,
+  unless a second sign-up with another password came before the code; then the account has none until a reset.
+- Confirming an account, or resetting its password before it was confirmed, starts it clean: no earlier Google link or
+  session. A sign-in with a code already did.
+- Sign-up answers with the same fields and values whether the address is new or known.
+- **Emailed codes:** over 5 emails an hour to one address the answer is the same and the last code stays valid. After 20
+  wrong codes in a day on one account no code is sent or taken for it (`429 CODE_ATTEMPTS`); the password and Google
+  still work.
+- Sign-up: 60 an hour from one network, instead of 3 every 10 seconds.
+- Closed, as neither the website nor the apps use them: `/send-verification-email`, `/forget-password/email-otp`,
+  `/email-otp/check-verification-otp` (under `/api/auth`).
+- The app's billing link removes the browser's guest cookie, so guest chats are moved only by a sign-in made there.
+- `redirect_url`: values whose path begins with `//` go to `/chat`.
+- Admin service: `set-role` refuses an admin (`400 CANNOT_DEMOTE_ADMIN`, use the admin app), and a wrong token is logged,
+  once a minute per address.
+- `vercel.app` hosts are accepted for sign-in on previews and dev, not on production.
+
 ## 0.12.170
 
 - **Security update: Next.js 16.2.10 → 16.5.2** (with `eslint-config-next`). Fixes every published Next.js advisory

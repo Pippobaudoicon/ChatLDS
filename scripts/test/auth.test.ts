@@ -193,6 +193,96 @@ void (async () => {
       (await who({ cookie: here })) === "user_clerk1" &&
       (await who({ cookie: there })) === null
   );
+  // Confirming a new account: the password is the one of whoever has the code.
+  const lastCode = () => inbox.at(-1)?.match(/\b\d{6}\b/)?.[0];
+  const signUp = (email: string, password: string) => post("/sign-up/email", { email, password, name: "" });
+  const passwordOpens = async (email: string, password: string) =>
+    (await captureConsole(() => post("/sign-in/email", { email, password }))).result.status;
+  /** Sign-ups in this order, then a new code, given with `typed` (released apps don't send it). */
+  const confirm = async (email: string, signUps: string[], typed?: string) => {
+    const answers = [];
+    for (const password of signUps) answers.push((await signUp(email, password)).status);
+    answers.push((await post("/email-otp/send-verification-otp", { email, type: "email-verification" })).status);
+    answers.push((await post("/email-otp/verify-email", { email, otp: lastCode(), password: typed })).status);
+    const works = [];
+    for (const password of ["owner password", "other password"]) works.push(await passwordOpens(email, password));
+    return `${answers.every((status) => status === 200)} ${works}`;
+  };
+  const [mine, other] = ["owner password", "other password"];
+  const ordinary = await confirm("site-once@example.com", [mine], mine);
+  check("sign-up, code, password sign-in", ordinary === "true 200,401");
+  const website = [
+    await confirm("site-other-first@example.com", [other, mine], mine),
+    await confirm("site-other-last@example.com", [mine, other], mine),
+    await confirm("site-only-other@example.com", [other], mine),
+  ];
+  check(
+    "website: whatever the order of two sign-ups, only the password sent with the code works",
+    website.every((result) => result === "true 200,401")
+  );
+  const appSame = [await confirm("app-once@example.com", [mine]), await confirm("app-twice@example.com", [mine, mine])];
+  check(
+    "released apps (no password with the code): one sign-up, or the same one twice, keeps its password",
+    appSame.every((result) => result === "true 200,401")
+  );
+  const appDifferent = [
+    await confirm("app-other-first@example.com", [other, mine]),
+    await confirm("app-other-last@example.com", [mine, other]),
+    await confirm("app-other-both@example.com", [other, mine, other]),
+  ];
+  check(
+    "released apps: after two sign-ups with different passwords neither is kept",
+    appDifferent.every((result) => result === "true 401,401")
+  );
+  const verifiedAgain = await confirm("site-once@example.com", [other], other);
+  check("a confirmed account keeps its password, whoever signs up again", verifiedAgain === "true 200,401");
+
+  // Proving the address any way leaves nothing from before.
+  const left: string[] = [];
+  for (const way of ["verify-email", "reset-password", "sign-in"]) {
+    const email = `linked-${way}@example.com`;
+    await signUp(email, other);
+    const { id: userId } = db.user.at(-1) as { id: string };
+    db.account.push({ id: `${way}:g`, userId, providerId: "google", accountId: way, createdAt: now, updatedAt: now });
+    const old = cookieOf(await startSession(userId, new Headers(), auth));
+    if (way === "reset-password") await post("/email-otp/request-password-reset", { email });
+    else await post("/email-otp/send-verification-otp", { email, type: way === "sign-in" ? way : "email-verification" });
+    const path = way === "sign-in" ? "/sign-in/email-otp" : `/email-otp/${way}`;
+    const { status, headers: answer } = await post(path, { email, otp: lastCode(), password: mine });
+    const signedIn = way === "reset-password" || (await who({ cookie: cookieOf(answer) })) === userId;
+    const links = db.account.filter((account) => account.userId === userId && account.providerId === "google").length;
+    left.push(`${status} ${signedIn} ${links} ${await who({ cookie: old })} ${await passwordOpens(email, other)}`);
+  }
+  check(
+    "a code for a new account, a reset or a sign-in: no Google link, session or password from before",
+    left.every((result) => result === "200 true 0 null 401")
+  );
+  const answerTo = async (email: string) => {
+    const res = await signUp(email, "yet another password");
+    const { token, user } = await res.json();
+    // The in-memory database leaves out what a real one gives as null.
+    const same = Object.entries(user).filter(([key, value]) => value !== null && !["id", "email", "createdAt", "updatedAt"].includes(key));
+    return `${res.status} ${token} ${JSON.stringify(same)}`;
+  };
+  await signUp("waiting@example.com", other);
+  const answers = [await answerTo("never-seen@example.com"), await answerTo("waiting@example.com"), await answerTo("anna@example.com")];
+  check("sign-up answers the same to a new, a waiting and a confirmed address", new Set(answers).size === 1);
+  const short = await post("/email-otp/verify-email", { email: "waiting@example.com", otp: lastCode(), password: "short" });
+  check("a password too short for sign-up is refused with the code too", (await short.json()).code === "PASSWORD_TOO_SHORT");
+  const unused = ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"];
+  const closed = await Promise.all(unused.map(async (path) => (await post(path, { email: "anna@example.com" })).status));
+  check("the ways to a code that nobody uses are closed", closed.join() === "404,404,404");
+  check(
+    "sign-up: 60 an hour from one address",
+    JSON.stringify(auth.options.rateLimit.customRules["/sign-up/email"]) === '{"window":3600,"max":60}'
+  );
+  const previews = (hosts: string[]) => hosts.some((host) => host.endsWith(".vercel.app"));
+  const onPreview = previews(auth.options.baseURL.allowedHosts);
+  process.env.VERCEL_ENV = "production";
+  const onProduction = previews(createAuth(memoryAdapter(db)).options.baseURL.allowedHosts);
+  process.env.VERCEL_ENV = "preview";
+  check("vercel.app hosts are trusted on previews, not on production", onPreview && !onProduction);
+
   const { result: refused } = await captureConsole(() =>
     auth.options.rateLimit.customStorage.consume("ip|/sign-in/email", { max: 3, window: 10 })
   );
@@ -213,7 +303,8 @@ void (async () => {
       if (cmd === "mget") return { result: [owner, marks.has(args[0]) ? 1 : null] };
       if (cmd === "get") return { result: marks.has(key) ? 1 : null };
       if (cmd === "set") marks.add(key);
-      // The rate limiter's script: what is left, -1 when nothing is.
+      // The rate limiter's scripts: what is left, -1 when nothing is. Reading it has an argument less.
+      if (cmd === "evalsha" && args.length === 7) return { result: [5 - emails, 5] };
       if (cmd === "evalsha") return { result: [Math.max(-1, 4 - emails++), 5] };
       return { result: 1 };
     };
@@ -323,11 +414,20 @@ void (async () => {
     "5 emails an hour to one address, then none, with the same answer",
     inbox.length === 5 && asked.every((status) => status === 200)
   );
+  const fifth = await post("/sign-in/email-otp", { email: "anna@example.com", otp: lastCode() });
+  check("and the last code that arrived still works", fifth.status === 200);
+  inbox.length = 0;
+  emails = 0;
+  await signUp("tries@example.com", mine);
+  for (let i = 0; i < 6; i++) await passwordOpens("tries@example.com", mine);
+  const kept = await post("/email-otp/verify-email", { email: "tries@example.com", otp: lastCode(), password: mine });
+  check("so does it when signing in before the email is confirmed asks for more", inbox.length === 5 && kept.status === 200);
 
+  const notPaths = ["/.//example.com/x", "/%2e//example.com", "https://chatlds.invalid//example.com"];
   check(
     "redirects after sign-in stay on this site",
     safeRedirect("/billing?x=1") === "/billing?x=1" &&
-      ["//evil.com", "/\\evil.com", "https://evil.com", "javascript:alert(1)", undefined, ["/a"]].every(
+      [...notPaths, "//evil.com", "/\\evil.com", "https://evil.com", "javascript:alert(1)", undefined, ["/a"]].every(
         (value) => safeRedirect(value) === "/chat"
       )
   );

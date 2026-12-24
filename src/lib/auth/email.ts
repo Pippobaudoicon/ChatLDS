@@ -70,6 +70,13 @@ export function emailLimiter(to: string) {
   };
 }
 
+/** Whether this address can still get an email this hour. Only reads the count. */
+export async function canEmail(to: string) {
+  const { limiter, key } = emailLimiter(to);
+  const left = await limiter?.getRemaining(key).catch(() => null);
+  return !left || left.remaining > 0;
+}
+
 // Resend's REST API: one call, so no SDK.
 async function send(to: string, subject: string, text: string) {
   // Better Auth's own limits are per IP: this one stops many of them flooding one inbox.

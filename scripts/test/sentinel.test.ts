@@ -60,7 +60,7 @@ const run = ([name, ...args]: string[]): unknown => {
       return 1;
     case "evalsha": {
       // A rate limit, [left, limit]: always room, but for the rows one address may write a minute.
-      const id = args[2].match(/bot-log:.*(?=:\d+$)/)?.[0];
+      const id = args[2].match(/(bot|admin-service)-log:.*(?=:\d+$)/)?.[0];
       if (!id) return [59, 60];
       if (logged.has(id)) return [-1, 1];
       logged.add(id);
@@ -248,6 +248,29 @@ void (async () => {
   await signIn("bob", "wrong");
   check("the right password starts the account's count again", events.slice(after).every((e) => e.outcome === "failed"));
 
+  // Wrong codes, per account: 20 in a day, from any address.
+  redis.clear();
+  const tryCodes = async (email: string) => {
+    const answers = [];
+    for (let i = 0; i < 20; i++) {
+      if (i % 3 === 0) await call("/email-otp/send-verification-otp", { email, type: "sign-in" });
+      const from = { "x-vercel-forwarded-for": `198.51.100.${i}` };
+      answers.push((await call("/sign-in/email-otp", { email, otp: "wrong" }, from)).status);
+    }
+    const asked = await call("/email-otp/send-verification-otp", { email, type: "sign-in" });
+    const given = await call("/sign-in/email-otp", { email, otp: lastCode() });
+    return [...answers, asked.status, asked.json.code, given.status, given.json.code].join();
+  };
+  await call("/email-otp/send-verification-otp", { email: "bob@example.com", type: "sign-in" });
+  const onBob = await tryCodes("bob@example.com");
+  check(
+    "after 20 wrong codes no code is sent or taken, logged as blocked",
+    onBob === `${"400,".repeat(20)}429,CODE_ATTEMPTS,429,CODE_ATTEMPTS` && last().reason === "WRONG_CODES" && last().userId === "bob"
+  );
+  check("the same answers for an address without an account", (await tryCodes("nobody@example.com")) === onBob);
+  check("the password still works", (await signIn("bob")).status === 200);
+  check("the day runs from the first wrong code", expires.some((e) => /^86400 nx$/i.test(e)));
+
   // Per address: a new account each time from the same IP.
   redis.clear();
   for (const id of ["anna", "bob", "carl", "anna", "bob", "anna"]) await signIn(id, "wrong");
@@ -415,11 +438,14 @@ void (async () => {
     ).then(async (res) => ({ status: res.status, json: await res.json() }));
   const seen = events.length;
   check("service: a wrong token → 401", (await service("ban-user", { userId: "bob" }, { authorization: "Bearer nope" })).status === 401);
+  check("logged as blocked", last().type === "admin-service" && last().outcome === "blocked" && last().reason === "UNAUTHORIZED");
+  const wrongTokens = events.length;
   check("nor without Bearer", (await service("ban-user", { userId: "bob" }, { authorization: "service-token" })).status === 401);
   check(
     "naming an admin opens nothing without the token",
     (await service("ban-user", { userId: "bob" }, { authorization: "", "x-admin-on-behalf-of": "boss@example.com" })).status === 401
   );
+  check("once a minute from one address", events.length === wrongTokens);
   check(
     "no impersonation, no passwords: only the listed actions",
     (await service("impersonate-user", { userId: "bob" })).status === 404 && (await service("set-user-password", { userId: "bob" })).status === 404
@@ -444,9 +470,10 @@ void (async () => {
   const promoted = [];
   for (const role of ["admin", ["admin"], "user,admin"]) promoted.push(await service("set-role", { userId: "bob", role }));
   check("the token can't make an admin (who could impersonate)", promoted.every((p) => p.status === 400) && bobRow.role === "user");
-  bobRow.role = "admin";
+  bobRow.role = "user,admin";
   const demoted = await service("set-role", { userId: "bob", role: "user" });
-  check("only take the role away", demoted.status === 200 && bobRow.role === "user");
+  check("nor take the role from one", demoted.json.code === "CANNOT_DEMOTE_ADMIN" && bobRow.role === "user,admin");
+  bobRow.role = "user";
   const as = async (headers: Record<string, string>) => {
     const { status } = await service("unban-user", { userId: "bob" }, { "x-admin-on-behalf-of": "", ...headers });
     return status === 200 && !last().userId && last().actorType === "mcp" ? last().onBehalfOf : "refused";
@@ -489,7 +516,7 @@ void (async () => {
   );
   const written = events.slice(seen).filter((e) => e.path?.startsWith("/api/admin-service/"));
   check(
-    "every call is in auth_events, but a wrong token, action or method",
+    "every call is in auth_events, but a wrong action or method",
     written.length === 15 && written.every((e) => e.type.startsWith("admin-") && e.actorType === "mcp" && !e.userId)
   );
   delete process.env.ADMIN_SERVICE_TOKEN;
