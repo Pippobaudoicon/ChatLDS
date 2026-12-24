@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -422,6 +422,8 @@ Read this first before deep code exploration.
   - Auth or guest cookie required.
   - Retrieval + generation + streaming.
   - Per-user, plan-aware Upstash Redis rate limiting.
+  - The question may be at most `MAX_QUESTION_CHARS` (12,000, `src/lib/types.ts`):
+    `400` otherwise. The web composer shows a message and holds the send.
   - Accepts an owned `conversationId` and optional `persistedUserMessageId`.
     When that id is present, it must be the matching tail user row for the current
     turn; the route reuses it instead of inserting a duplicate.
@@ -450,6 +452,14 @@ Read this first before deep code exploration.
     `/api/search`'s `search:<plan>:<userId>` limiter bucket (same `429` response). The hook's client-side `onToolCall` POSTs here and
     returns the JSON to the model. Voice transcripts are not persisted.
   - Smoke check: `REALTIME_MODEL=<id> pnpm run realtime:smoke`.
+- Hourly caps on the other write routes (`limitRoute`, `src/lib/chat/rate-limit.ts`;
+  sliding window, fixed numbers, not counted against the chat quota): `POST /api/feedback`
+  120 (guests 30), `POST /api/conversations` 400 (guests 30), follow-up model calls 400,
+  `POST /api/memory` 10. Guests are also counted per IP at 4× their number. Over it:
+  `429 { error, reset }` with `Retry-After`. Like the chat limit, off without Redis and a
+  Redis error fails the request.
+- Errors raised next to conversation text are logged and rethrown by name and code only
+  (`src/lib/safe-error.ts`): database errors carry the query parameters.
 - `GET /api/chat/[id]/stream`
   - Auth and conversation ownership required.
   - Resumes the current SSE stream through `resumable-stream/generic` when
@@ -518,6 +528,7 @@ Read this first before deep code exploration.
     Free-tier memory still refreshes automatically via the cron job; only the
     manual (spam-prone) trigger is gated.
   - Refreshes recent-conversation memory and period rollups, then returns the updated memory snapshot.
+    Memory model calls (also from feedback and cron) are capped at 8,000 output tokens.
 - `GET /api/conversations`
   - List user conversations (latest first), including `generationStatus` for
     sidebar activity indicators. Optional `?q=` filters by title
@@ -528,6 +539,12 @@ Read this first before deep code exploration.
   - When `initialMessage` is present, the conversation and first user message are
     written atomically in one batch and exposed immediately as pending work; the
     `201` response includes `initialMessageId`.
+- `POST /api/feedback`
+  - Auth or guest cookie, conversation ownership checked. `{ conversationId, assistantMessageId?,
+    clientMessageId?, feedback: "up"|"down", comment? (2000), question? (2000), answerText? (12000) }`.
+    One row per rated answer (updated on a second vote). The row's sources are the saved
+    answer's; a `sources` field from older clients is ignored. A signed-in user's thumbs down,
+    or thumbs up with a comment, updates their memory profile.
 - `GET /api/conversations/[id]`
   - Fetch conversation with full messages.
   - `?status=1` returns only `{ id, generationStatus, updatedAt }` with `no-store`
@@ -544,9 +561,9 @@ Read this first before deep code exploration.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
     while the conversation is still generating. Guests get `followUps: []` and no
     model call. Generated once per answer
-    (small `FOLLOW_UP_MODEL` call, `meta/muse-ember-1.1` by default, minimum reasoning, 500 output tokens, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to simple next questions on the topic (never "rephrase" or "repeat") when the answer is thin or nothing was found, and
-    merged into that message's `details_json.followUps`; later calls return the
-    stored list, so model cost is bounded by the chat quota. Not written if the
+    (small `FOLLOW_UP_MODEL` call, `meta/muse-ember-1.1` by default, minimum reasoning, 500 output tokens, temperature 0.2, one "- " suggestion per line (questions or requests), written in the question's language). Input: the latest question and answer (first 2500 chars each), up to 4 earlier messages (300 chars each) and up to 5 of the answer's sources (cited `[N]` first; reference, topics and summary, 220 chars each); the prompt keeps suggestions on what the answer and sources actually say and falls back to simple next questions on the topic (never "rephrase" or "repeat") when the answer is thin or nothing was found, and
+    merged into that message's `details_json.followUps`, also when empty; later calls
+    return the stored list, and model calls have an hourly cap. Not written if the
     answer was regenerated during the call.
 - `GET /api/settings`
   - Signed-in user or guest (guest cookie). Returns the persistent preferences

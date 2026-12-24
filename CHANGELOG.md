@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.171
+
+- **Request size and rate limits** on feedback, follow-ups, conversations and memory. Per hour: feedback 120 (guests
+  30), new conversations 400 (guests 30), follow-up generations 400, manual memory refresh 10; guests are also counted
+  per IP, at 4 times their limit. Over a limit the route answers `429` with `reset` and `Retry-After`.
+- A chat question may be at most 12,000 characters, the limit a new conversation already had. The website says so
+  under the composer and holds the send; the API answers `400`.
+- `POST /api/feedback` ignores `sources`: it keeps the ones saved with the rated answer. Older app versions still work.
+- Follow-up suggestions are stored also when there are none, and the question in their prompt is clipped like the
+  answer. Memory model calls have an output cap.
+- Answers show no images (their alt text instead), and Mermaid diagrams with `@{ … }` shape data are not drawn.
+- Error logs next to conversation text keep only the error's name and code.
+- zod 4.6.7.
+
 ## 0.12.170
 
 - **Security update: Next.js 16.2.10 → 16.5.2** (with `eslint-config-next`). Fixes every published Next.js advisory

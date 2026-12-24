@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type MutableRefObject } from "react";
-import type { SourceChunk } from "@/lib/types";
 
 export type FeedbackValue = "up" | "down";
 export type FeedbackEntry = { value: FeedbackValue; comment: string | null };
@@ -36,7 +35,6 @@ export function useMessageFeedback(
       messageId: string,
       feedback: FeedbackValue,
       answerText: string,
-      answerSources: SourceChunk[] | undefined,
       question: string | null,
       comment: string | null
     ) => {
@@ -59,7 +57,6 @@ export function useMessageFeedback(
             comment,
             question,
             answerText,
-            sources: answerSources ?? [],
           }),
         });
 

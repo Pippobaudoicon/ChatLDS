@@ -3,9 +3,11 @@
  *
  * Run: `pnpm run test:guest`
  */
+import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
 import { guestIdFromCookie, isGuestId } from "@/lib/auth/guest";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
-import { userSettingsSchema } from "@/lib/api/validation";
+import { chatRequestSchema, feedbackRequestSchema, userSettingsSchema } from "@/lib/api/validation";
+import { limitRoute } from "@/lib/chat/rate-limit";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -30,7 +32,31 @@ check(
   userSettingsSchema.safeParse({ defaultResponseStyle: "balanced" }).success
 );
 
+// Feedback: released clients still send `sources`, whatever is in it; it is dropped, not refused.
+const rated = feedbackRequestSchema.safeParse({ conversationId: uuid, feedback: "down", sources: "anything" });
+check("feedback ignores client sources", rated.success && !("sources" in rated.data));
+
+const ask = (length: number) =>
+  chatRequestSchema.safeParse({ messages: [{ role: "user", parts: [{ type: "text", text: "a".repeat(length) }] }] });
+check("question capped at 12,000 characters", ask(12_000).success && !ask(12_001).success);
+
 void (async () => {
+  // Write routes: a guest is stopped by the per-IP count even with a fresh cookie.
+  process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
+  process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+  globalThis.fetch = async (_url, init) => {
+    const reply = (command: unknown[]) => {
+      if (String(command[0]).toLowerCase() !== "evalsha") return { result: 1 };
+      return { result: [JSON.stringify(command).includes("guest-ip") ? -1 : 5, 30] };
+    };
+    const body = JSON.parse(String(init?.body));
+    return Response.json(Array.isArray(body[0]) ? body.map(reply) : reply(body));
+  };
+  const request = new Request("http://x", { headers: { [CLIENT_IP_HEADER]: "203.0.113.7" } });
+  const guest = await limitRoute(request, `guest:${uuid}`, "feedback", { user: 120, guest: 30 });
+  const account = await limitRoute(request, "user_1", "feedback", { user: 120, guest: 30 });
+  check("guest capped per IP, account not", guest?.status === 429 && account === null);
+
   const entitlements = await getBillingEntitlements(`guest:${uuid}`);
   check("guest plan", entitlements.plan === "guest" && !entitlements.isPro);
   check("guest quota is small", entitlements.limits.chatRequests === 5);

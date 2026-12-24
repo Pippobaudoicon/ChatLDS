@@ -281,3 +281,6 @@ export interface MessageMetadata {
   versions?: AssistantVersion[];
   details?: MessageDetails;
 }
+
+/** The longest question: the first message of a conversation and every later one. */
+export const MAX_QUESTION_CHARS = 12_000;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_SOURCES, SUPER_SOURCES } from "@/lib/types";
+import { DEFAULT_SOURCES, MAX_QUESTION_CHARS, SUPER_SOURCES } from "@/lib/types";
 import type { LessonLanguage, SourceType, UiLanguage } from "@/lib/types";
 import { RESPONSE_STYLE_IDS } from "@/lib/rag/system-prompt";
 import type { ResponseStyleId } from "@/lib/rag/system-prompt";
@@ -50,7 +50,19 @@ const sourceChunkSchema = z.object({
 });
 
 export const chatRequestSchema = z.object({
-  messages: z.array(z.any()).default([]),
+  messages: z
+    .array(z.any())
+    .default([])
+    .refine(
+      (messages) => {
+        // The question the chat route reads: the last message's first text part, or its content.
+        const last = messages.at(-1);
+        const text =
+          last?.parts?.find?.((p: { type?: string } | null) => p?.type === "text")?.text ?? last?.content;
+        return typeof text !== "string" || text.length <= MAX_QUESTION_CHARS;
+      },
+      { message: `Question is longer than ${MAX_QUESTION_CHARS} characters` }
+    ),
   conversationId: uuidSchema.optional().nullable(),
   language: uiLanguageSchema.default("ita"),
   sources: sourcesSchema.default(DEFAULT_SOURCES),
@@ -72,7 +84,7 @@ export const createConversationSchema = z.object({
   sources: sourcesSchema.default(DEFAULT_SOURCES),
   responseStyle: responseStyleSchema.optional(),
   title: z.string().trim().min(1).max(200).optional(),
-  initialMessage: z.string().trim().min(1).max(12000).optional(),
+  initialMessage: z.string().trim().min(1).max(MAX_QUESTION_CHARS).optional(),
 });
 
 // PATCH /api/conversations/[id] — rename and/or change the per-conversation
@@ -131,7 +143,7 @@ export const feedbackRequestSchema = z.object({
   comment: z.string().trim().max(2000).nullable().optional(),
   question: z.string().trim().max(2000).nullable().optional(),
   answerText: z.string().trim().max(12000).nullable().optional(),
-  sources: z.array(sourceChunkSchema).max(120).nullable().optional(),
+  // Older clients also send `sources`: not listed, so dropped, never refused.
 });
 
 export function badRequestFromZod(error: z.ZodError): Response {
