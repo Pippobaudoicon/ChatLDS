@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.174
+
+- **A vote on an answer that has just arrived is still there after a reload.** The website sends the stream's message
+  id for it; the server now saves that id with the answer (`details_json.streamMessageId`) and points the vote to the
+  stored message, also when the vote arrives before the answer is saved. No migration. Votes saved earlier without a
+  message are left as they are. The apps already send the stored id and are unchanged.
+
 ## 0.12.173
 
 - **The two-finger swipe for back and forward works again in browsers on a Mac.** The page blocked overscroll on both
