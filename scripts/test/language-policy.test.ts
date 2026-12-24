@@ -152,8 +152,8 @@ async function main() {
     );
     check("primary failure -> exactly one fallback call (2 total)", requests.length === 2);
     check(
-      "primary failure is logged once, with the error",
-      logged.length === 1 && logged[0].startsWith("Language routing primary model failed") && logged[0].endsWith("structured-output failure"),
+      "primary failure is logged once, with the error's name and not its text",
+      logged.length === 1 && logged[0].startsWith("Language routing primary model failed") && logged[0].endsWith('{"name":"Error"}'),
       JSON.stringify(logged)
     );
     check("fallback uses RAG_ROUTING_FALLBACK_MODEL", requests[1].model === getRoutingFallbackModel() && requests[1].model === "openai/gpt-5.4-mini");

@@ -3,6 +3,7 @@ import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { isGuestId } from "@/lib/auth/guest";
+import { errorSummary, safeError } from "@/lib/safe-error";
 import {
   conversations,
   conversationMemories,
@@ -47,6 +48,8 @@ const MAX_MEMORY_BRIEF_CHARS = getPositiveInt(
   700
 );
 const MAX_SUMMARY_INPUT_CHARS = 8000;
+// Far above the longest valid reply (under 4K tokens), with room for reasoning.
+const MEMORY_MAX_OUTPUT_TOKENS = 8000;
 const MANUAL_REFRESH_CONVERSATION_LIMIT = getPositiveInt(
   process.env.CHAT_MEMORY_MANUAL_CONVERSATION_LIMIT,
   20
@@ -279,6 +282,7 @@ export async function refreshPeriodSummary(
     const result = await generateObject({
       model,
       schema: periodSummarySchema,
+      maxOutputTokens: MEMORY_MAX_OUTPUT_TOKENS,
       // The keys are named here too: some hosts never pass the schema to the model.
       instructions: "You write concise durable memory summaries for personalization. Reply with one JSON object with exactly this key: summary (string, at most 1800 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
@@ -288,7 +292,7 @@ export async function refreshPeriodSummary(
     console.error("Failed to refresh memory period summary", {
       clerkUserId,
       cadence,
-      error,
+      error: errorSummary(error),
     });
     return false;
   }
@@ -319,6 +323,9 @@ export async function refreshPeriodSummary(
         refreshedAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   return true;
@@ -559,6 +566,7 @@ export async function refreshRecentConversationMemory({
     const result = await generateObject({
       model,
       schema: conversationMemorySchema,
+      maxOutputTokens: MEMORY_MAX_OUTPUT_TOKENS,
       instructions: "You write concise durable memory for personalization. Reply with one JSON object with exactly these keys: summary (string, at most 1500 characters), topics (at most 12 strings of at most 80 characters), preferences, facts, feedbackPatterns (each at most 12 strings of at most 160 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
@@ -566,7 +574,7 @@ export async function refreshRecentConversationMemory({
   } catch (error) {
     console.error("Failed to refresh conversation memory", {
       clerkUserId,
-      error,
+      error: errorSummary(error),
     });
     return { status: "failed", conversationsScanned: input.conversations.length };
   }
@@ -601,6 +609,9 @@ export async function refreshRecentConversationMemory({
         summarizedAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   await db
@@ -637,6 +648,9 @@ export async function refreshRecentConversationMemory({
         lastProfiledAt: now,
         updatedAt: now,
       },
+    })
+    .catch((error) => {
+      throw safeError("memory write", error);
     });
 
   return { status: "updated", conversationsScanned: input.conversations.length };
@@ -799,7 +813,7 @@ export async function recordPersonalMemory({
       });
 
   } catch (error) {
-    console.error("Failed to update user memory profile", error);
+    console.error("Failed to update user memory profile", errorSummary(error));
   }
 }
 
@@ -908,6 +922,7 @@ export async function recordFeedbackMemory(
     const { object } = await generateObject({
       model: fakes.model ?? gateway(MEMORY_MODEL),
       schema: feedbackMemorySchema,
+      maxOutputTokens: MEMORY_MAX_OUTPUT_TOKENS,
       instructions: "You maintain concise durable feedback memory. Reply with one JSON object with exactly these keys: profileSummary (string, at most 1400 characters), preferences, feedbackPatterns (each at most 12 strings of at most 160 characters).",
       prompt: truncate(prompt, MAX_SUMMARY_INPUT_CHARS),
     });
@@ -952,6 +967,6 @@ export async function recordFeedbackMemory(
         },
       });
   } catch (error) {
-    console.error("Failed to update feedback memory", error);
+    console.error("Failed to update feedback memory", errorSummary(error));
   }
 }

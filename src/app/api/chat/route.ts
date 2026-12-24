@@ -68,6 +68,7 @@ import {
   usageDetails,
   userTurnIndexBefore,
 } from "@/lib/chat/turn";
+import { safeError } from "@/lib/safe-error";
 import { ALL_SOURCES } from "@/lib/types";
 import type {
   AssistantVersion,
@@ -737,7 +738,7 @@ export async function POST(req: Request) {
       if (notifyToken) keepAlive(sendAnswerReady(notifyToken, conversation.id));
       } catch (error) {
         await markGenerationErrorSafely();
-        throw error;
+        throw safeError("chat answer save", error);
       }
     },
   });
@@ -827,6 +828,6 @@ export async function POST(req: Request) {
   return response;
   } catch (error) {
     await markGenerationErrorSafely();
-    throw error;
+    throw safeError("chat turn", error);
   }
 }

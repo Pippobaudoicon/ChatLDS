@@ -27,9 +27,10 @@ const db = {
   }),
 } as unknown as NonNullable<Parameters<typeof refreshPeriodSummary>[4]>;
 
+const outputCaps: unknown[] = [];
 const answering = (object: unknown) =>
   new MockLanguageModelV4({
-    doGenerate: async () => ({
+    doGenerate: async ({ maxOutputTokens }) => (outputCaps.push(maxOutputTokens), {
       content: [{ type: "text", text: JSON.stringify(object) }],
       finishReason: { unified: "stop", raw: "stop" },
       usage: {
@@ -95,6 +96,7 @@ void (async () => {
   assert.equal(lengths(saved[0].preferencesJson).length, 12);
   assert.equal(lengths(saved[0].feedbackPatternsJson)[0], 160);
   assert.equal(logged.length, 6);
+  assert.ok(outputCaps.every((cap) => cap === 8000), "every memory call caps its output");
   console.log("memory: ok");
 })().catch((error) => {
   process.stderr.write(`${error.stack}\n`);

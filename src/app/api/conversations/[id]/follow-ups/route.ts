@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { conversations, messages } from "@/lib/db/schema";
 import { uuidSchema } from "@/lib/api/validation";
 import { generateFollowUps } from "@/lib/chat/follow-ups";
+import { limitRoute } from "@/lib/chat/rate-limit";
+import { safeError } from "@/lib/safe-error";
 
 export const runtime = "nodejs";
 
@@ -11,9 +13,9 @@ type Params = { params: Promise<{ id: string }> };
 
 // POST /api/conversations/[id]/follow-ups — suggested next questions for the
 // conversation's latest answer. Generated once per answer and stored in its
-// details (`followUps`), so repeat calls return the stored list without a model
-// call; the model cost is therefore bounded by the chat quota.
-export async function POST(_req: Request, { params }: Params) {
+// details (`followUps`), also when empty, so repeat calls return the stored list
+// without a model call. The hourly cap covers calls sent before it is stored.
+export async function POST(req: Request, { params }: Params) {
   const { userId } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
@@ -60,6 +62,10 @@ export async function POST(_req: Request, { params }: Params) {
     return Response.json({ messageId: answer.id, followUps: [] });
   }
 
+  // Above the Pro chat quota: one call per answer.
+  const limited = await limitRoute(req, userId, "follow-ups", { user: 400 });
+  if (limited) return limited;
+
   const followUps = await generateFollowUps({
     question: question.content,
     answer: answer.content,
@@ -70,15 +76,16 @@ export async function POST(_req: Request, { params }: Params) {
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
     sources: answer.sourcesJson ?? [],
   });
-  if (followUps.length > 0) {
-    // Merge into the stored details; skip if the answer was regenerated meanwhile.
-    await db
-      .update(messages)
-      .set({
-        detailsJson: sql`coalesce(${messages.detailsJson}, '{}'::jsonb) || ${JSON.stringify({ followUps })}::jsonb`,
-      })
-      .where(and(eq(messages.id, answer.id), eq(messages.content, answer.content)));
-  }
+  // Merge into the stored details; skip if the answer was regenerated meanwhile.
+  await db
+    .update(messages)
+    .set({
+      detailsJson: sql`coalesce(${messages.detailsJson}, '{}'::jsonb) || ${JSON.stringify({ followUps })}::jsonb`,
+    })
+    .where(and(eq(messages.id, answer.id), eq(messages.content, answer.content)))
+    .catch((error) => {
+      throw safeError("follow-ups update", error);
+    });
 
   return Response.json({ messageId: answer.id, followUps });
 }
