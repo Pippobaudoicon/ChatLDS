@@ -19,6 +19,7 @@ import { CLIENT_IP_HEADER } from "./client-ip";
 import { canEmail, sendCode, sendExistingAccount } from "./email";
 import { eventsPlugin, type SaveEvent } from "./events";
 import { ADMIN_ORIGIN, COOKIE_PREFIX } from "./hosts";
+import { cutName, namePlugin } from "./name";
 import { sentinelPlugin } from "./sentinel";
 import { authAccounts, authSessions, authTwoFactors, authUsers, authVerifications } from "./schema";
 
@@ -190,6 +191,10 @@ export function createAuth(
     // Other ways to ask for or try a code, which neither the website nor the apps use.
     disabledPaths: ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"],
     trustedOrigins: adminOrigin ? [adminOrigin] : [],
+    // A long name from Google mustn't stop a sign-in.
+    databaseHooks: {
+      user: { create: { before: async (user) => ({ data: { ...user, name: user.name && cutName(user.name) } }) } },
+    },
     // 90 days, pushed forward once a day while in use: active users stay signed in.
     session: { expiresIn: 90 * DAY, updateAge: DAY },
     emailAndPassword: {
@@ -281,6 +286,7 @@ export function createAuth(
         })
       ),
       confirmedPasswordPlugin,
+      namePlugin,
       startSessionPlugin,
       ...adminPlugins(saveEvent),
       // The app's token is the `set-auth-token` response header: signed, so a leaked

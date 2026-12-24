@@ -39,6 +39,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     was just sent), `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`), or `429` with
     `X-Retry-After` seconds. One address gets at most 5 emails an hour; after that the answer
     is the same but nothing is sent, and the last code still works.
+  - Since 0.12.176: `name` has at most 100 characters; a longer one at `/sign-up/email` (or `/update-user`)
+    answers `400 INVALID_NAME`. Android already stops at 100. A longer name from Google is cut.
   - Since 0.12.172: `429 CODE_ATTEMPTS` when a code is asked for or given, after 20 wrong codes on
     one account, until 6 hours after the first. The password and Google still work.
   - The token does not change. It lasts 90 days from the last day it was used; any API

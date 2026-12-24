@@ -536,6 +536,43 @@ void (async () => {
       )
   );
 
+  // Names: at most 100 characters.
+  const long = "n".repeat(101);
+  const tooLong = await post("/sign-up/email", { email: "long@example.com", password: "a long password", name: long });
+  check(
+    "sign-up refuses a longer name",
+    tooLong.status === 400 &&
+      (await tooLong.json()).code === "INVALID_NAME" &&
+      !db.user.some((user) => user.email === "long@example.com")
+  );
+  const typing = cookieOf(await startSession("user_clerk1", new Headers(), auth));
+  const rename = async (name: unknown) =>
+    (await call("/update-user", { method: "POST", body: JSON.stringify({ name }), headers: { cookie: typing } })).status;
+  const named = () => db.user.find((user) => user.id === "user_clerk1")!.name as string;
+  check(
+    "so does update-user, and anything that isn't text",
+    (await rename(long)) === 400 &&
+      (await rename([long])) === 400 &&
+      (await rename("n".repeat(100))) === 200 &&
+      named().length === 100
+  );
+  db.user.find((user) => user.id === "user_clerk1")!.name = long;
+  const longNamed = await call("/get-session", { headers: { cookie: typing } });
+  check("an account with a longer name from before goes on", (await longNamed.json()).user.name === long && named() === long);
+  // What a Google sign-in calls to make the account.
+  const { internalAdapter } = await auth.$context;
+  const google = await internalAdapter.createUser(
+    { name: long, email: "google@example.com", emailVerified: true },
+    { method: "test" }
+  );
+  check(
+    "a longer name from Google or Clerk is cut, not refused, and never inside an emoji",
+    google.name === "n".repeat(100) &&
+      toAuthRows({ ...clerkUser, firstName: long } as typeof clerkUser).user.name === "n".repeat(100) &&
+      toAuthRows({ ...clerkUser, firstName: `${"n".repeat(99)}\u{1F600}`, lastName: null } as typeof clerkUser).user.name ===
+        "n".repeat(99)
+  );
+
   if (failures > 0) {
     console.error(`\n${failures} failure(s)`);
     process.exit(1);

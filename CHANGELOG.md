@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.176
+
+Admin, account name and sign-in log rules. No migration, no new environment variables.
+
+- **Admin role changes keep at least one admin:** `/api/auth/admin/set-role` refuses removing your own admin role
+  (`400 CANNOT_DEMOTE_YOURSELF`).
+- `/api/auth/admin/ban-user` refuses an admin (`400 CANNOT_BAN_ADMIN`), as the admin service does.
+- Admin service: `revoke-user-sessions` and `revoke-session` refuse an admin (`400 CANNOT_REVOKE_ADMIN`); use the admin
+  app.
+- **The account name has at most 100 characters**, as in the forms: sign-up and `update-user` answer
+  `400 INVALID_NAME` over that. Longer names from Google or Clerk are cut. Stored names are left as they are.
+- The log row of a rate-limited request names Better Auth's endpoint (`/callback/:id`), or `unknown`.
+- A password-reset email asked for by an admin is logged: `admin-reset-password`, with who asked and for whom.
+- A signed-in admin's authenticator code is refused on production when Redis can't count the try
+  (`429 TOO_MANY_ATTEMPTS`), like the other sign-in limits.
+
 ## 0.12.175
 
 Dependency upkeep. No change to the API, the database or the environment variables.
