@@ -64,10 +64,17 @@ function copyFor(headers: Headers | undefined) {
 export function emailLimiter(to: string) {
   return {
     limiter: getSlidingWindowRateLimit("auth-email", EMAILS_PER_HOUR, "1 h"),
-    key: createHash("sha256").update(to).digest("hex"),
+    key: createHash("sha256").update(to.toLowerCase()).digest("hex"),
     limit: EMAILS_PER_HOUR,
     window: "1 h",
   };
+}
+
+/** Whether this address can still get an email this hour. Only reads the count. */
+export async function canEmail(to: string) {
+  const { limiter, key } = emailLimiter(to);
+  const left = await limiter?.getRemaining(key).catch(() => null);
+  return !left || left.remaining > 0;
 }
 
 // Resend's REST API: one call, so no SDK.

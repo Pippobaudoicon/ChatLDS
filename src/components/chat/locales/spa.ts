@@ -166,6 +166,7 @@ export const spa = {
     cancel: "Cancelar",
     sendFeedback: "Enviar comentarios",
     placeholder: "Haz una pregunta a ChatLDS...",
+    tooLong: "Tu mensaje es demasiado largo (máximo {max} caracteres). Acórtalo para enviarlo.",
     voice: {
       start: "Conversación por voz",
       stop: "Detener la conversación por voz",
@@ -413,6 +414,7 @@ export const spa = {
         password: "La contraseña debe tener entre 8 y 128 caracteres.",
         tooMany: "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
         locked: "Demasiadas contraseñas incorrectas. Inicia sesión con un código por correo o inténtalo de nuevo en 15 minutos.",
+        codesLocked: "Demasiados códigos incorrectos. Inténtalo de nuevo en 6 horas. Si ya has iniciado sesión con una contraseña o con Google, todavía puedes hacerlo.",
         breached: "Esta contraseña ha aparecido en una filtración de datos. Elige otra.",
         disposable: "Usa una dirección de correo permanente, no una desechable.",
         bot: "No pudimos verificar este navegador. Recarga la página e inténtalo de nuevo.",

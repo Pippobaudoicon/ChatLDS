@@ -177,7 +177,8 @@ html,
 body {
   height: 100%;
   overflow: hidden;
-  overscroll-behavior: none;
+  /* Vertical only: horizontal overscroll is the trackpad back/forward swipe. */
+  overscroll-behavior-y: none;
 }
 
 /* Fill the viewport reliably in iOS PWA mode (fixes bottom ghost gap). */

@@ -246,6 +246,8 @@ export interface MessageDetails {
   toolNames?: string[];
   retrieval?: RetrievalTrace;
   latency?: LatencyTrace;
+  /** The answer's message id in the stream; votes sent with it find the stored row. */
+  streamMessageId?: string;
   /** Suggested next questions, added after the turn by
    *  POST /api/conversations/[id]/follow-ups. */
   followUps?: string[];
@@ -281,3 +283,6 @@ export interface MessageMetadata {
   versions?: AssistantVersion[];
   details?: MessageDetails;
 }
+
+/** The longest question: the first message of a conversation and every later one. */
+export const MAX_QUESTION_CHARS = 12_000;

@@ -167,6 +167,7 @@ export const eng = {
     cancel: "Cancel",
     sendFeedback: "Send feedback",
     placeholder: "Ask a question to ChatLDS...",
+    tooLong: "Your message is too long ({max} characters at most). Shorten it to send it.",
     voice: {
       start: "Voice conversation",
       stop: "Stop voice conversation",
@@ -414,6 +415,7 @@ export const eng = {
         password: "The password must have 8 to 128 characters.",
         tooMany: "Too many attempts. Wait a minute and try again.",
         locked: "Too many wrong passwords. Sign in with an emailed code, or try again in 15 minutes.",
+        codesLocked: "Too many wrong codes. Try again in 6 hours. If you have signed in with a password or Google before, you still can.",
         breached: "This password has appeared in a data breach. Choose a different one.",
         disposable: "Use a permanent email address, not a disposable one.",
         bot: "We couldn't verify this browser. Reload the page and try again.",

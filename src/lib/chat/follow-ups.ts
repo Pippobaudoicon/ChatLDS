@@ -4,6 +4,7 @@
 
 import { generateText, gateway } from "ai";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
+import { errorSummary } from "@/lib/safe-error";
 import type { SourceChunk } from "@/lib/types";
 
 // A small, fast multilingual model: three short suggestions need no more.
@@ -16,8 +17,8 @@ const FOLLOW_UP_TIMEOUT_MS = 10_000;
 
 export const MAX_FOLLOW_UPS = 3;
 export const MAX_FOLLOW_UP_LENGTH = 120;
-// Only the answer's opening matters for picking next messages; keeps the call cheap.
-const MAX_ANSWER_CHARS = 2500;
+// Only the opening of the question and the answer matters for picking next messages; keeps the call cheap.
+const MAX_TURN_CHARS = 2500;
 
 /**
  * Clean model output into at most {@link MAX_FOLLOW_UPS} short, distinct
@@ -127,8 +128,8 @@ export function buildFollowUpPrompt({ question, answer, history = [], sources = 
           .join("\n")
     );
   }
-  parts.push(`Latest user message:\n${question.trim()}`);
-  parts.push(`Assistant answer:\n${answer.trim().slice(0, MAX_ANSWER_CHARS)}`);
+  parts.push(`Latest user message:\n${question.trim().slice(0, MAX_TURN_CHARS)}`);
+  parts.push(`Assistant answer:\n${answer.trim().slice(0, MAX_TURN_CHARS)}`);
   const picked = pickFollowUpSources(answer, sources);
   if (picked.length > 0) {
     parts.push("Sources the answer is based on:\n" + picked.map((s) => `- ${describeSource(s)}`).join("\n"));
@@ -182,7 +183,7 @@ async function generateOnce(prompt: string, question: string): Promise<string[]>
     });
     return parseFollowUpText(result.text, question);
   } catch (error) {
-    console.error("Follow-up suggestion generation failed", error);
+    console.error("Follow-up suggestion generation failed", errorSummary(error));
     return [];
   }
 }

@@ -6,5 +6,7 @@ export function safeRedirect(value: string | string[] | undefined, adminOrigin =
   const base = "https://chatlds.invalid";
   const url = URL.canParse(value, base) ? new URL(value, base) : null;
   if (url && url.origin === adminOrigin) return url.href;
+  // Resolved, some values become "//host", which is no path.
+  if (url?.pathname.startsWith("//")) return "/chat";
   return url?.origin === base ? url.pathname + url.search + url.hash : "/chat";
 }

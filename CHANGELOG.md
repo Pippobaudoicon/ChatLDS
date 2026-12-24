@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.12.174
+
+- **A vote on an answer that has just arrived is still there after a reload.** The website sends the stream's message
+  id for it; the server now saves that id with the answer (`details_json.streamMessageId`) and points the vote to the
+  stored message, also when the vote arrives before the answer is saved. No migration. Votes saved earlier without a
+  message are left as they are. The apps already send the stored id and are unchanged.
+
+## 0.12.173
+
+- **The two-finger swipe for back and forward works again in browsers on a Mac.** The page blocked overscroll on both
+  axes; it now blocks only the vertical one, so there is still no pull-to-refresh or bounce. The native apps are not
+  affected.
+
+## 0.12.172
+
+Sign-up, code and redirect checks. No change to the database or the environment variables.
+
+- **Confirming a new account** (`/api/auth/email-otp/verify-email`) takes an optional `password`, which becomes the
+  account's password. The website sends the one just typed. Released apps don't: they keep the password of the sign-up,
+  unless a second sign-up with another password came before the code; then the account has none until a reset. It is
+  checked like a new password (`PASSWORD_COMPROMISED`); the website then asks for another one.
+- Confirming an account, or resetting its password before it was confirmed, starts it clean: no earlier Google link or
+  session. A sign-in with a code already did. It happens before the account counts as confirmed, so if it fails halfway
+  a new code does it again.
+- Sign-up answers with the same fields and values whether the address is new or known.
+- **Emailed codes:** over 5 emails an hour to one address the answer is the same and the last code stays valid. After 20
+  wrong codes on one account no code is sent or taken for it until 6 hours after the first (`429 CODE_ATTEMPTS`); the
+  password and Google still work. Logged once a minute per address.
+- Sign-up: 60 an hour from one network, instead of 3 every 10 seconds.
+- Closed, as neither the website nor the apps use them: `/send-verification-email`, `/forget-password/email-otp`,
+  `/email-otp/check-verification-otp` (under `/api/auth`).
+- The app's billing link removes the browser's guest cookie, so guest chats are moved only by a sign-in made there.
+- `redirect_url`: values whose path begins with `//` go to `/chat`.
+- Admin service: `set-role` refuses an admin (`400 CANNOT_DEMOTE_ADMIN`, use the admin app), and a wrong token is logged,
+  once a minute per address.
+- `vercel.app` hosts are accepted for sign-in on previews and dev, not on production.
+
+## 0.12.171
+
+- **Request size and rate limits** on feedback, follow-ups, conversations and memory. Per hour: feedback 120 (guests
+  30), new conversations 400 (guests 30), follow-up generations 400, manual memory refresh 10; guests are also counted
+  per IP (an IPv6 address counts as its /64), at 4 times their limit. Over a limit the route answers `429` with `reset` and `Retry-After`.
+- A chat question may be at most 12,000 characters, the limit a new conversation already had. The website says so
+  under the composer and holds the send; the API answers `400`. Regenerate accepts the same length.
+- `POST /api/feedback` ignores `sources`, and a feedback row no longer copies them: they stay on the rated message.
+  Older app versions still work. The website cuts long feedback fields to the API's limits, so the vote is kept.
+- A source sent back to regenerate an answer may have an `id` and a `verse` of at most 500 characters.
+- Follow-up suggestions are stored also when there are none, and the question in their prompt is clipped like the
+  answer. Memory model calls have an output cap.
+- Answers show no images (their alt text instead). Mermaid diagrams with `@{ … }` shape data, image or media HTML
+  tags, or CSS `url()` / `@import` are not drawn.
+- Error logs next to conversation text keep only the error's name, code, HTTP status, finish reason and stack lines.
+- zod 4.6.7.
+
+## 0.12.170
+
+- **Security update: Next.js 16.2.10 → 16.5.2** (with `eslint-config-next`). Fixes every published Next.js advisory
+  that affected the version we had, critical ones included. The 16.2 line has no fix for the recent ones.
+- Comes with it: `sharp` 0.34.5 → 0.35.6. `react` and `react-dom` stay at 19.2.4. No change to the API, the database
+  or the environment variables.
+
 ## 0.12.169
 
 - **Citations open the right source.** The model now cites each source by a short code (`k7m`) instead of its number.

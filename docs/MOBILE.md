@@ -24,7 +24,11 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     `/api/auth/sign-in/email-otp` `{email, otp}` (existing accounts only; an unknown email
     gets the same `200` but no code);
     `/api/auth/sign-up/email` `{email, password, name}` then
-    `/api/auth/email-otp/verify-email` `{email, otp}`;
+    `/api/auth/email-otp/verify-email` `{email, otp, password}`: since 0.12.172 send the password
+    just typed (at sign-up, or at the sign-in that answered `EMAIL_NOT_VERIFIED`) again with the
+    code, and it becomes the account's. `password` is optional: without it the account keeps the one of the
+    sign-up, but if two sign-ups with different passwords came before the code it has none, and
+    `/sign-in/email` answers `INVALID_EMAIL_OR_PASSWORD` until a reset;
     `/api/auth/email-otp/request-password-reset` `{email}` then
     `/api/auth/email-otp/reset-password` `{email, otp, password}`;
     `/api/auth/sign-in/social` `{provider: "google", idToken: {token}}` with a Google ID token
@@ -34,7 +38,9 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   - Errors are `{code, message}` (`INVALID_EMAIL_OR_PASSWORD`, `EMAIL_NOT_VERIFIED` (a new code
     was just sent), `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`), or `429` with
     `X-Retry-After` seconds. One address gets at most 5 emails an hour; after that the answer
-    is the same but nothing is sent.
+    is the same but nothing is sent, and the last code still works.
+  - Since 0.12.172: `429 CODE_ATTEMPTS` when a code is asked for or given, after 20 wrong codes on
+    one account, until 6 hours after the first. The password and Google still work.
   - The token does not change. It lasts 90 days from the last day it was used; any API
     request extends it. Sign out: **POST `/api/auth/sign-out`**.
   - `GET /api/auth/get-session` returns `{session, user: {id, name, email, image}}` or `null`.
@@ -45,7 +51,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     an admin signs in with an emailed code or Google.
   - `403 BANNED_USER` from any sign-in: an admin banned the account.
   - Since 0.12.157, new codes worth their own message: `400 PASSWORD_COMPROMISED` (sign-up, new
-    password: it is in a known data breach, choose another; after a reset the emailed code is still
+    password, and the password sent with `verify-email`: it is in a known data breach, choose another; at a reset or `verify-email` the emailed code is still
     good), `400 DISPOSABLE_EMAIL` (sign-up), `429 PASSWORD_ATTEMPTS` (`/sign-in/email`, 5 wrong
     passwords from this address: up to 15 minutes, or an emailed code, or a reset, which lets them in
     at once). From the third wrong password on an account an answer takes 2
@@ -225,6 +231,17 @@ deleting anything; `502` still means nothing was deleted and a retry is safe. Th
 delete confirmation must say "An active Google Play subscription will be cancelled."
 
 `POST /api/billing/play/rtdn` is for Google Pub/Sub only; the app never calls it.
+
+## Limits (0.12.171)
+
+- A question over 12,000 characters gets `400`, on the first message (as before) and now on every later one in
+  `POST /api/chat`. The apps don't check it yet: they show their generic error. `regenerateQuestion` has the same
+  limit (it was 4,000).
+- In `fixedChunks`, `id` and `verse` are at most 500 characters. The server's own sources are far shorter.
+- `POST /api/feedback` ignores `sources`. `comment`, `question` and `answerText` keep their limits.
+- Hourly caps answer `429 { "error": "Rate limit exceeded", "reset": <epoch ms> }` with `Retry-After`: feedback 120
+  (guests 30), new conversations 400 (guests 30), follow-ups 400. Normal use doesn't reach them.
+- Answers load no images, on the website (since 0.12.171) and in the apps' Markdown renderers. Keep it so.
 
 ## Copied types
 
