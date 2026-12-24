@@ -191,7 +191,7 @@ function AppShellContent({ children }: AppShellProps) {
   };
 
   return (
-    <div className="app-shell-height flex w-full overflow-hidden bg-background overscroll-none">
+    <div className="app-shell-height flex w-full overflow-hidden bg-background overscroll-y-none">
       {/* Desktop sidebar — collapsible, closed at start. The inner fixed width
           keeps content from reflowing while the outer width animates. */}
       <aside
