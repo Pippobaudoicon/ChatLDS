@@ -884,7 +884,7 @@ Notes:
   a turn allows one retrieval round with at most two `semantic_search` calls (one
   for free/guest; specific lookups are not counted, see §4 step 8);
   the tools refuse a second round (`createRagTools`), and the fourth and last step sends
-  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line at the end of the messages that repeats the raw question ("Now answer this question, in the language it is written in: ..."; after a tool step the model sometimes answers in English even when the passages are Italian, cause not established, and repeating the question reduces it). Retrieval caching lives in the tool layer
+  `toolChoice: "none"` so it must answer (`tool-loop-policy.ts`). After a tool step it also appends one user line at the end of the messages that repeats the raw question ("Now answer this question, in the language it is written in: ..."; after a tool step the model sometimes answers in English even when the passages are Italian, cause not established, and repeating the question reduces it). If the model returns a tool call despite `none`, `ai` raises `ToolChoiceViolationError` after the text: the route does not fail the turn on it, and `keepTextOnToolChoiceViolation` removes it from the stream when text was written (the finish event still says `finishReason: "error"`). Retrieval caching lives in the tool layer
   for `semantic_search`, `lookup_scripture_passage`, and `search_conference_talks`.
   `stopWhen: isStepCount(4)` is the emergency cap for model + tool steps per
   turn. The only pre-seeded context is the regenerate-with-fixed-chunks path

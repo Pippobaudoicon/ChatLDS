@@ -358,6 +358,9 @@ export const MessageResponse = memo(
           )}
           plugins={plugins}
           components={streamdownComponents}
+          // No inner scroll box for long tables and code blocks.
+          tableMaxHeight="none"
+          codeBlockMaxHeight="none"
           {...props}
         />
       </Suspense>

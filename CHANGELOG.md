@@ -14,6 +14,10 @@ Dependency upkeep. No change to the API, the database or the environment variabl
   route sets `redactToolErrors`, so the stream is as before. No change for the apps.
 - `streamdown` renamed some layout classes; the ones that place its code, table and diagram controls are added to the
   CSS build.
+- Long tables and code blocks show in full, as before: newer `streamdown` puts them in a scroll box by default.
+- **A tool call against `toolChoice: "none"` no longer fails an answer.** Newer `ai` reports it as an error (last step,
+  or regenerate with fixed passages). If text was already written it is saved and the client gets no error; with no
+  text the turn fails.
 
 ## 0.12.174
 
