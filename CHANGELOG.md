@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.173
+
+- **The two-finger swipe for back and forward works again in browsers on a Mac.** The page blocked overscroll on both
+  axes; it now blocks only the vertical one, so there is still no pull-to-refresh or bounce. The native apps are not
+  affected.
+
 ## 0.12.170
 
 - **Security update: Next.js 16.2.10 → 16.5.2** (with `eslint-config-next`). Fixes every published Next.js advisory
