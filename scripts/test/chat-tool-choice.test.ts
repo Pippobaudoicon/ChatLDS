@@ -48,6 +48,10 @@ function stub(id: string, exports: object) {
   require.cache[path] = { id: path, filename: path, loaded: true, exports } as unknown as NodeJS.Module;
 }
 stub("next/server", { after: () => {} });
+// Off whatever the environment holds: the Vercel build has the Redis variables.
+stub("@/lib/chat/rate-limit", { getChatRateLimiter: () => null });
+stub("@/lib/chat/resumable-stream", { getChatStreamContext: () => null });
+delete process.env.RAG_VERSE_TABLE;
 stub("@/lib/db", { getDb: () => db });
 stub("@/lib/auth/guest", { getViewer: async () => ({ userId: "guest:test" }), isGuestId: () => true });
 
