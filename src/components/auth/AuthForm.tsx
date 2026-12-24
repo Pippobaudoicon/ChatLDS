@@ -23,6 +23,7 @@ const LABEL = "block space-y-1.5 text-xs font-medium text-muted-foreground";
 
 export function errorText(t: Copy["form"], error: { code?: string; status?: number }) {
   if (error.code === "PASSWORD_ATTEMPTS") return t.errors.locked;
+  if (error.code === "CODE_ATTEMPTS") return t.errors.codesLocked;
   if (error.status === 429) return t.errors.tooMany;
   switch (error.code) {
     case "PASSWORD_COMPROMISED":
@@ -92,6 +93,8 @@ export function AuthForm({
       setStep("verify");
       return false;
     }
+    // The code's step has no password field; the code is still good after choosing another.
+    if (step === "verify" && "code" in error && error.code === "PASSWORD_COMPROMISED") switchMode("sign-up");
     setError(errorText(t.form, error));
     return false;
   }
@@ -140,7 +143,9 @@ export function AuthForm({
       return;
     }
     if (step === "verify") {
-      if (await run(() => authClient.emailOtp.verifyEmail({ email, otp }))) done();
+      // The password typed here, whatever an earlier sign-up with this email said.
+      const confirmed = { email, otp, password };
+      if (await run(() => authClient.emailOtp.verifyEmail(confirmed))) done();
     } else if (step === "code") {
       if (await run(() => authClient.signIn.emailOtp({ email, otp }))) done();
     } else if (step === "totp") {

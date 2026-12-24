@@ -151,8 +151,16 @@ Read this first before deep code exploration.
     counted in Upstash per the visitor's IP from `x-vercel-forwarded-for` (`client-ip.ts`, set by
     Vercel, never the client's; also the session `ip_address` and the guest chat
     limit); off in `next dev`. In production without Redis every sign-in
-    endpoint answers 429. One address gets at most 5 emails an hour (`email.ts`): the next
-    ones are logged and not sent, with the same answer, so nobody learns who has an account.
+    endpoint answers 429. Sign-up has its own: 60 an hour per IP, enough for a room of people on one
+    Wi-Fi. One address gets at most 5 emails an hour (`email.ts`): over that no code is made (the last
+    one stays valid) and the answer is the same, so nobody learns who has an account. For the same reason
+    `customSyntheticUser` makes the sign-up answer to a known address equal to a new one's.
+  - Confirming a new account (`confirmedPasswordPlugin` in `server.ts`): `/email-otp/verify-email` takes
+    the password with the code, and that one becomes the account's; earlier Google links and
+    sessions go (after a reset too). `startClean()` does it once the code is accepted and before the account counts
+    as confirmed (`beforeEmailVerification`, `onPasswordReset`), so a failure halfway is repaired by a new code. Released apps send the code alone: the password of the sign-up stays, but a second
+    sign-up with another password removes it, and they need a reset.
+  - `disabledPaths`: the ways to ask for or try a code that no client of ours uses.
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
     the sign-up form, Google or the Clerk bridge.
   - Google One Tap (`src/components/auth/GoogleOneTap.tsx`) on the app pages, signed-out visitors only:
@@ -167,7 +175,7 @@ Read this first before deep code exploration.
     `dropHostCookiePlugin`, whose expired cookie would hide the real one. `test:admin` checks the
     token from every way the app signs in, with the shared cookie on.
   - `allowedHosts` in `server.ts` are also the origins allowed to send authenticated
-    requests: list only our own hosts.
+    requests: list only our own hosts. The `vercel.app` ones are there except on production.
   - The session cookie is set for all of `chatlds.it` on production and on the `development`
     deployment (`hosts.ts`), so the admin app gets it. Both share that domain, so dev's cookies are
     called `chatlds-dev.*`. Other previews and `next dev` keep it on their own host. The
@@ -217,10 +225,11 @@ Read this first before deep code exploration.
   `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
   `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
   to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
-  `user`; making an admin is for the admin app, with a code. An admin can't be banned or deleted
-  there before losing the role (`400 CANNOT_BAN_ADMIN`, `CANNOT_DELETE_ADMIN`).
+  `user`, and not for an admin (`400 CANNOT_DEMOTE_ADMIN`): giving or taking that role is for the admin app,
+  with a code. An admin can't be banned or deleted there either (`400 CANNOT_BAN_ADMIN`, `CANNOT_DELETE_ADMIN`).
   60 calls a minute in all. Every call is an `auth_events` row with whom
-  (`target_user_id`), except a wrong token, action or method and rate-limited calls. Errors are
+  (`target_user_id`), except a wrong action or method and rate-limited calls; a wrong token is one
+  (`admin-service`, `blocked`, `UNAUTHORIZED`) at most once a minute per address. Errors are
   `{code, message}`.
 - **Sentinel** (`sentinel.ts`): our own checks, each a row in `security_events` with the check as
   `reason`. No check, Redis or log failure makes a sign-in fail.
@@ -230,7 +239,12 @@ Read this first before deep code exploration.
     accounts, for all. The account is never blocked for everybody, or a stranger could keep its owner
     out. An IPv6 address counts as its /64. A password reset clears the account everywhere; signing in
     (password or emailed code) clears it for that address.
-  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change and reset, with Better Auth's
+  - `WRONG_CODES` (`blocked`, `429 CODE_ATTEMPTS`): from 20 wrong emailed codes on an account, whatever
+    addresses they come from, no code is sent or taken for it until 6 hours after the first. Its password and
+    Google still work. Counted for any email, with an account or not, so the answer doesn't tell which. One row a
+    minute per address.
+  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change, reset and the password sent with
+    `verify-email`, with Better Auth's
     `isPasswordCompromised()`. Only 5 characters of the SHA-1 leave; no answer in 3 seconds = accepted
     and logged to the console.
   - `DISPOSABLE_EMAIL` (`blocked`, 400): sign-up only, list in `disposable-domains.ts`.

@@ -4,6 +4,10 @@
  * - Wrong passwords, in 15 minutes: from 3 on an account each try waits (challenged); from 5 on
  *   it from one address, that address is refused there (blocked), and from 30 on any accounts it
  *   is refused everywhere. Never the account for everybody: a stranger could keep its owner out.
+ * - Wrong emailed codes: from 20 on an account, no code is sent or taken for it until 6 hours
+ *   after the first (blocked). Its password and Google still work. Counted for any address, with an
+ *   account or not, so the answer doesn't tell which.
+ * - Emails over the hourly limit of an address: the usual answer, and the last code stays valid.
  * - Disposable email domains: refused at sign-up (disposable-domains.ts).
  * - Breached passwords: a new one found by Have I Been Pwned is refused.
  * - Impossible travel: a sign-in from another country than the last one within an hour is logged.
@@ -19,20 +23,35 @@ import { checkBotId } from "botid/server";
 import { getRedis, hasRedisConfig } from "@/lib/rag/cache";
 import { BOT_CHECKED } from "./bot-paths";
 import { CLIENT_IP_HEADER, network } from "./client-ip";
+import { canEmail } from "./email";
 import { isDisposable } from "./disposable-domains";
 import { firstThisMinute, logEvent, type SaveEvent } from "./events";
 
 const KEY = "rag:sentinel:";
-export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000 };
+export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000, codes: 20, codeSeconds: 6 * 60 * 60 };
 const TRAVEL_SECONDS = 60 * 60;
 // Where Better Auth hands out a session after the person proved who they are.
 const SIGN_IN = ["/sign-in/email", "/sign-in/email-otp", "/sign-in/social", "/callback/:id"];
 // Where a new password is set, and what events.ts calls it.
 const NEW_PASSWORD: Record<string, string> = {
   "/sign-up/email": "sign-up",
+  "/email-otp/verify-email": "verify-email",
   "/change-password": "change-password",
   "/email-otp/reset-password": "reset-password",
 };
+
+// Where a code is asked for and where it is given, and what the log calls it.
+const ASKS_CODE: Record<string, string> = {
+  "/email-otp/send-verification-otp": "email-code",
+  "/email-otp/request-password-reset": "email-code",
+};
+const GIVES_CODE: Record<string, string> = {
+  "/sign-in/email-otp": "sign-in",
+  "/email-otp/verify-email": "verify-email",
+  "/email-otp/reset-password": "reset-password",
+};
+// All alike: with an account the third wrong try uses the code up, without one there is no code.
+const WRONG_CODE = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 
 const fine = (what: string) => (err: unknown) => {
   console.error("[auth] sentinel skipped", what, (err as Error).message);
@@ -56,6 +75,8 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 /** The account's wrong tries: a Redis hash with one count per address, and `all`. */
 const accountKey = (email: string) => `${KEY}wrong:account:${hash(email.toLowerCase())}`;
 
+const codesKey = (email: string) => `${KEY}wrong:codes:${hash(email.toLowerCase())}`;
+
 function triesOf(ctx: HookEndpointContext) {
   const { email } = (ctx.body ?? {}) as { email?: unknown };
   const ip = (ctx.headers ?? ctx.request?.headers)?.get(CLIENT_IP_HEADER)?.split(",")[0].trim();
@@ -72,6 +93,35 @@ export const sentinelPlugin = (save?: SaveEvent) =>
     id: "chatlds-sentinel",
     hooks: {
       before: [
+        {
+          matcher: (ctx) => (ctx.path ?? "") in { ...ASKS_CODE, ...GIVES_CODE },
+          handler: createAuthMiddleware(async (ctx) => {
+            const { email } = (ctx.body ?? {}) as { email?: unknown };
+            if (typeof email !== "string" || !hasRedisConfig()) return;
+            const wrong = await getRedis().get<number>(codesKey(email)).catch(fine("wrong codes"));
+            if (Number(wrong) >= WRONG.codes) {
+              const headers = ctx.headers ?? ctx.request?.headers;
+              if (headers && (await firstThisMinute("code-log", headers))) {
+                await logEvent(
+                  headers,
+                  {
+                    type: ASKS_CODE[ctx.path] ?? GIVES_CODE[ctx.path],
+                    outcome: "blocked",
+                    reason: "WRONG_CODES",
+                    userId: await userIdOf(ctx, email),
+                    path: ctx.path,
+                  },
+                  save
+                );
+              }
+              throw new APIError("TOO_MANY_REQUESTS", {
+                code: "CODE_ATTEMPTS",
+                message: "Too many wrong codes. Try again in 6 hours. If you have signed in with a password or Google before, you still can.",
+              });
+            }
+            if (ctx.path in ASKS_CODE && !(await canEmail(email.toLowerCase()))) return ctx.json({ success: true });
+          }),
+        },
         {
           matcher: (ctx) => ctx.path === "/sign-up/email",
           handler: createAuthMiddleware(async (ctx) => {
@@ -145,6 +195,18 @@ export const sentinelPlugin = (save?: SaveEvent) =>
         },
       ],
       after: [
+        {
+          matcher: (ctx) => (ctx.path ?? "") in GIVES_CODE,
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned } = ctx.context;
+            const { email } = (ctx.body ?? {}) as { email?: unknown };
+            if (typeof email !== "string" || !hasRedisConfig()) return;
+            if (!isAPIError(returned) || !WRONG_CODE.includes(String(returned.body?.code))) return;
+            const key = codesKey(email);
+            // NX: 6 hours from the first.
+            await getRedis().pipeline().incr(key).expire(key, WRONG.codeSeconds, "NX").exec().catch(fine("wrong codes"));
+          }),
+        },
         {
           matcher: (ctx) => ["/sign-in/email", "/sign-in/email-otp", "/email-otp/reset-password"].includes(ctx.path ?? ""),
           handler: createAuthMiddleware(async (ctx) => {

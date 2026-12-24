@@ -70,6 +70,22 @@ void (async () => {
   check("guest quota is small", entitlements.limits.chatRequests === 5);
   check("guest window is 30d", entitlements.limits.window === "30d");
 
+  // GET /api/auth/handoff with a guest cookie: the proxy moves guest chats only while it is there.
+  const stub = (path: string, exports: object) => {
+    const id = require.resolve(path);
+    require.cache[id] = { id, filename: id, loaded: true, exports } as NodeJS.Module;
+  };
+  let signedIn: string | null = null;
+  stub("@/lib/auth/user", { getUserId: async () => signedIn });
+  stub("@/lib/auth/billing-handoff", { redeemHandoff: async (token: string) => (token === "good" ? "user_1" : null) });
+  stub("@/lib/auth/clerk-bridge", { sessionForClerkUser: async () => new Headers({ "set-cookie": "session=1" }) });
+  const { GET } = await import("@/app/api/auth/handoff/route");
+  const open = async (token: string) => (await GET(new Request(`https://chatlds.it/api/auth/handoff?token=${token}`))).headers.getSetCookie();
+  check("billing link: signs in and drops the guest cookie", (await open("good")).join() === "session=1,chatlds_guest=; Path=/; Max-Age=0");
+  check("a used link leaves it", (await open("used")).length === 0);
+  signedIn = "user_2";
+  check("so does a browser already signed in", (await open("good")).length === 0);
+
   if (failures > 0) {
     console.error(`\n${failures} failure(s)`);
     process.exit(1);
