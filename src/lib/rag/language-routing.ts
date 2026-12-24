@@ -3,6 +3,7 @@ import { detectAll } from "tinyld";
 import { z } from "zod";
 import type { CorpusLanguage, Language } from "@/lib/types";
 import { isLanguageRoutingEnabled } from "@/lib/rag/flags";
+import { errorSummary } from "@/lib/safe-error";
 
 // Routing/translation is an independent workload from the final-answer model
 // (`CHAT_MODEL`): a small, fast, reliable structured-output translator. Selected
@@ -344,13 +345,13 @@ export async function routeQueryLanguage(
   } catch (primaryError) {
     // One-shot fallback only — never a retry loop. A primary structured-output
     // failure retries exactly once with the configured fallback model.
-    console.error(`Language routing primary model failed (${primaryModel}); trying fallback`, primaryError);
+    console.error(`Language routing primary model failed (${primaryModel}); trying fallback`, errorSummary(primaryError));
     try {
       output = await call(buildRequest(fallbackModel));
       routingModel = fallbackModel;
       routingFallbackUsed = true;
     } catch (fallbackError) {
-      console.error(`Language routing fallback model failed (${fallbackModel}); using original query`, fallbackError);
+      console.error(`Language routing fallback model failed (${fallbackModel}); using original query`, errorSummary(fallbackError));
     }
   }
 

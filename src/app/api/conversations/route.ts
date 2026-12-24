@@ -14,6 +14,8 @@ import {
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
 import { withoutNotifyToken } from "@/lib/chat/turn-store";
+import { limitRoute } from "@/lib/chat/rate-limit";
+import { safeError } from "@/lib/safe-error";
 
 export const runtime = "nodejs";
 
@@ -154,6 +156,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   const { userId } = await getViewer();
   if (!userId) return new Response("Unauthorized", { status: 401 });
+  // Above the Pro chat quota: every first message creates one.
+  const limited = await limitRoute(req, userId, "conversations", { user: 400, guest: 30 });
+  if (limited) return limited;
   const parsedBody = createConversationSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsedBody.success) {
     return badRequestFromZod(parsedBody.error);
@@ -195,14 +200,19 @@ export async function POST(req: Request) {
           content: initialMessage,
         })
         .returning({ id: messages.id }),
-    ]);
+    ]).catch((error) => {
+      throw safeError("conversation insert", error);
+    });
     convo = createdConversations[0];
     initialMessageId = createdMessages[0].id;
   } else {
     [convo] = await db
       .insert(conversations)
       .values(conversationValues)
-      .returning();
+      .returning()
+      .catch((error) => {
+        throw safeError("conversation insert", error);
+      });
   }
 
   return Response.json({ ...withoutNotifyToken(convo), initialMessageId }, { status: 201 });

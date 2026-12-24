@@ -4,6 +4,7 @@ import {
   getUserMemorySnapshot,
   refreshUserMemory,
 } from "@/lib/memory/conversation-memory";
+import { limitRoute } from "@/lib/chat/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -32,6 +33,9 @@ export async function POST(req: Request) {
       { status: 403, headers: { "Cache-Control": "private, no-store" } }
     );
   }
+
+  const limited = await limitRoute(req, userId, "memory-refresh", { user: 10 });
+  if (limited) return limited;
 
   const url = new URL(req.url);
   const force = url.searchParams.get("force") === "true";

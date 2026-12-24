@@ -130,5 +130,10 @@ check(
     !buildFollowUpPrompt({ question: "Q?", answer: "A." }).includes("Sources")
 );
 
+check(
+  "a very long question is clipped",
+  buildFollowUpPrompt({ question: "q".repeat(100_000), answer: "A." }).length < 3000
+);
+
 console.log(`\n${total - failures}/${total} passed`);
 if (failures > 0) process.exit(1);

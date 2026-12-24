@@ -4,6 +4,7 @@
 
 import { generateText, gateway, Output } from "ai";
 import { z } from "zod";
+import { errorSummary } from "@/lib/safe-error";
 
 const DEFAULT_CHAT_MODEL = "deepseek/deepseek-v4.1-flash";
 
@@ -54,7 +55,7 @@ export async function generateQueryVariants(
       )
       .slice(0, MAX_VARIANTS);
   } catch (error) {
-    console.error("Query expansion failed; using original query only", error);
+    console.error("Query expansion failed; using original query only", errorSummary(error));
     return [];
   }
 }

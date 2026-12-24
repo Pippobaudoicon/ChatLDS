@@ -38,6 +38,7 @@ import type {
   ChatProgressData,
   SourceChunk,
 } from "@/lib/types";
+import { MAX_QUESTION_CHARS } from "@/lib/types";
 import {
   DEFAULT_RESPONSE_STYLE,
   type ResponseStyleId,
@@ -341,6 +342,7 @@ export function ChatInterface({
   const pointerFine = usePointerFine();
   const { learned: tabShortcutLearned, recordTabUse } = useTabShortcutLearned();
   const [hasDraft, setHasDraft] = useState(false);
+  const [isDraftTooLong, setDraftTooLong] = useState(false);
   // Which suggestion is in the composer, until the user edits it.
   const [filledFollowUp, setFilledFollowUp] = useState<number | null>(null);
   const followUps = isStreaming || failedTurn ? [] : followUpsFor(lastMessage);
@@ -755,6 +757,7 @@ export function ChatInterface({
         placeholder={pointerFine && followUps[0] ? followUps[0] : text.chat.placeholder}
         onChange={(event) => {
           setHasDraft(event.currentTarget.value !== "");
+          setDraftTooLong(event.currentTarget.value.trim().length > MAX_QUESTION_CHARS);
           setFilledFollowUp(null);
         }}
         onKeyDown={handleComposerKeyDown}
@@ -790,7 +793,7 @@ export function ChatInterface({
           )}
           <PromptInputSubmit
             status={composerStatus}
-            disabled={isStreaming}
+            disabled={isStreaming || isDraftTooLong}
             {...(isStreaming
               ? {
                   "aria-label": text.chat.pendingDrafting,
@@ -894,6 +897,11 @@ export function ChatInterface({
               text={text.chat.followUps}
               onSelect={handleSubmit}
             />
+          )}
+          {isDraftTooLong && (
+            <p role="alert" className="mb-1.5 text-center text-xs text-destructive">
+              {text.chat.tooLong.replace("{max}", String(MAX_QUESTION_CHARS))}
+            </p>
           )}
           {composer}
           <p className="mt-1.5 text-balance text-center text-[11px] text-muted-foreground/60">
