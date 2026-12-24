@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.170
+
+- **Security update: Next.js 16.2.10 → 16.5.2** (with `eslint-config-next`). Fixes every published Next.js advisory
+  that affected the version we had, critical ones included. The 16.2 line has no fix for the recent ones.
+- Comes with it: `sharp` 0.34.5 → 0.35.6. `react` and `react-dom` stay at 19.2.4. No change to the API, the database
+  or the environment variables.
+
 ## 0.12.169
 
 - **Citations open the right source.** The model now cites each source by a short code (`k7m`) instead of its number.

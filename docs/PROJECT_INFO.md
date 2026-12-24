@@ -16,7 +16,7 @@ Read this first before deep code exploration.
 
 ## 2) Current stack
 
-- Framework/UI: Next.js 16.2.10, React 19, Tailwind 4.
+- Framework/UI: Next.js 16.5.2, React 19, Tailwind 4.
 - Package manager: pnpm 10.34.5, pinned through `packageManager`; installs are
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
   auto-detects pnpm 10 for dependency installation.
