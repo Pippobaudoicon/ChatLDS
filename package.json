@@ -1,6 +1,6 @@
 {
   "name": "chatlds",
-  "version": "0.12.169",
+  "version": "0.12.170",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",
@@ -79,7 +79,7 @@
     "drizzle-orm": "^0.45.2",
     "lucide-react": "^1.7.0",
     "nanoid": "^5.1.7",
-    "next": "^16.2.10",
+    "next": "^16.5.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resumable-stream": "^2.2.12",
@@ -101,7 +101,7 @@
     "dotenv-cli": "^11.0.0",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.5.2",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
