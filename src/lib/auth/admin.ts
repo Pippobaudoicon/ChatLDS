@@ -16,6 +16,7 @@ import { listStudyWeeks, saveStudyWeek, studyWeekInput } from "@/lib/study-weeks
 import { deleteAccount } from "./delete-account";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { logEvent, type SaveEvent } from "./events";
+import { isAdmin } from "./role";
 
 // No create, update or set-password, nor the plugin's delete: /admin/delete-user goes through
 // deleteAccount(), which cancels what they pay for and wipes their data.
@@ -40,7 +41,7 @@ export async function deleteUser({ internalAdapter }: Adapters, adminId: string 
   if (userId === adminId) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_YOURSELF", message: "Delete your own account from its account page" });
   const user = (await internalAdapter.findUserById(userId)) as { role?: string | null } | null;
   if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
-  if (user.role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_ADMIN", message: "Remove their admin role first" });
+  if (isAdmin(user.role)) throw new APIError("BAD_REQUEST", { code: "CANNOT_DELETE_ADMIN", message: "Remove their admin role first" });
   try {
     return { success: true, ...(await deleteAccount(userId)) };
   } catch (err) {
@@ -144,7 +145,7 @@ const adminGuard = (save?: SaveEvent) =>
               banned?: boolean | null;
               twoFactorEnabled?: boolean | null;
             };
-            const refuse = async (status: "FORBIDDEN" | "TOO_MANY_REQUESTS", code: string, message: string) => {
+            const refuse = async (status: "BAD_REQUEST" | "FORBIDDEN" | "TOO_MANY_REQUESTS", code: string, message: string) => {
               await logEvent(
                 headers,
                 { type: "admin-refused", outcome: "blocked", reason: code, userId: id, path: ctx.path },
@@ -158,12 +159,14 @@ const adminGuard = (save?: SaveEvent) =>
             if (verifies) {
               // With a session the plugin counts no wrong codes, so they could all be tried.
               const limit = await getSlidingWindowRateLimit("auth-totp", 5, "15 m")?.limit(id);
-              if (limit && !limit.success) await refuse("TOO_MANY_REQUESTS", "TOO_MANY_ATTEMPTS", "Try again later");
+              // On production no code is taken uncounted. Upstash answers success when it times out.
+              const uncounted = process.env.NODE_ENV === "production" && (!limit || limit.reason === "timeout");
+              if (uncounted || (limit && !limit.success)) await refuse("TOO_MANY_REQUESTS", "TOO_MANY_ATTEMPTS", "Try again later");
               return;
             }
             // Others can't turn it on: the apps have no screen for the code.
             const isEnable = ctx.path === "/two-factor/enable";
-            if ((isEnable || ctx.path.startsWith("/admin/")) && !role?.split(",").includes("admin")) {
+            if ((isEnable || ctx.path.startsWith("/admin/")) && !isAdmin(role)) {
               await refuse("FORBIDDEN", "ADMIN_ONLY", "Admins only");
             }
             if (isEnable && !twoFactorEnabled) return;
@@ -173,6 +176,15 @@ const adminGuard = (save?: SaveEvent) =>
             const { twoFactorAt } = session.session as { twoFactorAt?: Date | null };
             if (!isRecent(twoFactorAt)) {
               await refuse("FORBIDDEN", "TWO_FACTOR_REQUIRED", "Enter a code from your authenticator app");
+            }
+            const body = (ctx.body ?? {}) as { userId?: unknown; role?: unknown };
+            // The one asking is an admin and, keeping their own role, at least one is left.
+            if (ctx.path === "/admin/set-role" && String(body.userId) === id && ![body.role].flat().includes("admin")) {
+              await refuse("BAD_REQUEST", "CANNOT_DEMOTE_YOURSELF", "Another admin has to remove your admin role");
+            }
+            if (ctx.path === "/admin/ban-user") {
+              const target = (await ctx.context.internalAdapter.findUserById(String(body.userId))) as { role?: string | null } | null;
+              if (isAdmin(target?.role)) await refuse("BAD_REQUEST", "CANNOT_BAN_ADMIN", "Remove their admin role first");
             }
           }),
         },

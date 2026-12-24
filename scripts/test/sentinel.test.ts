@@ -122,6 +122,7 @@ void (async () => {
   const { botCheck, WRONG } = await import("@/lib/auth/sentinel");
   const { network } = await import("@/lib/auth/client-ip");
   const { adminService } = await import("@/lib/auth/admin-service");
+  const { logRateLimited } = await import("@/lib/auth/events");
   WRONG.waitMs = 10;
   const save = async (event: AuthEvent) => {
     if (logFails) throw new Error("database down");
@@ -385,6 +386,22 @@ void (async () => {
     notChecked.every((r) => r === null) && asks === 0 && broken.result === null && events.length === before
   );
 
+  // The rate limiter's row names an endpoint, not whatever was asked for.
+  let client = 0;
+  const limitedPath = async (path: string) => {
+    const headers = { "x-vercel-forwarded-for": `192.0.2.${++client}` };
+    await logRateLimited(new Request(`https://chatlds.it/api/auth${path}`, { headers }), auth.api, save);
+    return last().path;
+  };
+  const paths = [];
+  for (const path of ["/sign-in/email?x=1", "/callback/google", "/reset-password/abc", "/no-such-path", "/sign-in/email/more", ""]) {
+    paths.push(await limitedPath(path));
+  }
+  check(
+    "rate limit: only Better Auth's own paths are recorded, else `unknown`",
+    paths.join() === "/sign-in/email,/callback/:id,/reset-password/:token,unknown,unknown,unknown"
+  );
+
   // The admin endpoints.
   await call("/two-factor/enable", { password: "boss password" }, { cookie: cookieOf((await signIn("boss")).headers) });
   const secret = await symmetricDecrypt({ key: process.env.BETTER_AUTH_SECRET!, data: db.twoFactor[0].secret as string });
@@ -513,6 +530,29 @@ void (async () => {
     "revoke one session, then all (and in Clerk)",
     one.json.success === true && !db.session.some((s) => s.userId === "bob") && clerk.at(-1) === "end:bob"
   );
+  const bossSession = async () => {
+    await startSession("boss", new Headers(), auth);
+    return db.session.filter((s) => s.userId === "boss").at(-1)!;
+  };
+  const owners = await bossSession();
+  const [sessions, inClerk] = [db.session.length, clerk.length];
+  const signOuts = [
+    await service("revoke-session", { userId: "boss", sessionId: owners.id }),
+    await service("revoke-user-sessions", { userId: "boss" }),
+  ];
+  check(
+    "the service doesn't sign an admin out",
+    signOuts.every(({ status, json }) => status === 400 && json.code === "CANNOT_REVOKE_ADMIN") &&
+      db.session.length === sessions &&
+      clerk.length === inClerk &&
+      last().outcome === "failed" &&
+      last().reason === "CANNOT_REVOKE_ADMIN"
+  );
+  check(
+    "the admin app does",
+    (await call("/admin/revoke-session", { userId: "boss", sessionId: owners.id }, boss)).json.success === true &&
+      !db.session.includes(owners)
+  );
   const limits = await captureConsole(() => service("user-limits"));
   check("limits: GET, same answer as the admin endpoint", limits.result.json.userId === "bob" && limits.result.json.limits.chat.limit > 0);
   check("POST to a GET action → 405", (await service("user-limits", { userId: "bob" })).status === 405);
@@ -525,7 +565,7 @@ void (async () => {
   const written = events.slice(seen).filter((e) => e.path?.startsWith("/api/admin-service/"));
   check(
     "every call is in auth_events, but a wrong action or method",
-    written.length === 15 && written.every((e) => e.type.startsWith("admin-") && e.actorType === "mcp" && !e.userId)
+    written.length === 17 && written.every((e) => e.type.startsWith("admin-") && e.actorType === "mcp" && !e.userId)
   );
   delete process.env.ADMIN_SERVICE_TOKEN;
   check("no token set → refused", (await service("unban-user", { userId: "bob" })).status === 503);

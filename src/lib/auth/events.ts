@@ -10,6 +10,7 @@ import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { CLIENT_IP_HEADER, network } from "./client-ip";
+import { isAdmin } from "./role";
 import { authEvents, securityEvents } from "./schema";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -66,6 +67,8 @@ export async function logEvent(
 // What is logged, by endpoint. NO_PATH is startSession(), which has no path: the Clerk bridge
 // and billing links.
 const NO_PATH = "/"; // what Better Auth calls it inside a hook
+// Anyone may ask for this email: it is logged only when an admin does (a button in the admin app).
+const RESET_EMAIL = "/email-otp/request-password-reset";
 const TYPES: Record<string, string> = {
   "/sign-up/email": "sign-up",
   "/sign-in/email": "sign-in",
@@ -76,6 +79,7 @@ const TYPES: Record<string, string> = {
   "/sign-out": "sign-out",
   "/email-otp/verify-email": "verify-email",
   "/email-otp/reset-password": "reset-password",
+  [RESET_EMAIL]: "admin-reset-password",
   "/change-password": "change-password",
   "/revoke-session": "revoke-sessions",
   "/revoke-sessions": "revoke-sessions",
@@ -149,9 +153,11 @@ async function eventOf(ctx: HookEndpointContext) {
   }
   const targetUserId = !isAdminAction
     ? null
-    : typeof body.userId === "string"
-      ? body.userId
-      : endedSessionOf.get(ctx.context);
+    : path === RESET_EMAIL && typeof body.email === "string"
+      ? (await internalAdapter.findUserByEmail(body.email.toLowerCase()))?.user.id
+      : typeof body.userId === "string"
+        ? body.userId
+        : endedSessionOf.get(ctx.context);
   return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : path };
 }
 
@@ -186,6 +192,11 @@ export const eventsPlugin = (save?: SaveEvent) =>
         {
           matcher: (ctx) => (ctx.path ?? NO_PATH) in TYPES,
           handler: createAuthMiddleware(async (ctx) => {
+            if (ctx.path === RESET_EMAIL) {
+              // It also puts the session in ctx.context, where eventOf() reads it.
+              const asking = await getSessionFromCtx(ctx, { disableRefresh: true }).catch((err) => notLogged(ctx.path, err));
+              if (!isAdmin((asking?.user as { role?: string | null } | undefined)?.role)) return;
+            }
             const event = await eventOf(ctx).catch((err) => notLogged(ctx.path, err));
             if (event) await logEvent(ctx.headers ?? ctx.request?.headers, event, save);
           }),
@@ -204,10 +215,16 @@ export async function firstThisMinute(name: string, headers: Headers) {
   return !!first?.success;
 }
 
-/** The rate limiter answers before any hook runs. */
-export async function logRateLimited(req: Request, save?: SaveEvent) {
+/** The endpoint at `path`, as Better Auth names it (`/callback/:id`), or "unknown". */
+function endpointOf(path: string, api: object) {
+  const routes = Object.values(api).map((endpoint: { path?: string }) => endpoint.path);
+  return routes.find((route) => route && new RegExp(`^${route.replace(/:\w+/g, "[^/]+")}$`).test(path)) ?? "unknown";
+}
+
+/** The rate limiter answers before any hook runs, and before Better Auth looks for the endpoint. */
+export async function logRateLimited(req: Request, api: object, save?: SaveEvent) {
   if (!(await firstThisMinute("auth-log", req.headers))) return;
-  const path = new URL(req.url).pathname.replace(/^\/api\/auth/, "");
+  const path = endpointOf(new URL(req.url).pathname.replace(/^\/api\/auth/, ""), api);
   await logEvent(req.headers, { type: "rate-limit", outcome: "blocked", reason: "TOO_MANY_REQUESTS", path }, save);
 }
 

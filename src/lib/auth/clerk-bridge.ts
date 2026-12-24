@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/db";
 import { getRedis } from "@/lib/rag/cache";
+import { cutName } from "./name";
 import {
   REMEMBER_COOKIE,
   forgetAllRemembered,
@@ -84,7 +85,7 @@ export function toAuthRows(user: User, passwordHash?: string) {
   return {
     user: {
       id: user.id,
-      name: [user.firstName, user.lastName].filter(Boolean).join(" "),
+      name: cutName([user.firstName, user.lastName].filter(Boolean).join(" ")),
       email: email.emailAddress.toLowerCase(),
       emailVerified: email.verification?.status === "verified",
       image: user.hasImage ? user.imageUrl : null,

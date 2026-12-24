@@ -169,6 +169,8 @@ Read this first before deep code exploration.
     "Authorized JavaScript origins" in Google Cloud.
   - Emails (`email.ts`): Resend's REST API, from `noreply+auth@chatlds.it`, in the
     `Accept-Language` language. Without `RESEND_API_KEY` in `next dev` the code is logged.
+  - The account `name` has at most 100 characters (`name.ts`): sign-up and `update-user` answer `400
+    INVALID_NAME`; a longer one from Google or Clerk is cut, so it never stops a sign-in.
   - `auth_users.last_active_at` (migration `0016`) is in the database but not in `schema.ts`:
     nothing writes it any more, and chatlds-admin still reads it for "last seen".
   - Plugin order in `server.ts` matters for the apps' token (`set-auth-token`, added by `bearer`):
@@ -187,10 +189,13 @@ Read this first before deep code exploration.
     (`auth_sessions.two_factor_at`, `CODE_LASTS_MS`; a new password or signing out clears it): Better Auth
     asks for the code only after a password, not after Google, an emailed code or the Clerk bridge. Never a bearer token. Refusals are `403` with
     `ADMIN_ONLY`, `TWO_FACTOR_NOT_ENABLED` (turn it on) or `TWO_FACTOR_REQUIRED` (no code yet, or too old:
-    `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes).
+    `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes; on production refused without
+    Redis).
   - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
     `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
     `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
+  - `set-role` doesn't remove your own admin role (`400 CANNOT_DEMOTE_YOURSELF`), so at least one admin is left;
+    `ban-user` doesn't ban an admin (`400 CANNOT_BAN_ADMIN`).
   - Our own (`admin.ts`), behind the same guard: `POST delete-user {userId}` goes through
     `deleteAccount()` (Play and Stripe cancelled first; if that fails, `502 DELETE_FAILED` and
     nothing is deleted; then the data, then the Clerk user); `400 CANNOT_DELETE_YOURSELF`, `400
@@ -227,7 +232,8 @@ Read this first before deep code exploration.
   `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
   to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
   `user`, and not for an admin (`400 CANNOT_DEMOTE_ADMIN`): giving or taking that role is for the admin app,
-  with a code. An admin can't be banned or deleted there either (`400 CANNOT_BAN_ADMIN`, `CANNOT_DELETE_ADMIN`).
+  with a code. An admin can't be banned, signed out or deleted there either (`400 CANNOT_BAN_ADMIN`,
+  `CANNOT_REVOKE_ADMIN`, `CANNOT_DELETE_ADMIN`).
   60 calls a minute in all. Every call is an `auth_events` row with whom
   (`target_user_id`), except a wrong action or method and rate-limited calls; a wrong token is one
   (`admin-service`, `blocked`, `UNAUTHORIZED`) at most once a minute per address. Errors are
@@ -267,6 +273,8 @@ Read this first before deep code exploration.
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  `path` in a `rate-limit` row is Better Auth's endpoint (`/callback/:id`), or `unknown`.
+  `admin-reset-password`: an admin asked for someone's password-reset email (the admin app's button).
   A `sign-out` without `user_id`: usually the session was already over and the app signed itself out.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
   old rows every day; crons run on production only.
