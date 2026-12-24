@@ -54,6 +54,8 @@ Read this first before deep code exploration.
   (`src/components/pwa/`): Android `beforeinstallprompt`, iOS Add-to-Home-Screen
   instructions. The mobile shell (`AppShell.tsx`) adds a swipe-open sidebar drawer
   and safe-area-aware layout.
+- Overscroll is locked on the vertical axis only (`overscroll-behavior-y`, `globals.css` and `AppShell.tsx`): no
+  pull-to-refresh or bounce, and the browser keeps horizontal overscroll for the trackpad back/forward swipe.
 - Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
   chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
   previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview

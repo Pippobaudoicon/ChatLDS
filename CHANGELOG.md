@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.173
+
+- **The two-finger swipe for back and forward works again in browsers on a Mac.** The page blocked overscroll on both
+  axes; it now blocks only the vertical one, so there is still no pull-to-refresh or bounce. The native apps are not
+  affected.
+
 ## 0.12.171
 
 - **Request size and rate limits** on feedback, follow-ups, conversations and memory. Per hour: feedback 120 (guests
