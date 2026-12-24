@@ -723,7 +723,7 @@ export async function POST(req: Request) {
             })
             .where(eq(messages.id, targetAssistantMessage.id)),
           ...completeConversation,
-          attachEarlyVotes(conversation.id, streamMessageId),
+          attachEarlyVotes(conversation.id, streamMessageId, targetAssistantMessage.id),
         ]);
       } else {
         [, completed] = await db.batch([

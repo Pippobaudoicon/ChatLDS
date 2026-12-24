@@ -564,7 +564,7 @@ Read this first before deep code exploration.
     A just-streamed answer has no stored id in the client: `clientMessageId` is then the stream's message
     id, kept on the answer as `details_json.streamMessageId` (0.12.174), and the vote points to that row
     (`src/lib/chat/feedback.ts`). A vote sent before the answer is stored is attached in the batch that
-    saves it.
+    saves it, and the vote's insert repeats the lookup, so an answer saved meanwhile is not missed.
     No sources are copied into it (0.12.171): they stay on the rated message (`sources_json`,
     `versions_json`). A `sources` field from older clients is ignored. A signed-in user's thumbs down,
     or thumbs up with a comment, updates their memory profile.

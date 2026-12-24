@@ -9,20 +9,22 @@ import { safeError } from "@/lib/safe-error";
 const hasStreamId = (streamMessageId: string) =>
   sql`${messages.detailsJson}->>'streamMessageId' = ${streamMessageId}`;
 
+/** The stored answer's id, as a subquery: at most one row, so it never fails the statement around it. */
+const storedAnswerId = (conversationId: string, streamMessageId: string) =>
+  sql<number>`(${getDb()
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.role, "assistant"), hasStreamId(streamMessageId)))
+    .limit(1)})`;
+
 /**
  * Points the votes sent before the answer was stored at it. Run in the batch that
  * saves the answer, after the message write.
  */
-export function attachEarlyVotes(conversationId: string, streamMessageId: string) {
-  const db = getDb();
-  return db
+export function attachEarlyVotes(conversationId: string, streamMessageId: string, messageId?: number) {
+  return getDb()
     .update(messageFeedback)
-    .set({
-      assistantMessageId: sql`(${db
-        .select({ id: messages.id })
-        .from(messages)
-        .where(and(eq(messages.conversationId, conversationId), hasStreamId(streamMessageId)))})`,
-    })
+    .set({ assistantMessageId: messageId ?? storedAnswerId(conversationId, streamMessageId) })
     .where(
       and(
         eq(messageFeedback.conversationId, conversationId),
@@ -135,7 +137,9 @@ export async function saveFeedback(
     .insert(messageFeedback)
     .values({
       conversationId,
-      assistantMessageId,
+      // Looked up again here: the answer may have been saved since the lookup above.
+      assistantMessageId:
+        assistantMessageId ?? (clientMessageId ? storedAnswerId(conversationId, clientMessageId) : null),
       clerkUserId: userId,
       clientMessageId,
       feedback,

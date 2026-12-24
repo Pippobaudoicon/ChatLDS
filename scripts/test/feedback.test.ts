@@ -65,6 +65,10 @@ void (async () => {
   earlierVote = false;
   const early = await vote();
   check("a vote before the answer is stored is kept", early.ok && !!early.insert?.params.includes("stream-id"));
+  check(
+    "the insert looks the answer up again",
+    !!early.insert?.query.includes('(select "id" from "rag_messages"') && early.insert.query.includes("limit $")
+  );
   earlierVote = true;
   const earlyAgain = await vote();
   check(
@@ -77,8 +81,12 @@ void (async () => {
     "saving the answer attaches the votes still without one",
     attach.sql.startsWith('update "rag_message_feedback" set "assistant_message_id" = ((select "id" from "rag_messages"') &&
       attach.sql.includes('"assistant_message_id" is null') &&
-      attach.params.filter((p) => p === "stream-id").length === 2
+      attach.params.filter((p) => p === "stream-id").length === 2 &&
+      attach.params.includes("assistant") &&
+      attach.sql.includes("limit $")
   );
+  const regenerated = attachEarlyVotes("11111111-1111-4111-8111-111111111111", "stream-id", 42).toSQL();
+  check("a regenerate attaches to the known message", regenerated.params[0] === 42 && !regenerated.sql.includes("select"));
 
   if (failures > 0) {
     console.error(`\n${failures} failure(s)`);
