@@ -1,5 +1,6 @@
 import { redeemHandoff } from "@/lib/auth/billing-handoff";
 import { sessionForClerkUser } from "@/lib/auth/clerk-bridge";
+import { GUEST_COOKIE } from "@/lib/auth/guest";
 import { getUserId } from "@/lib/auth/user";
 
 export const runtime = "nodejs";
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
     // startSession() once the bridge is gone.
     const session = await sessionForClerkUser(userId, req.headers);
     for (const cookie of session?.getSetCookie() ?? []) headers.append("set-cookie", cookie);
+    // The proxy moves guest chats after a sign-in made in this browser, not after a link.
+    if (session) headers.append("set-cookie", `${GUEST_COOKIE}=; Path=/; Max-Age=0`);
   }
   return new Response(null, { status: 303, headers });
 }

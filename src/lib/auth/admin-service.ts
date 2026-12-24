@@ -5,8 +5,8 @@
  * `x-admin-on-behalf-of` (free text, say which AI client) is only written down with it.
  * No TOTP here: the token stands in for it, so it lives only in the env of the two servers, and
  * never on Production until the owner decides. And nothing here may lead to a session, a password
- * or the admin role: with that role the token's holder could impersonate anyone. set-role only
- * takes it away; giving it is for the admin app, with a code.
+ * or the admin role: with that role the token's holder could impersonate anyone. Giving it, or
+ * taking it from an admin, is for the admin app, with a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { APIError } from "better-auth/api";
@@ -15,7 +15,7 @@ import { userLimits, usersNearLimit } from "@/lib/billing/limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { deleteUser, revokeSession } from "./admin";
 import { endClerkAccess, setClerkBan } from "./clerk-bridge";
-import { logEvent, type SaveEvent } from "./events";
+import { firstThisMinute, logEvent, type SaveEvent } from "./events";
 import { getAuth } from "./server";
 
 type Ctx = Awaited<ReturnType<typeof getAuth>["$context"]>;
@@ -84,7 +84,8 @@ const ACTIONS: Record<string, Action> = {
     type: "admin-set-role",
     input: userId.extend({ role: z.literal("user") }),
     run: async (ctx, { userId, role }: { userId: string; role: string }) => {
-      await existing(ctx, userId);
+      const user = (await existing(ctx, userId)) as { role?: string | null };
+      if (user.role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_DEMOTE_ADMIN", message: "Remove their admin role in the admin app" });
       return { user: await ctx.internalAdapter.updateUser(userId, { role }) };
     },
   },
@@ -121,7 +122,12 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
   const secret = process.env.ADMIN_SERVICE_TOKEN;
   if (!secret) return refuse(503, "SERVICE_DISABLED", "Not enabled on this deployment");
   const given = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1] ?? "";
-  if (!timingSafeEqual(sha(given), sha(secret))) return refuse(401, "UNAUTHORIZED", "Wrong token");
+  if (!timingSafeEqual(sha(given), sha(secret))) {
+    if (await firstThisMinute("admin-service-log", req.headers)) {
+      await logEvent(req.headers, { type: "admin-service", outcome: "blocked", reason: "UNAUTHORIZED", path: "/api/admin-service" }, save);
+    }
+    return refuse(401, "UNAUTHORIZED", "Wrong token");
+  }
   const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null;
   if (!action) return refuse(404, "NOT_FOUND", "No such action");
   if (req.method !== action.method) return refuse(405, "METHOD_NOT_ALLOWED", `Use ${action.method}`);
