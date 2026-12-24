@@ -4,6 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Streamdown 2.8 places its code, table and diagram controls with these. Tailwind does not scan node_modules,
+ * and the app uses none of them itself. */
+@source inline("end-0 end-2 end-4 ms-1 start-4");
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

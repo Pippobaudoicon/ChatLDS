@@ -6,6 +6,14 @@ Dependency upkeep. No change to the API, the database or the environment variabl
 
 - `shadcn` is no longer a dependency. The CSS the app took from it is now `src/app/shadcn.css`; the built CSS is the
   same. To add a component, run `pnpm dlx shadcn`.
+- Lockfile refresh within the same major versions: Next.js and `eslint-config-next` 16.5.3, `ai` 7.1.20,
+  `@ai-sdk/react` 4.0.216, `@ai-sdk/gateway` 4.0.180, `streamdown` 2.8.4, `drizzle-orm` 0.45.4, Base UI 1.10, lucide
+  1.96, Mermaid 11.17.2 and others. `@upstash/ratelimit` stays at 2.0.8 and `@upstash/redis` at 1.38.0; Better Auth,
+  botid and Clerk are unchanged. `pnpm audit`: 113 findings before both steps, 2 after.
+- **A failed tool's error text stays on the server.** Newer `ai` 7 sends it in the chat stream by default; the chat
+  route sets `redactToolErrors`, so the stream is as before. No change for the apps.
+- `streamdown` renamed some layout classes; the ones that place its code, table and diagram controls are added to the
+  CSS build.
 
 ## 0.12.174
 

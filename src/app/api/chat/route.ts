@@ -778,6 +778,8 @@ export async function POST(req: Request) {
         toUIMessageStream({
           stream: result.stream,
           tools: chatTools,
+          // Off by default since ai 7.0.17x: a failed tool's error text stays on the server.
+          redactToolErrors: true,
           generateMessageId: () => streamMessageId,
           messageMetadata: ({ part }) => {
             // Send the sources as soon as a tool step has retrieved them, or the

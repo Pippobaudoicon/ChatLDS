@@ -16,7 +16,7 @@ Read this first before deep code exploration.
 
 ## 2) Current stack
 
-- Framework/UI: Next.js 16.5.2, React 19, Tailwind 4. The shadcn variants and keyframes the UI uses are in
+- Framework/UI: Next.js 16.5.3, React 19, Tailwind 4. The shadcn variants and keyframes the UI uses are in
   `src/app/shadcn.css`; the `shadcn` CLI is not a dependency (`pnpm dlx shadcn` to add a component).
 - Package manager: pnpm 10.34.5, pinned through `packageManager`; installs are
   locked by `pnpm-lock.yaml`. The npm lockfile is intentionally absent so Vercel
@@ -27,7 +27,7 @@ Read this first before deep code exploration.
 - Vector DB: Qdrant (Pinecone was the original backend; commented out since 0.12.136 — see the HOWTO in `src/lib/rag/vector-store.ts`).
 - Embeddings: Voyage AI (`voyage-4-large`, 1024 dims).
 - Runtime: Node.js 22+ (24 recommended), required by AI SDK 7.
-- LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`).
+- LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`). `toUIMessageStream` is called with `redactToolErrors: true`: a failed tool's error text is not sent to clients. `streamdown`'s control classes are listed in `@source inline(...)` in `globals.css`, because Tailwind does not scan `node_modules`.
 - Cache and resumable stream transport: Upstash Redis REST plus
   `resumable-stream/generic` (status-polling fallback when Redis is absent).
 - Observability: Vercel Analytics + Speed Insights.
