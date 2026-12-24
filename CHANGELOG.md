@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.175
+
+Dependency upkeep. No change to the API, the database or the environment variables.
+
+- `shadcn` is no longer a dependency. The CSS the app took from it is now `src/app/shadcn.css`; the built CSS is the
+  same. To add a component, run `pnpm dlx shadcn`.
+
 ## 0.12.174
 
 - **A vote on an answer that has just arrived is still there after a reload.** The website sends the stream's message

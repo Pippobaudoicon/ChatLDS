@@ -1,6 +1,6 @@
 {
   "name": "chatlds",
-  "version": "0.12.174",
+  "version": "0.12.175",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",
@@ -84,7 +84,6 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resumable-stream": "^2.2.12",
-    "shadcn": "^4.1.1",
     "streamdown": "^2.5.0",
     "stripe": "^23.4.0",
     "tailwind-merge": "^3.5.0",
