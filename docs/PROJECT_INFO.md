@@ -155,7 +155,8 @@ Read this first before deep code exploration.
     `customSyntheticUser` makes the sign-up answer to a known address equal to a new one's.
   - Confirming a new account (`confirmedPasswordPlugin` in `server.ts`): `/email-otp/verify-email` takes
     the password with the code, and that one becomes the account's; earlier Google links and
-    sessions go (after a reset too). Released apps send the code alone: the password of the sign-up stays, but a second
+    sessions go (after a reset too). `startClean()` does it once the code is accepted and before the account counts
+    as confirmed (`beforeEmailVerification`, `onPasswordReset`), so a failure halfway is repaired by a new code. Released apps send the code alone: the password of the sign-up stays, but a second
     sign-up with another password removes it, and they need a reset.
   - `disabledPaths`: the ways to ask for or try a code that no client of ours uses.
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
@@ -237,9 +238,11 @@ Read this first before deep code exploration.
     out. An IPv6 address counts as its /64. A password reset clears the account everywhere; signing in
     (password or emailed code) clears it for that address.
   - `WRONG_CODES` (`blocked`, `429 CODE_ATTEMPTS`): from 20 wrong emailed codes on an account, whatever
-    addresses they come from, no code is sent or taken for it until 24 hours after the first. Its password and
-    Google still work. Counted for any email, with an account or not, so the answer doesn't tell which.
-  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change and reset, with Better Auth's
+    addresses they come from, no code is sent or taken for it until 6 hours after the first. Its password and
+    Google still work. Counted for any email, with an account or not, so the answer doesn't tell which. One row a
+    minute per address.
+  - `PASSWORD_COMPROMISED` (`blocked`, 400): on sign-up, password change, reset and the password sent with
+    `verify-email`, with Better Auth's
     `isPasswordCompromised()`. Only 5 characters of the SHA-1 leave; no answer in 3 seconds = accepted
     and logged to the console.
   - `DISPOSABLE_EMAIL` (`blocked`, 400): sign-up only, list in `disposable-domains.ts`.

@@ -39,8 +39,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     was just sent), `INVALID_OTP`, `OTP_EXPIRED`, `TOO_MANY_ATTEMPTS`), or `429` with
     `X-Retry-After` seconds. One address gets at most 5 emails an hour; after that the answer
     is the same but nothing is sent, and the last code still works.
-  - Since 0.12.172: `429 CODE_ATTEMPTS` when a code is asked for or given, after 20 wrong codes in a
-    day on one account. The password and Google still work.
+  - Since 0.12.172: `429 CODE_ATTEMPTS` when a code is asked for or given, after 20 wrong codes on
+    one account, until 6 hours after the first. The password and Google still work.
   - The token does not change. It lasts 90 days from the last day it was used; any API
     request extends it. Sign out: **POST `/api/auth/sign-out`**.
   - `GET /api/auth/get-session` returns `{session, user: {id, name, email, image}}` or `null`.
@@ -51,7 +51,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     an admin signs in with an emailed code or Google.
   - `403 BANNED_USER` from any sign-in: an admin banned the account.
   - Since 0.12.157, new codes worth their own message: `400 PASSWORD_COMPROMISED` (sign-up, new
-    password: it is in a known data breach, choose another; after a reset the emailed code is still
+    password, and the password sent with `verify-email`: it is in a known data breach, choose another; at a reset or `verify-email` the emailed code is still
     good), `400 DISPOSABLE_EMAIL` (sign-up), `429 PASSWORD_ATTEMPTS` (`/sign-in/email`, 5 wrong
     passwords from this address: up to 15 minutes, or an emailed code, or a reset, which lets them in
     at once). From the third wrong password on an account an answer takes 2

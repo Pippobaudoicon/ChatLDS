@@ -64,7 +64,7 @@ function copyFor(headers: Headers | undefined) {
 export function emailLimiter(to: string) {
   return {
     limiter: getSlidingWindowRateLimit("auth-email", EMAILS_PER_HOUR, "1 h"),
-    key: createHash("sha256").update(to).digest("hex"),
+    key: createHash("sha256").update(to.toLowerCase()).digest("hex"),
     limit: EMAILS_PER_HOUR,
     window: "1 h",
   };

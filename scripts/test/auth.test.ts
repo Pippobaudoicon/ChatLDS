@@ -7,6 +7,7 @@
  * as dev.chatlds.it, where it is shared with the admin app. package.json sets which, so the
  * Vercel build it runs in makes no difference.
  */
+import type { BetterAuthOptions } from "better-auth";
 import { hashSync } from "bcryptjs";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { NextRequest } from "next/server";
@@ -40,8 +41,23 @@ const db: Record<string, Record<string, unknown>[]> = {
   verification: [],
 };
 const accessEnded: string[] = [];
+/** What a test does around the calls to the database, named like "delete account". */
+type Around = (call: string, data?: Record<string, unknown>) => unknown;
+let beforeCall: Around = () => {};
+let afterCall: Around = () => {};
 const auth = createAuth(
-  memoryAdapter(db),
+  (options: BetterAuthOptions) => {
+    const real = memoryAdapter(db)(options);
+    const wrap = (name: "create" | "update" | "delete" | "findOne") => async (args: object) => {
+      const { model, data, update } = args as { model: string; data?: object; update?: object };
+      await beforeCall(`${name} ${model}`, { ...data, ...update });
+      const result = await (real[name] as (args: object) => Promise<unknown>)(args);
+      await afterCall(`${name} ${model}`, { ...data, ...update });
+      return result;
+    };
+    const wrapped = { create: wrap("create"), update: wrap("update"), delete: wrap("delete"), findOne: wrap("findOne") };
+    return { ...real, ...wrapped } as typeof real;
+  },
   async (userId) => void accessEnded.push(userId),
   async () => {} // the sign-in log: admin.test.ts
 );
@@ -257,6 +273,94 @@ void (async () => {
     "a code for a new account, a reset or a sign-in: no Google link, session or password from before",
     left.every((result) => result === "200 true 0 null 401")
   );
+
+  // The same when something fails, or happens, in the middle of it.
+  const askToConfirm = async (email: string) => {
+    await post("/email-otp/send-verification-otp", { email, type: "email-verification" });
+    return lastCode();
+  };
+  const opens = async (email: string) => `${await passwordOpens(email, mine)},${await passwordOpens(email, other)}`;
+  const once = (name: string, act: Around): Around => {
+    let done = false;
+    return async (call, data) => {
+      if (done || call !== name) return;
+      done = true;
+      await act(call, data);
+    };
+  };
+  const retried: string[] = [];
+  for (const failing of ["delete account", "create account"]) {
+    const email = `${failing.replace(" ", "-")}@example.com`;
+    await signUp(email, other);
+    const otp = await askToConfirm(email);
+    beforeCall = once(failing, () => {
+      throw new Error("database down");
+    });
+    const { result: failed } = await captureConsole(() => post("/email-otp/verify-email", { email, otp, password: mine }));
+    beforeCall = () => {};
+    const again = await post("/email-otp/verify-email", { email, otp: await askToConfirm(email), password: mine });
+    retried.push(`${failed.status} ${again.status} ${await opens(email)}`);
+  }
+  check("confirming that failed halfway is done in full with a new code", retried.every((result) => result === "500 200 200,401"));
+
+  await signUp("moment@example.com", other);
+  const momentCode = await askToConfirm("moment@example.com");
+  const momentId = (db.user.at(-1) as { id: string }).id;
+  let answered = () => {};
+  const answer = new Promise<void>((resolve) => (answered = resolve));
+  let meanwhile: Promise<Response> | undefined;
+  afterCall = once("update user", () => {
+    meanwhile = call("/sign-in/email", {
+      method: "POST",
+      headers: { "user-agent": "another browser" },
+      body: JSON.stringify({ email: "moment@example.com", password: other }),
+    });
+  });
+  // Its session, if it gets one, comes last of all.
+  beforeCall = (name, data) => (name === "create session" && data?.userAgent === "another browser" ? answer : undefined);
+  const { result: atThatMoment } = await captureConsole(async () => {
+    const { status } = await post("/email-otp/verify-email", { email: "moment@example.com", otp: momentCode, password: mine });
+    answered();
+    return `${status} ${(await meanwhile)?.status}`;
+  });
+  beforeCall = afterCall = () => {};
+  check(
+    "a sign-in that overlaps with a confirmation goes by the new password only",
+    atThatMoment === "200 401" && db.session.filter((row) => row.userId === momentId).length === 1
+  );
+
+  await signUp("twice@example.com", other);
+  const firstCode = await askToConfirm("twice@example.com");
+  await post("/email-otp/send-verification-otp", { email: "twice@example.com", type: "sign-in" });
+  const signInCode = lastCode();
+  afterCall = once("findOne user", async () => {
+    await post("/sign-in/email-otp", { email: "twice@example.com", otp: signInCode });
+    await post("/email-otp/request-password-reset", { email: "twice@example.com" });
+    await post("/email-otp/reset-password", { email: "twice@example.com", otp: lastCode(), password: mine });
+  });
+  const second = await post("/email-otp/verify-email", { email: "twice@example.com", otp: firstCode, password: other });
+  afterCall = () => {};
+  check("an account confirmed meanwhile another way keeps its password", `${second.status} ${await opens("twice@example.com")}` === "200 200,401");
+
+  // A second sign-up that is still running when the account is confirmed or reset.
+  const running: string[] = [];
+  for (const way of ["verify-email", "reset-password"]) {
+    const email = `running-${way}@example.com`;
+    await signUp(email, mine);
+    if (way === "reset-password") await post("/email-otp/request-password-reset", { email });
+    else await askToConfirm(email);
+    const body = { email, otp: lastCode(), ...(way === "reset-password" && { password: mine }) };
+    let status = 0;
+    // The read before it compares the passwords (Better Auth's own are in a transaction, not seen here).
+    afterCall = once("findOne user", async () => {
+      status = (await post(`/email-otp/${way}`, body)).status;
+    });
+    await signUp(email, other);
+    afterCall = () => {};
+    running.push(`${status} ${await opens(email)}`);
+  }
+  check("a sign-up that overlaps with a confirmation or a reset leaves the password in place", running.every((result) => result === "200 200,401"));
+
   const answerTo = async (email: string) => {
     const res = await signUp(email, "yet another password");
     const { token, user } = await res.json();

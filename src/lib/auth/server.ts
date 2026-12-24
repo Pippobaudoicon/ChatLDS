@@ -3,7 +3,7 @@
  * import it, they ask user.ts who is calling, so sign-in can move to its own service
  * without touching them.
  */
-import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
+import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin, type HookEndpointContext } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
@@ -51,9 +51,30 @@ const startSessionPlugin = {
  * sign-up; if there was a second sign-up with another password, neither is kept, and they set one
  * with a reset.
  */
-const unconfirmed = new WeakMap<object, string>();
 const VERIFY = "/email-otp/verify-email";
 const RESET = "/email-otp/reset-password";
+const asked = new WeakMap<Request, HookEndpointContext>();
+
+/**
+ * Runs once the code is accepted and before the account counts as confirmed: if it fails halfway, a
+ * new code does it all again.
+ */
+async function startClean(userId: string, request: Request | undefined) {
+  const ctx = request && asked.get(request);
+  // No way here is without them. If one comes, better an error than an account left as it was.
+  if (!ctx) throw new Error("A new account can only be confirmed by a request with a code");
+  const { internalAdapter, password: passwords } = ctx.context;
+  // A reset has already stored its own.
+  const typed = ctx.path === VERIFY && ctx.body.password ? await passwords.hash(ctx.body.password) : null;
+  // Read again: confirmed before, or meanwhile, it stays as it is.
+  if ((await internalAdapter.findUserById(userId))?.emailVerified) return;
+  for (const account of await internalAdapter.findAccounts(userId)) {
+    if (typed || account.providerId !== "credential") await internalAdapter.deleteAccount(account.id);
+  }
+  if (typed) await internalAdapter.createAccount({ userId, providerId: "credential", accountId: userId, password: typed });
+  await internalAdapter.deleteUserSessions(userId);
+}
+
 const confirmedPasswordPlugin = {
   id: "chatlds-confirmed-password",
   hooks: {
@@ -61,16 +82,14 @@ const confirmedPasswordPlugin = {
       {
         matcher: (ctx) => ctx.path === VERIFY || ctx.path === RESET,
         handler: createAuthMiddleware(async (ctx) => {
-          const { email, password } = (ctx.body ?? {}) as { email?: unknown; password?: unknown };
-          // Sign-up already looked it up among breached ones, and this step has no field for another.
+          const { password } = (ctx.body ?? {}) as { password?: unknown };
           if (ctx.path === VERIFY && password !== undefined) {
             if (typeof password !== "string" || password.length < 8) {
               throw new APIError("BAD_REQUEST", { code: "PASSWORD_TOO_SHORT", message: "Password too short" });
             }
             if (password.length > 128) throw new APIError("BAD_REQUEST", { code: "PASSWORD_TOO_LONG", message: "Password too long" });
           }
-          const found = typeof email === "string" && (await ctx.context.internalAdapter.findUserByEmail(email));
-          if (found && !found.user.emailVerified) unconfirmed.set(ctx.context, found.user.id);
+          if (ctx.request) asked.set(ctx.request, ctx);
         }),
       },
     ],
@@ -81,33 +100,17 @@ const confirmedPasswordPlugin = {
           if (isAPIError(ctx.context.returned)) return;
           const { email, password } = ctx.body as { email: string; password: string };
           const { internalAdapter, password: passwords } = ctx.context;
-          const found = await internalAdapter.findUserByEmail(email, { includeAccounts: true });
+          const waiting = async () => {
+            const found = await internalAdapter.findUserByEmail(email, { includeAccounts: true });
+            if (!found || found.user.emailVerified) return;
+            return found.accounts.find((account) => account.providerId === "credential");
+          };
           const made = (ctx.context.returned as { user?: { id: string } } | undefined)?.user?.id;
-          if (!found || found.user.emailVerified || found.user.id === made) return;
-          const stored = found.accounts.find((account) => account.providerId === "credential");
-          if (stored?.password && !(await passwords.verify({ hash: stored.password, password }))) {
-            await internalAdapter.deleteAccount(stored.id);
-          }
-        }),
-      },
-      {
-        matcher: (ctx) => ctx.path === VERIFY || ctx.path === RESET,
-        handler: createAuthMiddleware(async (ctx) => {
-          const userId = unconfirmed.get(ctx.context);
-          if (!userId || isAPIError(ctx.context.returned)) return;
-          const { internalAdapter, newSession } = ctx.context;
-          // A reset has already stored its own.
-          const { password } = ctx.body as { password?: string };
-          const typed = ctx.path === VERIFY && password ? await ctx.context.password.hash(password) : null;
-          for (const account of await internalAdapter.findAccounts(userId)) {
-            if (typed || account.providerId !== "credential") await internalAdapter.deleteAccount(account.id);
-          }
-          if (typed) {
-            await internalAdapter.createAccount({ userId, providerId: "credential", accountId: userId, password: typed });
-          }
-          const sessions = await internalAdapter.listSessions(userId);
-          const others = sessions.map(({ token }) => token).filter((token) => token !== newSession?.session.token);
-          if (others.length) await internalAdapter.deleteSessions(others);
+          const stored = await waiting();
+          if (!stored?.password || stored.userId === made) return;
+          if (await passwords.verify({ hash: stored.password, password })) return;
+          // Read again: confirmed or reset meanwhile, the password is its owner's.
+          if ((await waiting())?.password === stored.password) await internalAdapter.deleteAccount(stored.id);
         }),
       },
     ],
@@ -193,7 +196,10 @@ export function createAuth(
       enabled: true,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
-      onPasswordReset: ({ user }) => endOldAccess(user.id),
+      onPasswordReset: async ({ user }, request) => {
+        await startClean(user.id, request);
+        await endOldAccess(user.id);
+      },
       onExistingUserSignUp: ({ user }, request) =>
         sendExistingAccount(user.email, request?.headers),
       // The answer to a known email, equal to a new account's: the admin plugin gives those a role.
@@ -221,6 +227,7 @@ export function createAuth(
       }),
     },
     emailVerification: {
+      beforeEmailVerification: (user, request) => startClean(user.id, request),
       sendOnSignUp: true,
       sendOnSignIn: true,
       autoSignInAfterVerification: true,

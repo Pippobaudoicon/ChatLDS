@@ -93,6 +93,8 @@ export function AuthForm({
       setStep("verify");
       return false;
     }
+    // The code's step has no password field; the code is still good after choosing another.
+    if (step === "verify" && "code" in error && error.code === "PASSWORD_COMPROMISED") switchMode("sign-up");
     setError(errorText(t.form, error));
     return false;
   }

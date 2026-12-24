@@ -414,7 +414,7 @@ export const ita = {
         password: "La password deve avere tra 8 e 128 caratteri.",
         tooMany: "Troppi tentativi. Aspetta un minuto e riprova.",
         locked: "Troppe password sbagliate. Accedi con un codice via email o riprova tra 15 minuti.",
-        codesLocked: "Troppi codici sbagliati. Accedi con la password o con Google, o riprova domani.",
+        codesLocked: "Troppi codici sbagliati. Riprova tra 6 ore. Se hai già fatto l'accesso con una password o con Google, puoi ancora farlo.",
         breached: "Questa password è comparsa in una violazione di dati. Scegline un'altra.",
         disposable: "Usa un indirizzo email permanente, non usa e getta.",
         bot: "Non siamo riusciti a verificare questo browser. Ricarica la pagina e riprova.",

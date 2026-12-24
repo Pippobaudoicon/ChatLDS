@@ -60,7 +60,7 @@ const run = ([name, ...args]: string[]): unknown => {
       return 1;
     case "evalsha": {
       // A rate limit, [left, limit]: always room, but for the rows one address may write a minute.
-      const id = args[2].match(/(bot|admin-service)-log:.*(?=:\d+$)/)?.[0];
+      const id = args[2].match(/(bot|admin-service|code)-log:.*(?=:\d+$)/)?.[0];
       if (!id) return [59, 60];
       if (logged.has(id)) return [-1, 1];
       logged.add(id);
@@ -192,6 +192,13 @@ void (async () => {
       last().outcome === "blocked"
   );
 
+  const confirm = (password?: string) => call("/email-otp/verify-email", { email: "new@example.com", otp: lastCode(), password });
+  const withBreached = await confirm("breached password");
+  check(
+    "and with the code of a new account, which stays good; a code alone is enough",
+    withBreached.json?.code === "PASSWORD_COMPROMISED" && last().type === "verify-email" && (await confirm()).status === 200
+  );
+
   hibpDown = true;
   const unchecked = await signUp("offline@example.com", "breached password");
   hibpDown = false;
@@ -248,7 +255,7 @@ void (async () => {
   await signIn("bob", "wrong");
   check("the right password starts the account's count again", events.slice(after).every((e) => e.outcome === "failed"));
 
-  // Wrong codes, per account: 20 in a day, from any address.
+  // Wrong codes, per account: 20 in 6 hours, from any address.
   redis.clear();
   const tryCodes = async (email: string) => {
     const answers = [];
@@ -267,9 +274,10 @@ void (async () => {
     "after 20 wrong codes no code is sent or taken, logged as blocked",
     onBob === `${"400,".repeat(20)}429,CODE_ATTEMPTS,429,CODE_ATTEMPTS` && last().reason === "WRONG_CODES" && last().userId === "bob"
   );
+  check("one row a minute per address", events.filter((event) => event.reason === "WRONG_CODES").length === 1);
   check("the same answers for an address without an account", (await tryCodes("nobody@example.com")) === onBob);
   check("the password still works", (await signIn("bob")).status === 200);
-  check("the day runs from the first wrong code", expires.some((e) => /^86400 nx$/i.test(e)));
+  check("the 6 hours run from the first wrong code", expires.some((e) => /^21600 nx$/i.test(e)));
 
   // Per address: a new account each time from the same IP.
   redis.clear();

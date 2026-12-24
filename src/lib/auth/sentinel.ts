@@ -4,8 +4,8 @@
  * - Wrong passwords, in 15 minutes: from 3 on an account each try waits (challenged); from 5 on
  *   it from one address, that address is refused there (blocked), and from 30 on any accounts it
  *   is refused everywhere. Never the account for everybody: a stranger could keep its owner out.
- * - Wrong emailed codes: from 20 on an account in a day, no code is sent or taken for it until the
- *   day is over (blocked). Its password and Google still work. Counted for any address, with an
+ * - Wrong emailed codes: from 20 on an account, no code is sent or taken for it until 6 hours
+ *   after the first (blocked). Its password and Google still work. Counted for any address, with an
  *   account or not, so the answer doesn't tell which.
  * - Emails over the hourly limit of an address: the usual answer, and the last code stays valid.
  * - Disposable email domains: refused at sign-up (disposable-domains.ts).
@@ -28,13 +28,14 @@ import { isDisposable } from "./disposable-domains";
 import { firstThisMinute, logEvent, type SaveEvent } from "./events";
 
 const KEY = "rag:sentinel:";
-export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000, codes: 20, codeSeconds: 24 * 60 * 60 };
+export const WRONG = { challenge: 3, block: 5, blockAddress: 30, seconds: 15 * 60, waitMs: 2000, codes: 20, codeSeconds: 6 * 60 * 60 };
 const TRAVEL_SECONDS = 60 * 60;
 // Where Better Auth hands out a session after the person proved who they are.
 const SIGN_IN = ["/sign-in/email", "/sign-in/email-otp", "/sign-in/social", "/callback/:id"];
 // Where a new password is set, and what events.ts calls it.
 const NEW_PASSWORD: Record<string, string> = {
   "/sign-up/email": "sign-up",
+  "/email-otp/verify-email": "verify-email",
   "/change-password": "change-password",
   "/email-otp/reset-password": "reset-password",
 };
@@ -99,20 +100,23 @@ export const sentinelPlugin = (save?: SaveEvent) =>
             if (typeof email !== "string" || !hasRedisConfig()) return;
             const wrong = await getRedis().get<number>(codesKey(email)).catch(fine("wrong codes"));
             if (Number(wrong) >= WRONG.codes) {
-              await logEvent(
-                ctx.headers ?? ctx.request?.headers,
-                {
-                  type: ASKS_CODE[ctx.path] ?? GIVES_CODE[ctx.path],
-                  outcome: "blocked",
-                  reason: "WRONG_CODES",
-                  userId: await userIdOf(ctx, email),
-                  path: ctx.path,
-                },
-                save
-              );
+              const headers = ctx.headers ?? ctx.request?.headers;
+              if (headers && (await firstThisMinute("code-log", headers))) {
+                await logEvent(
+                  headers,
+                  {
+                    type: ASKS_CODE[ctx.path] ?? GIVES_CODE[ctx.path],
+                    outcome: "blocked",
+                    reason: "WRONG_CODES",
+                    userId: await userIdOf(ctx, email),
+                    path: ctx.path,
+                  },
+                  save
+                );
+              }
               throw new APIError("TOO_MANY_REQUESTS", {
                 code: "CODE_ATTEMPTS",
-                message: "Too many wrong codes. Sign in with your password or Google, or try again tomorrow.",
+                message: "Too many wrong codes. Try again in 6 hours. If you have signed in with a password or Google before, you still can.",
               });
             }
             if (ctx.path in ASKS_CODE && !(await canEmail(email.toLowerCase()))) return ctx.json({ success: true });
@@ -199,7 +203,7 @@ export const sentinelPlugin = (save?: SaveEvent) =>
             if (typeof email !== "string" || !hasRedisConfig()) return;
             if (!isAPIError(returned) || !WRONG_CODE.includes(String(returned.body?.code))) return;
             const key = codesKey(email);
-            // NX: a day from the first.
+            // NX: 6 hours from the first.
             await getRedis().pipeline().incr(key).expire(key, WRONG.codeSeconds, "NX").exec().catch(fine("wrong codes"));
           }),
         },
