@@ -10,7 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "pnpm run test:routing && pnpm run test:language-policy && pnpm run test:onboarding && pnpm run test:cross-language && pnpm run test:chat-lifecycle && pnpm run test:chat-turn && pnpm run test:chat-tool-choice && pnpm run test:answer-push && pnpm run test:chat-history && pnpm run test:guest && pnpm run test:follow-ups && pnpm run test:feedback && pnpm run test:memory && pnpm run test:delete-account && pnpm run test:auth && pnpm run test:admin && pnpm run test:sentinel && pnpm run test:play-billing && pnpm run test:stripe-billing && pnpm run test:resumable-stream && pnpm run test:scripture-reference && pnpm run test:scripture-passage-text && pnpm run test:scripture-references && pnpm run test:scripture-verses && pnpm run test:sources && pnpm run test:browser-data && pnpm run test:system-prompt && pnpm run test:cited-sources && pnpm run test:study-lessons",
+    "test": "pnpm run test:routing && pnpm run test:language-policy && pnpm run test:onboarding && pnpm run test:cross-language && pnpm run test:chat-lifecycle && pnpm run test:chat-turn && pnpm run test:chat-tool-choice && pnpm run test:answer-push && pnpm run test:chat-history && pnpm run test:guest && pnpm run test:follow-ups && pnpm run test:feedback && pnpm run test:memory && pnpm run test:delete-account && pnpm run test:auth && pnpm run test:admin && pnpm run test:sentinel && pnpm run test:play-billing && pnpm run test:stripe-billing && pnpm run test:resumable-stream && pnpm run test:scripture-reference && pnpm run test:scripture-passage-text && pnpm run test:scripture-references && pnpm run test:scripture-verses && pnpm run test:sources && pnpm run test:browser-data && pnpm run test:system-prompt && pnpm run test:guardrails && pnpm run test:cited-sources && pnpm run test:study-lessons",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "prepare": "git config core.hooksPath .githooks || true",
     "db:generate": "dotenv -o -e .env -e .env.local -- drizzle-kit generate",
@@ -53,6 +53,7 @@
     "test:sources": "tsx scripts/test/sources-route.test.ts",
     "test:browser-data": "tsx scripts/test/browser-data.test.ts",
     "test:system-prompt": "tsx scripts/test/system-prompt.test.ts",
+    "test:guardrails": "tsx scripts/test/guardrails.test.ts",
     "test:cited-sources": "tsx scripts/test/cited-sources.test.ts",
     "test:study-lessons": "tsx scripts/test/study-lessons.test.ts",
     "realtime:smoke": "dotenv -o -e .env -e .env.local -- tsx scripts/realtime-smoke.ts"

@@ -1423,6 +1423,7 @@ Reference template: `.env.example`.
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
+- Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish).
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
   JSON to `scripts/eval/results/`). The harness forces both rerank arms itself, so
