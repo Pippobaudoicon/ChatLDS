@@ -1381,6 +1381,7 @@ Reference template: `.env.example`.
 ## 11) Operations quick start
 
 - Install: `corepack enable && pnpm install --frozen-lockfile`
+- New Orca workspaces get the gitignored files listed in `.worktreeinclude` (`.env.local`) copied in.
 - Dev: `pnpm run dev`
 - Typecheck: `pnpm run typecheck`
 - Lint: `pnpm run lint` (ESLint 9 flat config in `eslint.config.mjs`:
