@@ -27,6 +27,18 @@ const check = (label: string, ok: boolean) => {
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
 fakePwned();
 const table = fakeGuardrailsTable();
+// The votes' query, behind the same fetch: what was asked, and the rows the database would give.
+type Sent = { query: string; params: unknown[] };
+const voteQueries: Sent[] = [];
+const voteRows: unknown[][] = [];
+const guardrailsFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  const sent = String(url).endsWith("/sql") ? (JSON.parse(String(init?.body)) as Sent) : null;
+  if (!sent?.query.includes('"rag_message_feedback"')) return guardrailsFetch(url, init);
+  voteQueries.push(sent);
+  const fields = (voteRows[0] ?? []).map(() => ({ name: "x", dataTypeID: 25 }));
+  return Response.json({ command: "SELECT", rowCount: voteRows.length, rows: voteRows, fields });
+};
 for (const name of ["UPSTASH_REDIS_REST", "UPSTASH_KV_REST_API"]) delete process.env[`${name}_URL`];
 for (const name of ["RESEND_API_KEY"]) delete process.env[name];
 
@@ -404,6 +416,63 @@ void (async () => {
   );
   delete process.env.ADMIN_SERVICE_TOKEN;
   check("not for the admin service (MCP)", viaMcp.every((r) => r.status === 404));
+
+  // What a user voted on (src/lib/chat/voted-answers.ts).
+  const votes = (as?: Record<string, string>) => call("/admin/voted-answers?userId=anna", undefined, as);
+  const pretending = await call("/admin/impersonate-user", { userId: "anna" }, boss);
+  check(
+    "voted answers: not signed out, not another user, not without a recent code, not impersonating",
+    (await votes()).status === 401 &&
+      (await votes(await sessionOf("anna"))).json.code === "ADMIN_ONLY" &&
+      (await votes(await sessionOf("boss"))).json.code === "TWO_FACTOR_REQUIRED" &&
+      (await votes({ cookie: cookieOf(pretending.headers) })).json.code === "ADMIN_ONLY" &&
+      voteQueries.length === 0
+  );
+  const source = { id: "s", text: "the passage", source: "scriptures", score: 1, language: "eng", book: "Alma", chapter: 32, verse: "21", url: "https://example.com/a" };
+  // id, feedback, created_at, comment, question, answer_text, the message's sources.
+  voteRows.push(
+    [2, "down", "2026-12-28 10:00:00", "wrong", "Q", "A", JSON.stringify([source])],
+    [1, "up", "2026-12-27 10:00:00", null, null, null, null]
+  );
+  const seenVotes = (await votes(boss)).json.answers;
+  const [sent] = voteQueries;
+  check(
+    "only the asked user's, newest first, at most 50",
+    sent.params.includes("anna") &&
+      sent.query.includes('where ("rag_message_feedback"."clerk_user_id" = $') &&
+      sent.query.includes('order by "rag_message_feedback"."created_at" desc limit $') &&
+      String(sent.params.at(-1)) === "50"
+  );
+  check(
+    "a vote cast before December 26, 2026 is not returned",
+    sent.query.includes('and "rag_message_feedback"."created_at" >= $') && sent.params.includes("2026-12-26T00:00:00.000Z")
+  );
+  check(
+    "sources by name and link only, without their text; an empty copy stays empty",
+    JSON.stringify(seenVotes[0].sources) === JSON.stringify([{ label: "Alma 32:21", url: source.url }]) &&
+      !JSON.stringify(seenVotes).includes("the passage") &&
+      seenVotes[1].question === "" &&
+      seenVotes[1].answer === "" &&
+      seenVotes[1].comment === ""
+  );
+  check("no match with a message: no sources", seenVotes[1].sources.length === 0);
+  const selected = sent.query.slice(0, sent.query.indexOf(" from "));
+  check(
+    "of a message only its sources; after a regenerate only if it still says what was voted",
+    selected.match(/"rag_messages"\.\w+|"rag_messages"\."\w+"/g)?.join() === '"rag_messages"."sources_json"' &&
+      sent.query.includes('(coalesce(jsonb_array_length("rag_messages"."versions_json"), 0) <= 1 or btrim("rag_messages"."content", ') &&
+      sent.query.includes('= "rag_message_feedback"."answer_text")') &&
+      !sent.query.includes("strpos")
+  );
+  check(
+    "never a message of another user's conversation",
+    sent.query.includes('"rag_conversations"."clerk_user_id" = "rag_message_feedback"."clerk_user_id"') &&
+      sent.query.includes('"rag_messages"."conversation_id" = "rag_conversations"."id"')
+  );
+  process.env.ADMIN_SERVICE_TOKEN = "service-token";
+  const votesViaMcp = await adminService(new Request("https://chatlds.it/?userId=anna", { headers: { authorization: "Bearer service-token" } }), "voted-answers", auth);
+  delete process.env.ADMIN_SERVICE_TOKEN;
+  check("voted answers are not for the admin service (MCP)", votesViaMcp.status === 404 && voteQueries.length === 1);
 
   // The cookie shared with the admin app.
   const set = ok.headers.getSetCookie().filter((c) => c.includes("session_token="));

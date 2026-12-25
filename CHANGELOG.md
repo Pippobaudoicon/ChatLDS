@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.180
+
+- The admin app can show the answers a user voted on: `GET /api/auth/admin/voted-answers?userId=`, behind the admin
+  role and the 12-hour code, the newest 50 cast from December 26, 2026 on (`READABLE_FROM`: earlier votes predate the
+  new privacy text). Vote, date, comment, question and answer are the copies on the vote; the
+  sources come from the rated message (if it was regenerated, only while it still says the voted text). Not in the admin service (MCP). No migration.
+- Privacy policy (dated December 26, 2026): it now says that the operator can read answers rated from that day on to
+  find and fix mistakes; that the operator can sign in to an account as its user, seeing chats and memory, and that each
+  such access is recorded; and no longer that a vote copies the sources (it hasn't since 0.12.171; older rows may still
+  hold a copy).
+- Voting again clears an older vote's copy of the sources, which belonged to the answer voted then.
+
 ## 0.12.179
 
 - The invitation given to whoever is preparing a talk, a lesson or a family evening now says to pray to
