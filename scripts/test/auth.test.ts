@@ -373,9 +373,9 @@ void (async () => {
   check("sign-up answers the same to a new, a waiting and a confirmed address", new Set(answers).size === 1);
   const short = await post("/email-otp/verify-email", { email: "waiting@example.com", otp: lastCode(), password: "short" });
   check("a password too short for sign-up is refused with the code too", (await short.json()).code === "PASSWORD_TOO_SHORT");
-  const unused = ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"];
+  const unused = ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp", "/get-access-token", "/refresh-token", "/account-info"];
   const closed = await Promise.all(unused.map(async (path) => (await post(path, { email: "anna@example.com" })).status));
-  check("the ways to a code that nobody uses are closed", closed.join() === "404,404,404");
+  check("what nobody uses is closed: other ways to a code, an account's Google tokens", closed.join() === "404,404,404,404,404,404");
   check(
     "sign-up: 60 an hour from one address",
     JSON.stringify(auth.options.rateLimit.customRules["/sign-up/email"]) === '{"window":3600,"max":60}'

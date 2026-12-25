@@ -161,7 +161,8 @@ Read this first before deep code exploration.
     sessions go (after a reset too). `startClean()` does it once the code is accepted and before the account counts
     as confirmed (`beforeEmailVerification`, `onPasswordReset`), so a failure halfway is repaired by a new code. Released apps send the code alone: the password of the sign-up stays, but a second
     sign-up with another password removes it, and they need a reset.
-  - `disabledPaths`: the ways to ask for or try a code that no client of ours uses.
+  - `disabledPaths`: what no client of ours uses: other ways to ask for or try a code, and
+    `/get-access-token`, `/refresh-token`, `/account-info` (the tokens Google gave for an account).
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
     the sign-up form, Google or the Clerk bridge.
   - Google One Tap (`src/components/auth/GoogleOneTap.tsx`) on the app pages, signed-out visitors only:

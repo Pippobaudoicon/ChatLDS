@@ -188,8 +188,16 @@ export function createAuth(
       ],
       fallback: "https://chatlds.it",
     },
-    // Other ways to ask for or try a code, which neither the website nor the apps use.
-    disabledPaths: ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"],
+    // What neither the website nor the apps use: other ways to ask for or try a code, and reading the
+    // tokens Google gave for an account.
+    disabledPaths: [
+      "/send-verification-email",
+      "/forget-password/email-otp",
+      "/email-otp/check-verification-otp",
+      "/get-access-token",
+      "/refresh-token",
+      "/account-info",
+    ],
     trustedOrigins: adminOrigin ? [adminOrigin] : [],
     // A long name from Google mustn't stop a sign-in.
     databaseHooks: {

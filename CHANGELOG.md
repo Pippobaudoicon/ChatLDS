@@ -6,6 +6,7 @@
 - `POST /api/billing/handoff` answers 403 to an impersonated session.
 - Entering as a user needs its `auth_events` row: it is written first, and if it can't be, the request fails (503).
 - Voted answers: `READABLE_FROM` is now 2026-12-26 12:00 UTC.
+- Endpoints the apps do not use are off: `/get-access-token`, `/refresh-token`, `/account-info`.
 
 ## 0.12.180
 
