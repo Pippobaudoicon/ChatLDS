@@ -2,11 +2,11 @@
  * The sign-in log: every sign-in, sign-out, password, two-factor and admin action goes to
  * `auth_events` (90 days), and what was refused or challenged also to `security_events`
  * (180 days), with what Sentinel only noted (outcome allowed, sentinel.ts). It stays in our
- * database. Logging never makes a request fail.
+ * database. Logging never makes a request fail, but for one event: entering as a user.
  */
 import { lt } from "drizzle-orm";
 import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
-import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { CLIENT_IP_HEADER, network } from "./client-ip";
@@ -64,6 +64,24 @@ export async function logEvent(
   }
 }
 
+const IMPERSONATE = "/admin/impersonate-user";
+
+/** Written before the session of \"enter as user\" is made: if it can't be, none is. */
+export async function logImpersonation(
+  headers: Headers | undefined,
+  userId: string,
+  targetUserId: string,
+  save: SaveEvent = saveEvent
+) {
+  const type = "admin-impersonate";
+  try {
+    await save({ ...origin(headers), type, outcome: "ok", userId, targetUserId, path: IMPERSONATE });
+  } catch (err) {
+    notLogged(type, err);
+    throw new APIError("SERVICE_UNAVAILABLE", { code: "EVENT_NOT_LOGGED", message: "Not done: it could not be logged. Try again." });
+  }
+}
+
 // What is logged, by endpoint. NO_PATH is startSession(), which has no path: the Clerk bridge
 // and billing links.
 const NO_PATH = "/"; // what Better Auth calls it inside a hook
@@ -92,7 +110,7 @@ const TYPES: Record<string, string> = {
   "/admin/ban-user": "admin-ban",
   "/admin/unban-user": "admin-unban",
   "/admin/set-role": "admin-set-role",
-  "/admin/impersonate-user": "admin-impersonate",
+  [IMPERSONATE]: "admin-impersonate",
   "/admin/stop-impersonating": "admin-stop-impersonating",
   "/admin/revoke-user-session": "admin-revoke-sessions",
   "/admin/revoke-user-sessions": "admin-revoke-sessions",
@@ -206,6 +224,8 @@ export const eventsPlugin = (save?: SaveEvent) =>
               if (!isAdmin((asking?.user as { role?: string | null } | undefined)?.role)) return;
             }
             const event = await eventOf(ctx).catch((err) => notLogged(ctx.path, err));
+            // Already written, before the session was made (logImpersonation).
+            if (ctx.path === IMPERSONATE && event?.outcome === "ok") return;
             if (event) await logEvent(ctx.headers ?? ctx.request?.headers, event, save);
           }),
         },

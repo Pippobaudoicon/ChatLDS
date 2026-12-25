@@ -11,6 +11,7 @@ import type { AuthEvent } from "@/lib/auth/events";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { userLimits } from "@/lib/billing/limits";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
+import { billingHandoffResponse } from "@/lib/auth/billing-handoff";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
 import { cookieOf } from "./browser-cookies";
@@ -312,6 +313,47 @@ void (async () => {
       (await call("/admin/stop-impersonating", {}, asAnna)).json.user.id === "boss"
   );
   const again = await call("/admin/impersonate-user", { userId: "anna" }, boss);
+
+  // Its hour, the billing link and the log.
+  const entered = db.session.at(-1)!;
+  const until = +(entered.expiresAt as Date);
+  const asAgain = cookieOf(again.headers);
+  const tokenCookie = asAgain.split("; ").find((c) => c.includes(".session_token="))!;
+  const tokenOnly = await call("/get-session", undefined, { cookie: tokenCookie });
+  const byApp = await tokenOf(again.headers);
+  check(
+    "an impersonated session keeps its one-hour limit, with a browser's cookies or the token alone",
+    tokenOnly.json.user.id === "anna" && byApp === "anna" && +(entered.expiresAt as Date) === until && until - Date.now() <= 60 * 60 * 1000
+  );
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const ordinary = await sessionOf("user_bob");
+  const ordinaryRow = db.session.at(-1)!;
+  ordinaryRow.expiresAt = new Date(Date.now() + 80 * DAY_MS);
+  await call("/get-session", undefined, ordinary);
+  check("an ordinary session is still renewed to 90 days", +(ordinaryRow.expiresAt as Date) - Date.now() > 89 * DAY_MS);
+  const handoff = (cookie: string) =>
+    billingHandoffResponse(new Request("https://chatlds.it/api/billing/handoff", { method: "POST", headers: { cookie } }), "anna", auth);
+  const linksBefore = db.verification.length;
+  const noLink = await handoff(asAgain);
+  check(
+    "no billing link from an impersonated session",
+    noLink.status === 403 && db.verification.length === linksBefore && (await handoff(ordinary.cookie)).status === 200
+  );
+  const entries = () => events.filter((e) => e.type === "admin-impersonate").length;
+  const [sessionsBefore, entriesBefore] = [db.session.length, entries()];
+  logFails = true;
+  const { result: unrecorded } = await captureConsole(() => call("/admin/impersonate-user", { userId: "anna" }, boss));
+  logFails = false;
+  check(
+    "no entering as a user if it can't be logged; logged once when it can",
+    unrecorded.status === 503 &&
+      unrecorded.json.code === "EVENT_NOT_LOGGED" &&
+      db.session.length === sessionsBefore &&
+      (await list(boss)).status === 200 &&
+      entries() === entriesBefore &&
+      events.filter((e) => e.type === "admin-impersonate" && e.outcome === "ok").length === 2
+  );
+
   await call("/sign-out", {}, { cookie: cookieOf(again.headers) });
   check("signing out as someone else closes the admin too", (await list(boss)).json.code === "TWO_FACTOR_REQUIRED");
   await call("/two-factor/verify-totp", { code: await code() }, boss);
@@ -444,8 +486,8 @@ void (async () => {
       String(sent.params.at(-1)) === "50"
   );
   check(
-    "a vote cast before December 26, 2026 is not returned",
-    sent.query.includes('and "rag_message_feedback"."created_at" >= $') && sent.params.includes("2026-12-26T00:00:00.000Z")
+    "a vote cast before December 26, 2026 12:00 UTC is not returned",
+    sent.query.includes('and "rag_message_feedback"."created_at" >= $') && sent.params.includes("2026-12-26T12:00:00.000Z")
   );
   check(
     "sources by name and link only, without their text; an empty copy stays empty",
