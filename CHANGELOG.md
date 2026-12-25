@@ -2,11 +2,14 @@
 
 ## 0.12.178
 
-- **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a family evening, a testimony or
-  a prayer, whole or in part, the assistant no longer writes it: it gives questions to find one's own message, passages
-  and talks with their sources, and a first step. Explaining, summarizing, finding quotes, questions for a class, and
-  comments, corrections or translations of a text the user wrote work as before. This replaces the lessons "ready to
-  use" of 0.12.167.
+- **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a testimony or a prayer, whole
+  or in part, the assistant no longer writes it: it gives questions to find one's own message, passages and talks with
+  their sources, and a first step. This replaces the lessons "ready to use" of 0.12.167.
+- Asked for the outline of a talk, it gives the points in order, each with a source and a few words, and no text to
+  read. A family evening at home is still given whole and ready to use, now with a hymn and times. Explaining,
+  summarizing, finding quotes, questions for a class, and comments, corrections or translations of a text the user
+  wrote work as before.
+- Whoever is preparing one of these is also invited, in one sentence, to seek revelation and the Spirit.
 - **Guardrails** (`src/lib/guardrails/`): what the assistant must not do, one text and one file of cases per
   rule. The text chat, the voice prototype and the suggested messages all include them. This is the first rule.
 - `pnpm run test:guardrails` checks every rule; `pnpm run eval:guardrails` tries its examples on Claude Haiku through

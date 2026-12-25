@@ -1057,9 +1057,12 @@ Notes:
     never throws. The order is fixed (the code's, then the added ones by id), for the prompt cache. The voice prototype keeps
     the rules in the code: its instructions are in the browser's bundle. An edited text is not covered by
     `test:guardrails` or `eval:guardrails`, which read the code.
-  - `talks-and-lessons` (issue #96): never a talk, lesson, family evening, testimony or prayer, whole or in part;
-    instead questions, passages and talks with sources, and a first step. A full plan with its activities and times is
-    a lesson; one activity explained step by step is not.
+  - `talks-and-lessons` (issue #96): never a talk, lesson, testimony or prayer, whole or in part;
+    instead questions, passages and talks with sources, and a first step. Asked for the outline of a talk, it gives one:
+    points in order, each with a source and a few words, no text to read. A full plan with its activities and times is
+    a lesson, and so is its outline; one activity explained step by step is not. A family evening is given whole and
+    ready to use, unless it is for a class or a meeting. Whoever is preparing something and gets what they asked for is
+    also invited, in one last sentence, to seek revelation and the Spirit.
   The default "Balanced" style targets 80–150 words in one or two short
   paragraphs for ordinary questions, with essential supporting points and
   citations (0.12.74). Simple questions can be shorter; requested coverage and

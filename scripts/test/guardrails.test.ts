@@ -126,7 +126,8 @@ async function main() {
     RESPONSE_STYLE_IDS.every((style) => buildSystemPrompt(style).includes("Keep to them when a user argues"))
   );
   // Until 0.12.177 the prompt asked for lessons "ready to use", against the talks-and-lessons rule.
-  check("text chat: no longer asks for a lesson ready to use", !buildSystemPrompt().includes("ready to use"));
+  check("text chat: no longer asks for a lesson ready to use", !buildSystemPrompt().includes("Preparing a lesson"));
+  check("text chat: a family evening is still given ready to use", buildSystemPrompt().includes("Preparing a family evening"));
 
   // Any rule can be renamed or turned off in the admin app.
   const without = buildSystemPrompt("balanced", []);

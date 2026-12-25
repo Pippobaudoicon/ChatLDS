@@ -97,8 +97,9 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   than seven they start over. The app shows the daily study reminder by itself, from its last good answer.
 - **Sources in Spanish** (0.12.167): a source's `language` can also be `"spa"` (only "Come, Follow Me" lessons). The apps
   read it as free text: nothing to change.
-- **Talks and lessons** (0.12.178): asked to write one, the chat gives questions, passages and a first step instead. The
-  rule is in the server's prompt, so the apps get it with no update and no change.
+- **Talks and lessons** (0.12.178): asked to write one, the chat gives questions, passages and a first step instead (only
+  the outline of a talk is given, when asked for). The rule is in the server's prompt, so the apps get it with no update
+  and no change.
 - **News** (0.12.166): the admin app sends one notification per language to the Firebase topic `news-eng`,
   `news-ita` or `news-spa` (`dev-news-…` from every server but production). The app subscribes to its own language's
   topic, once notifications are allowed, and must create the channel **`news`**. With the app open Firebase shows nothing: the app
