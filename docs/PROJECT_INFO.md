@@ -1444,6 +1444,9 @@ Reference template: `.env.example`.
   `codex`/`muse` subscription CLIs; `pnpm eval:review:validate` checks gold
   against the local lds-scraper chunks (a reference listed in the cited chunk's own `references` metadata is not counted as a ref→[N] mismatch); `pnpm eval:review:probe` probes the
   structured scripture lookup, including reference + topic through the real tool (retrieval only, ~$0); `scripts/eval/review/probe_step2.ts` probes the step-2 metadata (speaker/year filter, per-verse notes, citing talks, Topical Guide, authority).
+- Guardrail examples: `pnpm run eval:guardrails [ids]`, by hand only: asks Claude Haiku through the installed
+  Claude Code (a subscription, no AI Gateway; at most 40 calls a run), with invented sources and no search. Read the
+  answers in `scripts/eval/results/`. `--prompt <file>` tries another system prompt, e.g. the one before a change.
 - Exact-verse eval (offline, deterministic): `pnpm run eval:verses -- <lds-scraper dir>`
   checks 50 references in user formats — parse, `get_verses` completeness, and the
   v1 baseline (v1 chunks of the chapter cut at 1200 characters). 0.12.127: parse

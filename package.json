@@ -19,6 +19,7 @@
     "db:import-clerk": "dotenv -o -e .env -e .env.local -- tsx scripts/db/import-clerk-users.ts",
     "db:make-admin": "dotenv -o -e .env -e .env.local -- tsx scripts/db/make-admin.ts",
     "eval": "dotenv -o -e .env -e .env.local -- tsx scripts/eval/run.ts",
+    "eval:guardrails": "tsx scripts/eval/guardrails.ts",
     "eval:verses": "tsx scripts/eval/scripture-verses-eval.ts",
     "eval:verse-tokens": "tsx scripts/eval/scripture-tokens.ts",
     "db:load-verses": "dotenv -o -e .env -e .env.local -- tsx scripts/db/load-scripture-verses.ts",
