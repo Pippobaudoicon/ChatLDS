@@ -1,16 +1,21 @@
 /**
  * The answers one user voted on, for the admin app (`GET /api/auth/admin/voted-answers`).
- * Question, answer and comment are only the copies on the vote. The sources are its own copy
- * (older rows) or, since votes keep none, those of the rated message: of that user's
+ * Only votes cast from `READABLE_FROM` on. Question, answer and comment are only the copies on the
+ * vote. Votes keep no copy of the sources, so those are the rated message's: of that user's
  * conversation; if it was regenerated, only while its text is the voted one.
  * No other column of `rag_messages` is selected. Don't cache or log what this returns.
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
 import type { SourceChunk } from "@/lib/types";
 
 const LIMIT = 50;
+
+// Earlier votes were cast under a privacy policy that did not say the operator reads them. This date
+// must never be earlier than the day the new text is live on chatlds.it (check it at the release).
+// Voting again rewrites the whole vote and its `created_at`, so it counts as a new one.
+const READABLE_FROM = new Date("2026-12-26T00:00:00Z");
 
 // Only a regenerate changes a stored answer, and it adds to `versions_json`. So a message that was
 // never regenerated is the voted one, whatever text the client sent (Android drops the [n] marks).
@@ -31,8 +36,7 @@ export async function votedAnswers(userId: string) {
       comment: messageFeedback.comment,
       question: messageFeedback.question,
       answer: messageFeedback.answerText,
-      voteSources: messageFeedback.sourcesJson,
-      messageSources: messages.sourcesJson,
+      sources: messages.sourcesJson,
     })
     .from(messageFeedback)
     .leftJoin(
@@ -48,15 +52,15 @@ export async function votedAnswers(userId: string) {
         stillVoted
       )
     )
-    .where(eq(messageFeedback.clerkUserId, userId))
+    .where(and(eq(messageFeedback.clerkUserId, userId), gte(messageFeedback.createdAt, READABLE_FROM)))
     .orderBy(desc(messageFeedback.createdAt))
     .limit(LIMIT);
 
-  return rows.map(({ voteSources, messageSources, comment, question, answer, ...vote }) => ({
+  return rows.map(({ sources, comment, question, answer, ...vote }) => ({
     ...vote,
     comment: comment ?? "",
     question: question ?? "",
     answer: answer ?? "",
-    sources: (voteSources?.length ? voteSources : (messageSources ?? [])).map(sourceLink),
+    sources: (sources ?? []).map(sourceLink),
   }));
 }

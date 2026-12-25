@@ -211,8 +211,10 @@ Read this first before deep code exploration.
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
   - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
-    comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user. The texts are the copies
-    on the vote (empty when there is none). The sources are the vote's copy (old rows) or else `sources_json` of the
+    comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user cast from
+    `READABLE_FROM` (2026-12-26 00:00 UTC, on the vote's `created_at`, which voting again moves; never earlier than the
+    day the privacy text saying this went live). The texts are the copies
+    on the vote (empty when there is none). The sources are `sources_json` of the
     rated message, only in that user's conversation, and only if it was never regenerated (at most one entry in
     `versions_json`) or its text is still the voted one; no other column of `rag_messages` is returned. Reading leaves no row in `auth_events`. Not in the admin service (MCP).
   - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week

@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 25, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 26, 2026</p>
         </div>
       }
     >
@@ -82,9 +82,9 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               We process this content only to answer you, to provide the
               features described below (chat history, memory, follow-up
-              suggestions, and feedback), and to find and fix mistakes in rated
-              answers. It
-              is stored with your account and sent to the service providers
+              suggestions, and feedback), to find and fix mistakes in rated
+              answers, and, when the operator signs in to your account, to help
+              with a problem or to look into errors or abuse. It is stored with your account and sent to the service providers
               listed in this policy that are needed to produce an answer. Please
               do not share details about yourself or other people that you do
               not want stored. You can delete individual conversations at any
@@ -187,9 +187,17 @@ export default function PrivacyPolicyPage() {
               rating, any comment you write, and a copy of the question and the
               answer; the sources stay with the answer in your chat, though older
               ratings may also hold a copy of them. The operator of ChatLDS can
-              read rated answers, with the comment, question, and sources, to
-              find and fix mistakes. Feedback from signed-in users also updates
+              read answers rated from December 26, 2026 on, with the comment,
+              question, and sources, to find and fix mistakes. Feedback from signed-in users also updates
               their memory.
+            </p>
+
+            <h3 className={H3}>Access by the operator</h3>
+            <p className={P}>
+              The operator can sign in to an account as its user, to help with a
+              problem or to look into errors or abuse. The operator then sees
+              what the user sees, including chats and memory. Each such access
+              is recorded.
             </p>
 
             <h3 className={H3}>Settings</h3>

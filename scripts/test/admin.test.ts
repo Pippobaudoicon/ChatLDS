@@ -429,19 +429,23 @@ void (async () => {
       voteQueries.length === 0
   );
   const source = { id: "s", text: "the passage", source: "scriptures", score: 1, language: "eng", book: "Alma", chapter: 32, verse: "21", url: "https://example.com/a" };
-  // id, feedback, created_at, comment, question, answer_text, the vote's sources, the message's.
+  // id, feedback, created_at, comment, question, answer_text, the message's sources.
   voteRows.push(
-    [2, "down", "2026-12-20 10:00:00", "wrong", "Q", "A", null, JSON.stringify([source])],
-    [1, "up", "2026-12-19 10:00:00", null, null, null, null, null]
+    [2, "down", "2026-12-28 10:00:00", "wrong", "Q", "A", JSON.stringify([source])],
+    [1, "up", "2026-12-27 10:00:00", null, null, null, null]
   );
   const seenVotes = (await votes(boss)).json.answers;
   const [sent] = voteQueries;
   check(
     "only the asked user's, newest first, at most 50",
     sent.params.includes("anna") &&
-      sent.query.includes('where "rag_message_feedback"."clerk_user_id" = $') &&
+      sent.query.includes('where ("rag_message_feedback"."clerk_user_id" = $') &&
       sent.query.includes('order by "rag_message_feedback"."created_at" desc limit $') &&
       String(sent.params.at(-1)) === "50"
+  );
+  check(
+    "a vote cast before December 26, 2026 is not returned",
+    sent.query.includes('and "rag_message_feedback"."created_at" >= $') && sent.params.includes("2026-12-26T00:00:00.000Z")
   );
   check(
     "sources by name and link only, without their text; an empty copy stays empty",
