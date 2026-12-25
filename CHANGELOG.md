@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.177
+
+Tooling only. No app change, no migration.
+
+- `.worktreeinclude` lists the local env file, so Orca copies it into each new workspace.
+
 ## 0.12.176
 
 Admin, account name and sign-in log rules. No migration, no new environment variables.
