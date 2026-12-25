@@ -1,6 +1,6 @@
 # ChatLDS Project Knowledge Base
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 This document is the single source of truth for project context.
 Read this first before deep code exploration.
@@ -1033,6 +1033,14 @@ Notes:
   `buildSystemPrompt(styleId)`. `SYSTEM_PROMPT` = `buildSystemPrompt(default)`.
   Answers name sources inline and never end with a sources/bibliography list
   (the UI shows sources; 0.12.93).
+- **Guardrails (0.12.177):** what the assistant must not do for the user is in `src/lib/guardrails/`. A rule is
+  its text for the model (`<id>.ts`), its cases to refuse and to keep (`<id>.cases.ts`, only for the test and the eval
+  script, so they stay out of the browser) and one entry in `GUARDRAILS`. `guardrailPrompt()` joins the texts;
+  the system prompt (every style, before "Priorities"), the voice prototype and the follow-up suggestions include it.
+  It is prompt text only: no check in code before or after the model.
+  - `talks-and-lessons` (issue #96): never a talk, lesson, family evening, testimony or prayer, whole or in part;
+    instead questions, passages and talks with sources, and a first step. A full plan with its activities and times is
+    a lesson; one activity explained step by step is not.
   The default "Balanced" style targets 80–150 words in one or two short
   paragraphs for ordinary questions, with essential supporting points and
   citations (0.12.74). Simple questions can be shorter; requested coverage and
@@ -1214,6 +1222,7 @@ Reference template: `.env.example`.
     per-source UI.
 - RAG internals:
   - `src/lib/rag/system-prompt.ts`
+  - `src/lib/guardrails/` (what the assistant must not do: one text and one cases file per rule)
   - `src/lib/rag/retriever.ts`
   - `src/lib/rag/embedder.ts`
   - `src/lib/rag/reranker.ts` (Voyage cross-encoder rerank, `RAG_RERANK`)

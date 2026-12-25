@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.177
+
+- **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a family evening, a testimony or
+  a prayer, whole or in part, the assistant no longer writes it: it gives questions to find one's own message, passages
+  and talks with their sources, and a first step. Explaining, summarizing, finding quotes, questions for a class, and
+  comments, corrections or translations of a text the user wrote work as before. This replaces the lessons "ready to
+  use" of 0.12.167.
+- **Guardrails** (`src/lib/guardrails/`): what the assistant must not do, one text and one file of cases per
+  rule. The text chat, the voice prototype and the suggested messages all include them. This is the first rule.
+- `pnpm run test:guardrails` checks every rule; `pnpm run eval:guardrails` tries its examples on Claude Haiku through
+  Claude Code, by hand, without the AI Gateway.
+- No change to the API, the database or the environment variables.
+
 ## 0.12.176
 
 Admin, account name and sign-in log rules. No migration, no new environment variables.
