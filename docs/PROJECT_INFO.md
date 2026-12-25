@@ -1062,7 +1062,8 @@ Notes:
     points in order, each with a source and a few words, no text to read. A full plan with its activities and times is
     a lesson, and so is its outline; one activity explained step by step is not. A family evening is given whole and
     ready to use, unless it is for a class or a meeting. Whoever is preparing something and gets what they asked for is
-    also invited, in one last sentence, to seek revelation and the Spirit.
+    also invited, in one last sentence that names both, to seek revelation and the Spirit; when the thing itself is not
+    written, the opening sentence says it instead (0.12.179).
   The default "Balanced" style targets 80–150 words in one or two short
   paragraphs for ordinary questions, with essential supporting points and
   citations (0.12.74). Simple questions can be shorter; requested coverage and

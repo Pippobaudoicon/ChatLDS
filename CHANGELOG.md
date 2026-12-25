@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.179
+
+- The invitation given to whoever is preparing a talk, a lesson or a family evening now names both revelation and the
+  Spirit, in the user's language, and asks for something to do (pray, ponder, listen). The opening sentence, when the
+  thing itself is not written, names both too, and then the invitation is not repeated at the end.
+- Asked for help finding an experience to tell, the answer begins with what was asked. Rule text only, no migration.
+
 ## 0.12.178
 
 - **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a testimony or a prayer, whole
