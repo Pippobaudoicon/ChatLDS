@@ -161,7 +161,8 @@ Read this first before deep code exploration.
     sessions go (after a reset too). `startClean()` does it once the code is accepted and before the account counts
     as confirmed (`beforeEmailVerification`, `onPasswordReset`), so a failure halfway is repaired by a new code. Released apps send the code alone: the password of the sign-up stays, but a second
     sign-up with another password removes it, and they need a reset.
-  - `disabledPaths`: the ways to ask for or try a code that no client of ours uses.
+  - `disabledPaths`: what no client of ours uses: other ways to ask for or try a code, and
+    `/get-access-token`, `/refresh-token`, `/account-info` (the tokens Google gave for an account).
   - A code by email signs in existing accounts only (`disableSignUp`). Accounts are made by
     the sign-up form, Google or the Clerk bridge.
   - Google One Tap (`src/components/auth/GoogleOneTap.tsx`) on the app pages, signed-out visitors only:
@@ -192,7 +193,8 @@ Read this first before deep code exploration.
     `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes; on production refused without
     Redis).
   - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
-    `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
+    `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, never renewed; not other admins; fails with `503 EVENT_NOT_LOGGED` if it can't
+    be logged),
     `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
   - `set-role` doesn't remove your own admin role (`400 CANNOT_DEMOTE_YOURSELF`), so at least one admin is left;
     `ban-user` doesn't ban an admin (`400 CANNOT_BAN_ADMIN`).
@@ -210,6 +212,13 @@ Read this first before deep code exploration.
     users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+  - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
+    comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user cast from
+    `READABLE_FROM` (2026-12-26 12:00 UTC, on the vote's `created_at`, which voting again moves; never earlier than the
+    day the privacy text saying this went live). The texts are the copies
+    on the vote (empty when there is none). The sources are `sources_json` of the
+    rated message, only in that user's conversation, and only if it was never regenerated (at most one entry in
+    `versions_json`) or its text is still the voted one; no other column of `rag_messages` is returned. Reading leaves no row in `auth_events`. Not in the admin service (MCP).
   - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week
     {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
     {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
@@ -278,7 +287,8 @@ Read this first before deep code exploration.
   `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
-  `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request, but for
+  `admin-impersonate`: it is written before the session is made, and without it there is none.
   `path` in a `rate-limit` row is Better Auth's endpoint (`/callback/:id`), or `unknown`; in the `admin-…-guardrail`
   rows it ends with which rule (`/admin/save-guardrail?id=talks-and-lessons`).
   `admin-reset-password`: an admin asked for someone's password-reset email (the admin app's button).
@@ -582,7 +592,8 @@ Read this first before deep code exploration.
     (`src/lib/chat/feedback.ts`). A vote sent before the answer is stored is attached in the batch that
     saves it, and the vote's insert repeats the lookup, so an answer saved meanwhile is not missed.
     No sources are copied into it (0.12.171): they stay on the rated message (`sources_json`,
-    `versions_json`). A `sources` field from older clients is ignored. A signed-in user's thumbs down,
+    `versions_json`). A `sources` field from older clients is ignored, and
+    voting again clears the copy an older row holds. A signed-in user's thumbs down,
     or thumbs up with a comment, updates their memory profile.
 - `GET /api/conversations/[id]`
   - Fetch conversation with full messages.
@@ -650,7 +661,7 @@ Read this first before deep code exploration.
   under the sign-in/sign-up form, and in the legal-page footer
   (`LegalPageLayout` `notice` prop).
 - `POST /api/billing/handoff`
-  - Signed-in user only (cookie or bearer; `401 { error }` otherwise). Returns `{ url }`, a
+  - Signed-in user only (cookie or bearer; `401 { error }` otherwise; `403` from an impersonated session). Returns `{ url }`, a
     single-use link valid for 60 s (`GET /api/auth/handoff?token=…`) that signs the browser
     in and opens `/billing`, for the
     native apps to open in the system browser (`src/lib/auth/billing-handoff.ts`).

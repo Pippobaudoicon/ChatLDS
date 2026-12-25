@@ -17,7 +17,7 @@ import { adminPlugins } from "./admin";
 import { endClerkAccess, setClerkBan } from "./clerk-bridge";
 import { CLIENT_IP_HEADER } from "./client-ip";
 import { canEmail, sendCode, sendExistingAccount } from "./email";
-import { eventsPlugin, type SaveEvent } from "./events";
+import { eventsPlugin, logImpersonation, type SaveEvent } from "./events";
 import { ADMIN_ORIGIN, COOKIE_PREFIX } from "./hosts";
 import { cutName, namePlugin } from "./name";
 import { sentinelPlugin } from "./sentinel";
@@ -188,12 +188,36 @@ export function createAuth(
       ],
       fallback: "https://chatlds.it",
     },
-    // Other ways to ask for or try a code, which neither the website nor the apps use.
-    disabledPaths: ["/send-verification-email", "/forget-password/email-otp", "/email-otp/check-verification-otp"],
+    // What neither the website nor the apps use: other ways to ask for or try a code, and reading the
+    // tokens Google gave for an account.
+    disabledPaths: [
+      "/send-verification-email",
+      "/forget-password/email-otp",
+      "/email-otp/check-verification-otp",
+      "/get-access-token",
+      "/refresh-token",
+      "/account-info",
+    ],
     trustedOrigins: adminOrigin ? [adminOrigin] : [],
     // A long name from Google mustn't stop a sign-in.
     databaseHooks: {
       user: { create: { before: async (user) => ({ data: { ...user, name: user.name && cutName(user.name) } }) } },
+      session: {
+        create: {
+          before: async (session, ctx) => {
+            const { impersonatedBy } = session as { impersonatedBy?: string | null };
+            if (ctx?.path !== "/admin/impersonate-user" || !impersonatedBy) return;
+            await logImpersonation(ctx.headers ?? ctx.request?.headers, impersonatedBy, session.userId, saveEvent);
+          },
+        },
+        update: {
+          // Impersonated sessions keep their one-hour limit: the daily renewal below is not for them.
+          before: async (data, ctx) => {
+            const current = ctx?.context.session?.session;
+            if (data.expiresAt && current?.impersonatedBy) return { data: { expiresAt: current.expiresAt } };
+          },
+        },
+      },
     },
     // 90 days, pushed forward once a day while in use: active users stay signed in.
     session: { expiresIn: 90 * DAY, updateAge: DAY },

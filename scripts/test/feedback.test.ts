@@ -60,6 +60,8 @@ void (async () => {
   earlierVote = true;
   const again = await vote();
   check("voting again updates the row", again.ok && !!again.update && !again.insert);
+  const set = again.update?.query.match(/"sources_json" = \$(\d+)/);
+  check("voting again clears an older copy of the sources", !!set && again.update?.params[Number(set[1]) - 1] === null);
 
   storedAnswer = false;
   earlierVote = false;

@@ -113,6 +113,8 @@ export async function saveFeedback(
           comment,
           question,
           answerText,
+          // An older row's copy belongs to the answer voted then.
+          sourcesJson: null,
           createdAt: new Date(),
         })
         .where(eq(messageFeedback.id, existing.id))

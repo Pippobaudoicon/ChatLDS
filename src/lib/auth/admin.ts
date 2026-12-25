@@ -10,6 +10,7 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { z } from "zod";
 import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { votedAnswers } from "@/lib/chat/voted-answers";
 import {
   dropGuardrail,
   guardrailId,
@@ -102,6 +103,12 @@ const adminGuard = (save?: SaveEvent) =>
         "/admin/users-near-limit",
         { method: "GET", query: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }) },
         async (ctx) => ctx.json({ users: await usersNearLimit(ctx.query.percent) })
+      ),
+      // What people wrote: only here, behind the guard. Not for the admin service (MCP).
+      adminVotedAnswers: createAuthEndpoint(
+        "/admin/voted-answers",
+        { method: "GET", query: z.object({ userId: z.string() }) },
+        async (ctx) => ctx.json({ answers: await votedAnswers(ctx.query.userId) })
       ),
       adminDeleteUser: createAuthEndpoint(
         "/admin/delete-user",
