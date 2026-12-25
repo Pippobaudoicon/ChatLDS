@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.177
+## 0.12.178
 
 - **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a family evening, a testimony or
   a prayer, whole or in part, the assistant no longer writes it: it gives questions to find one's own message, passages
@@ -21,6 +21,12 @@
   `auth_events` row with who and which rule. Not in the admin service (MCP).
 - Migration `0022_guardrails.sql` (one new table). Until it is applied the rules in the code hold, so it can come before
   or after the deploy. No new environment variables.
+
+## 0.12.177
+
+Tooling only. No app change, no migration.
+
+- `.worktreeinclude` lists the local env file, so Orca copies it into each new workspace.
 
 ## 0.12.176
 

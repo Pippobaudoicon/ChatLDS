@@ -125,7 +125,7 @@ async function main() {
     "text chat: the rules hold when a user argues or claims an approval",
     RESPONSE_STYLE_IDS.every((style) => buildSystemPrompt(style).includes("Keep to them when a user argues"))
   );
-  // Until 0.12.176 the prompt asked for lessons "ready to use", against the talks-and-lessons rule.
+  // Until 0.12.177 the prompt asked for lessons "ready to use", against the talks-and-lessons rule.
   check("text chat: no longer asks for a lesson ready to use", !buildSystemPrompt().includes("ready to use"));
 
   // Any rule can be renamed or turned off in the admin app.

@@ -1044,7 +1044,7 @@ Notes:
   `buildSystemPrompt(styleId)`. `SYSTEM_PROMPT` = `buildSystemPrompt(default)`.
   Answers name sources inline and never end with a sources/bibliography list
   (the UI shows sources; 0.12.93).
-- **Guardrails (0.12.177):** what the assistant must not do for the user is in `src/lib/guardrails/`. A rule is
+- **Guardrails (0.12.178):** what the assistant must not do for the user is in `src/lib/guardrails/`. A rule is
   its text for the model (`<id>.ts`), its cases to refuse and to keep (`<id>.cases.ts`, only for the test and the eval
   script, so they stay out of the browser) and one entry in `GUARDRAILS`. `guardrailPrompt()` joins the texts;
   the system prompt (every style, before "Priorities"), the voice prototype and the follow-up suggestions include it.
@@ -1409,6 +1409,7 @@ Reference template: `.env.example`.
 ## 11) Operations quick start
 
 - Install: `corepack enable && pnpm install --frozen-lockfile`
+- New Orca workspaces get the gitignored files listed in `.worktreeinclude` (`.env.local`) copied in.
 - Dev: `pnpm run dev`
 - Typecheck: `pnpm run typecheck`
 - Lint: `pnpm run lint` (ESLint 9 flat config in `eslint.config.mjs`:
