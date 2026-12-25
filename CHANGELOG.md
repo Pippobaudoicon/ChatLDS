@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.180
+
+- The admin app can show the answers a user voted on: `GET /api/auth/admin/voted-answers?userId=`, behind the admin
+  role and the 12-hour code, the newest 50. Vote, date, comment, question and answer are the copies on the vote; the
+  sources come from the rated message while it still says the voted text. Not in the admin service (MCP). No migration.
+- Privacy policy: it now says that the operator can read rated answers to find and fix mistakes, and no longer that a
+  vote copies the sources (it hasn't since 0.12.171).
+
 ## 0.12.179
 
 - The invitation given to whoever is preparing a talk, a lesson or a family evening now says to pray to

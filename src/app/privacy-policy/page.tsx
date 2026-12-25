@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 23, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 25, 2026</p>
         </div>
       }
     >
@@ -80,9 +80,10 @@ export default function PrivacyPolicyPage() {
               of personal data that deserves extra care.
             </p>
             <p className={P}>
-              We process this content only to answer you and to provide the
+              We process this content only to answer you, to provide the
               features described below (chat history, memory, follow-up
-              suggestions, and feedback). It
+              suggestions, and feedback), and to find and fix mistakes in rated
+              answers. It
               is stored with your account and sent to the service providers
               listed in this policy that are needed to produce an answer. Please
               do not share details about yourself or other people that you do
@@ -183,9 +184,11 @@ export default function PrivacyPolicyPage() {
             <h3 className={H3}>Feedback</h3>
             <p className={P}>
               When you rate an answer with a thumbs up or down, we store the
-              rating, any comment you write, and a copy of the question, the
-              answer, and its sources. Feedback from signed-in users also updates
-              their memory.
+              rating, any comment you write, and a copy of the question and the
+              answer; the sources stay with the answer in your chat. The
+              operator of ChatLDS can read rated answers, with the comment,
+              question, and sources, to find and fix mistakes. Feedback from
+              signed-in users also updates their memory.
             </p>
 
             <h3 className={H3}>Settings</h3>

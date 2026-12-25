@@ -210,6 +210,11 @@ Read this first before deep code exploration.
     users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+  - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
+    comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user. The texts are the copies
+    on the vote (empty when there is none). The sources are the vote's copy (old rows) or else `sources_json` of the
+    rated message, only in that user's conversation and while its text is still the voted one; no other column of
+    `rag_messages` is returned. Reading leaves no row in `auth_events`. Not in the admin service (MCP).
   - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week
     {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
     {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
