@@ -213,8 +213,8 @@ Read this first before deep code exploration.
   - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
     comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user. The texts are the copies
     on the vote (empty when there is none). The sources are the vote's copy (old rows) or else `sources_json` of the
-    rated message, only in that user's conversation and while its text is still the voted one; no other column of
-    `rag_messages` is returned. Reading leaves no row in `auth_events`. Not in the admin service (MCP).
+    rated message, only in that user's conversation, and only if it was never regenerated (at most one entry in
+    `versions_json`) or its text is still the voted one; no other column of `rag_messages` is returned. Reading leaves no row in `auth_events`. Not in the admin service (MCP).
   - Our own, for the app's notifications: `GET study-weeks` (all of them), `POST save-study-week
     {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
     {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
@@ -587,7 +587,8 @@ Read this first before deep code exploration.
     (`src/lib/chat/feedback.ts`). A vote sent before the answer is stored is attached in the batch that
     saves it, and the vote's insert repeats the lookup, so an answer saved meanwhile is not missed.
     No sources are copied into it (0.12.171): they stay on the rated message (`sources_json`,
-    `versions_json`). A `sources` field from older clients is ignored. A signed-in user's thumbs down,
+    `versions_json`). A `sources` field from older clients is ignored, and
+    voting again clears the copy an older row holds. A signed-in user's thumbs down,
     or thumbs up with a comment, updates their memory profile.
 - `GET /api/conversations/[id]`
   - Fetch conversation with full messages.

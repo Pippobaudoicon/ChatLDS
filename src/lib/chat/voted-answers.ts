@@ -2,7 +2,7 @@
  * The answers one user voted on, for the admin app (`GET /api/auth/admin/voted-answers`).
  * Question, answer and comment are only the copies on the vote. The sources are its own copy
  * (older rows) or, since votes keep none, those of the rated message: of that user's
- * conversation, and only while its text is still the voted one (not after a regenerate).
+ * conversation; if it was regenerated, only while its text is the voted one.
  * No other column of `rag_messages` is selected. Don't cache or log what this returns.
  */
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -12,10 +12,9 @@ import type { SourceChunk } from "@/lib/types";
 
 const LIMIT = 50;
 
-// What the vote stored: trimmed, and cut at 12,000 characters as the browser counts them
-// (an emoji is two there, one here, so a cut text is over 5,000 here even if it is mostly emoji).
-const votedText = sql`btrim(${messages.content}, E' \\t\\r\\n')`;
-const stillVoted = sql`(${votedText} = ${messageFeedback.answerText} or (length(${messageFeedback.answerText}) > 5000 and strpos(${votedText}, ${messageFeedback.answerText}) = 1))`;
+// Only a regenerate changes a stored answer, and it adds to `versions_json`. So a message that was
+// never regenerated is the voted one, whatever text the client sent (Android drops the [n] marks).
+const stillVoted = sql`(coalesce(jsonb_array_length(${messages.versionsJson}), 0) <= 1 or btrim(${messages.content}, E' \\t\\r\\n') = ${messageFeedback.answerText})`;
 
 /** What names a source and where it is: never its text. */
 function sourceLink({ source, title, book, chapter, verse, section, date, url }: SourceChunk) {

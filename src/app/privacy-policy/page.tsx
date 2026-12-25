@@ -185,10 +185,11 @@ export default function PrivacyPolicyPage() {
             <p className={P}>
               When you rate an answer with a thumbs up or down, we store the
               rating, any comment you write, and a copy of the question and the
-              answer; the sources stay with the answer in your chat. The
-              operator of ChatLDS can read rated answers, with the comment,
-              question, and sources, to find and fix mistakes. Feedback from
-              signed-in users also updates their memory.
+              answer; the sources stay with the answer in your chat, though older
+              ratings may also hold a copy of them. The operator of ChatLDS can
+              read rated answers, with the comment, question, and sources, to
+              find and fix mistakes. Feedback from signed-in users also updates
+              their memory.
             </p>
 
             <h3 className={H3}>Settings</h3>

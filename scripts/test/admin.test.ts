@@ -454,10 +454,11 @@ void (async () => {
   check("no match with a message: no sources", seenVotes[1].sources.length === 0);
   const selected = sent.query.slice(0, sent.query.indexOf(" from "));
   check(
-    "of a message only its sources, and only while it still says what was voted",
+    "of a message only its sources; after a regenerate only if it still says what was voted",
     selected.match(/"rag_messages"\.\w+|"rag_messages"\."\w+"/g)?.join() === '"rag_messages"."sources_json"' &&
-      sent.query.includes('btrim("rag_messages"."content", ') &&
-      sent.query.includes('= "rag_message_feedback"."answer_text" or')
+      sent.query.includes('(coalesce(jsonb_array_length("rag_messages"."versions_json"), 0) <= 1 or btrim("rag_messages"."content", ') &&
+      sent.query.includes('= "rag_message_feedback"."answer_text")') &&
+      !sent.query.includes("strpos")
   );
   check(
     "never a message of another user's conversation",

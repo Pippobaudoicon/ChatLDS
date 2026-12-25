@@ -4,9 +4,10 @@
 
 - The admin app can show the answers a user voted on: `GET /api/auth/admin/voted-answers?userId=`, behind the admin
   role and the 12-hour code, the newest 50. Vote, date, comment, question and answer are the copies on the vote; the
-  sources come from the rated message while it still says the voted text. Not in the admin service (MCP). No migration.
+  sources come from the rated message (if it was regenerated, only while it still says the voted text). Not in the admin service (MCP). No migration.
 - Privacy policy: it now says that the operator can read rated answers to find and fix mistakes, and no longer that a
-  vote copies the sources (it hasn't since 0.12.171).
+  vote copies the sources (it hasn't since 0.12.171; older rows may still hold a copy).
+- Voting again clears an older vote's copy of the sources, which belonged to the answer voted then.
 
 ## 0.12.179
 
