@@ -374,6 +374,15 @@ void (async () => {
     "a rule in the code can't be removed, an added one can't be restored, an unknown one can't be changed",
     wrongButton.every((r) => r.json.code === "GUARDRAIL_NOT_FOUND") && table.rows.size === 2
   );
+  await call("/admin/disable-guardrail", { id: inCode }, boss);
+  await call("/admin/save-guardrail", { id: inCode, title: original.title, prompt: "Mine" }, boss);
+  const kept = { ...table.rows.get(inCode) };
+  await call("/admin/save-guardrail", { id: inCode, title: original.title, prompt: original.prompt }, boss);
+  const back = table.rows.get(inCode);
+  check(
+    "a title or text saved as in the code is not stored, and the rule stays off",
+    kept.title === null && kept.prompt === "Mine" && back?.title === null && back.prompt === null && String(back.enabled) === "false"
+  );
   await call("/admin/restore-guardrail", { id: inCode }, boss);
   const restoreLogged = loggedRule("restore", inCode);
   await call("/admin/remove-guardrail", { id: "medical-advice" }, boss);
@@ -381,6 +390,10 @@ void (async () => {
     "restore and remove, logged: the rules in the code again",
     restoreLogged && loggedRule("remove", "medical-advice") && JSON.stringify(await rules()) === JSON.stringify([original]) && table.rows.size === 0
   );
+  table.set("medical-advice", { enabled: false }); // left by a rule that is no longer in the code
+  await call("/admin/save-guardrail", rule, boss);
+  check("a new rule is on, also over an old row that was off", (await rules()).at(-1).enabled === true);
+  table.rows.clear();
   for (let n = 1; n <= 9; n++) table.set(`r${n}`, { title: `R${n}`, prompt: "x" });
   check("at most ten", (await call("/admin/save-guardrail", rule, boss)).json.code === "TOO_MANY_GUARDRAILS");
   process.env.ADMIN_SERVICE_TOKEN = "service-token";

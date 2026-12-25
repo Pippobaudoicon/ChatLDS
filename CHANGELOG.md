@@ -14,7 +14,8 @@
 - **Guardrails can be changed in the admin app.** The rules in the code are the defaults; the new table `guardrails` holds
   only what the owner changed, turned off or added. The text chat and the suggested messages read it at most once a minute;
   when the database fails or is slow they keep the last rules read, or those in the code. The voice prototype keeps
-  the rules in the code.
+  the rules in the code. A title or text saved as it is in the code is not stored, so a later change in the code still
+  arrives.
 - New endpoints behind the admin role and the 12-hour code: `GET /api/auth/admin/guardrails` and `POST`
   `save-guardrail`, `enable-guardrail`, `disable-guardrail`, `restore-guardrail`, `remove-guardrail`. Each change is an
   `auth_events` row with who and which rule. Not in the admin service (MCP).

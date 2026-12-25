@@ -50,6 +50,7 @@ export const listGuardrails = async () => withRows(await getDb().select().from(g
 const KEPT_MS = 60_000;
 const TIMEOUT_MS = 1000;
 let active: Guardrail[] = GUARDRAILS;
+let activeSince = 0; // when the read that gave them began
 let readAgainAt = 0;
 let reading: Promise<unknown> | undefined;
 
@@ -59,12 +60,19 @@ let reading: Promise<unknown> | undefined;
  */
 export async function activeGuardrails(): Promise<Guardrail[]> {
   if (Date.now() >= readAgainAt) {
-    readAgainAt = Date.now() + KEPT_MS;
+    const began = Date.now();
+    readAgainAt = began + KEPT_MS;
     const read = listGuardrails().then(
-      (rules) => void (active = rules.filter((rule) => rule.enabled)),
+      (rules) => {
+        if (began < activeSince) return; // slow: a later read has already given newer ones
+        activeSince = began;
+        active = rules.filter((rule) => rule.enabled);
+      },
       (error) => console.error("[guardrails] not read, the last ones stay", errorSummary(error))
     );
-    reading = Promise.race([read, new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS))]);
+    let timer: NodeJS.Timeout;
+    const timeout = new Promise((resolve) => (timer = setTimeout(resolve, TIMEOUT_MS)));
+    reading = Promise.race([read, timeout]).finally(() => clearTimeout(timer));
   }
   await reading;
   return active;
@@ -80,12 +88,16 @@ async function write(id: string, change: Partial<Row>) {
   return { id };
 }
 
-/** A new text leaves a rule on or off as it was; a new rule is on. */
+/**
+ * A new text leaves a rule on or off as it was; a new rule is on. What is the same as in the
+ * code is not stored, so a later change in the code still arrives.
+ */
 export async function saveGuardrail({ id, title, prompt }: z.infer<typeof guardrailInput>) {
   const rules = await listGuardrails();
   if (id) {
     if (!rules.some((rule) => rule.id === id)) throw notFound();
-    return write(id, { title, prompt });
+    const inCode = GUARDRAILS.find((rule) => rule.id === id);
+    return write(id, { title: title === inCode?.title ? null : title, prompt: prompt === inCode?.prompt ? null : prompt });
   }
   const newId = title
     .normalize("NFD")
@@ -99,7 +111,8 @@ export async function saveGuardrail({ id, title, prompt }: z.infer<typeof guardr
   if (rules.length >= MAX_RULES) {
     throw new APIError("BAD_REQUEST", { code: "TOO_MANY_GUARDRAILS", message: `At most ${MAX_RULES} rules` });
   }
-  return write(newId, { title, prompt });
+  // `enabled` too: a rule that has left the code can have left its row here, switched off.
+  return write(newId, { title, prompt, enabled: true });
 }
 
 export async function switchGuardrail(id: string, enabled: boolean) {

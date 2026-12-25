@@ -1050,6 +1050,8 @@ Notes:
   the system prompt (every style, before "Priorities"), the voice prototype and the follow-up suggestions include it.
   It is prompt text only: no check in code before or after the model.
   - The owner changes them in the admin app: a row in the table `guardrails` wins over the rule in the code with the same id.
+    A title or text saved as it is in the code is not stored, so a later change in the code still arrives. No other part of
+    the prompt may point at a rule: any of them can be off or renamed.
     `activeGuardrails()` (`active.ts`, server only) gives the chat and the follow-up suggestions the ones that are on, read at
     most once a minute per instance, with a 1-second limit; on a failure the last ones read, else those in the code. It
     never throws. The order is fixed (the code's, then the added ones by id), for the prompt cache. The voice prototype keeps

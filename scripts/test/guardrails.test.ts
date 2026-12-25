@@ -70,7 +70,19 @@ async function ownersChanges() {
     check(`the database ${answer === "fails" ? "fails" : "does not answer"}: the last rules read`, result === changed);
   }
 
+  table.answer = "late";
+  table.set(first.id, { prompt: "Old:\n- text" });
+  await aMinuteLater();
   table.answer = "ok";
+  table.set(first.id, { prompt: "New:\n- text" });
+  const timers = () => process.getActiveResourcesInfo().filter((name) => name === "Timeout").length;
+  const timersBefore = timers();
+  await aMinuteLater();
+  check("no timer is left running after a read", timers() === timersBefore);
+  table.finish();
+  await new Promise(setImmediate);
+  check("a slow read that ends late does not replace newer rules", (await activeGuardrails())[0].prompt === "New:\n- text");
+
   table.set(first.id, { enabled: false });
   const off = await aMinuteLater();
   check("off: not in the prompt", ids(off) === [...GUARDRAILS.slice(1).map((rule) => rule.id), "a-rule", "z-rule"].join());
@@ -115,6 +127,10 @@ async function main() {
   );
   // Until 0.12.176 the prompt asked for lessons "ready to use", against the talks-and-lessons rule.
   check("text chat: no longer asks for a lesson ready to use", !buildSystemPrompt().includes("ready to use"));
+
+  // Any rule can be renamed or turned off in the admin app.
+  const without = buildSystemPrompt("balanced", []);
+  check("the rest of the prompt names no rule", GUARDRAILS.every(({ title }) => !without.includes(title)));
 
   await ownersChanges();
 
