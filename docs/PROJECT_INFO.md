@@ -192,7 +192,8 @@ Read this first before deep code exploration.
     `POST /api/auth/two-factor/verify-totp {code}`, at most 5 tries in 15 minutes; on production refused without
     Redis).
   - Allowed: `list-users`, `get-user`, `list-user-sessions`, `ban-user`, `unban-user`,
-    `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, not other admins),
+    `revoke-user-session(s)`, `set-role`, `impersonate-user` (1 hour, never renewed; not other admins; fails with `503 EVENT_NOT_LOGGED` if it can't
+    be logged),
     `stop-impersonating`. Not create, update, set-password or the plugin's own delete.
   - `set-role` doesn't remove your own admin role (`400 CANNOT_DEMOTE_YOURSELF`), so at least one admin is left;
     `ban-user` doesn't ban an admin (`400 CANNOT_BAN_ADMIN`).
@@ -212,7 +213,7 @@ Read this first before deep code exploration.
     (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
   - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
     comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user cast from
-    `READABLE_FROM` (2026-12-26 00:00 UTC, on the vote's `created_at`, which voting again moves; never earlier than the
+    `READABLE_FROM` (2026-12-26 12:00 UTC, on the vote's `created_at`, which voting again moves; never earlier than the
     day the privacy text saying this went live). The texts are the copies
     on the vote (empty when there is none). The sources are `sources_json` of the
     rated message, only in that user's conversation, and only if it was never regenerated (at most one entry in
@@ -285,7 +286,8 @@ Read this first before deep code exploration.
   `failed`, `blocked` or `challenged`, and what Sentinel only noted, `allowed`; 180 days; outlives the account without its id). Columns:
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
-  `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
+  `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request, but for
+  `admin-impersonate`: it is written before the session is made, and without it there is none.
   `path` in a `rate-limit` row is Better Auth's endpoint (`/callback/:id`), or `unknown`; in the `admin-…-guardrail`
   rows it ends with which rule (`/admin/save-guardrail?id=talks-and-lessons`).
   `admin-reset-password`: an admin asked for someone's password-reset email (the admin app's button).
@@ -658,7 +660,7 @@ Read this first before deep code exploration.
   under the sign-in/sign-up form, and in the legal-page footer
   (`LegalPageLayout` `notice` prop).
 - `POST /api/billing/handoff`
-  - Signed-in user only (cookie or bearer; `401 { error }` otherwise). Returns `{ url }`, a
+  - Signed-in user only (cookie or bearer; `401 { error }` otherwise; `403` from an impersonated session). Returns `{ url }`, a
     single-use link valid for 60 s (`GET /api/auth/handoff?token=…`) that signs the browser
     in and opens `/billing`, for the
     native apps to open in the system browser (`src/lib/auth/billing-handoff.ts`).

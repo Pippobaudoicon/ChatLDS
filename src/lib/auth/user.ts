@@ -22,6 +22,11 @@ export async function sessionUserId(headers: Headers, auth = getAuth()): Promise
   return (await findSession(headers, auth))?.user.id ?? null;
 }
 
+/** Whether this is an admin's "enter as user" session. */
+export async function isImpersonated(headers: Headers, auth = getAuth()): Promise<boolean> {
+  return !!(await findSession(headers, auth))?.session.impersonatedBy;
+}
+
 /** Who is calling: every API route and page asks this, nothing else. Guests are null. */
 export async function getUserId(): Promise<string | null> {
   return (await sessionUserId(await headers())) ?? (await clerkUserId());

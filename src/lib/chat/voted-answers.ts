@@ -15,7 +15,8 @@ const LIMIT = 50;
 // Earlier votes were cast under a privacy policy that did not say the operator reads them. This date
 // must never be earlier than the day the new text is live on chatlds.it (check it at the release).
 // Voting again rewrites the whole vote and its `created_at`, so it counts as a new one.
-const READABLE_FROM = new Date("2026-12-26T00:00:00Z");
+// Noon UTC: by then it is December 26, the day the policy gives, nearly everywhere.
+const READABLE_FROM = new Date("2026-12-26T12:00:00Z");
 
 // Only a regenerate changes a stored answer, and it adds to `versions_json`. So a message that was
 // never regenerated is the voted one, whatever text the client sent (Android drops the [n] marks).

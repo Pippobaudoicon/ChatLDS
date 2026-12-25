@@ -1,6 +1,6 @@
 {
   "name": "chatlds",
-  "version": "0.12.180",
+  "version": "0.12.181",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",

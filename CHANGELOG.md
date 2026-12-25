@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.181
+
+- Impersonated sessions keep their one-hour limit: the daily renewal is for ordinary sessions only.
+- `POST /api/billing/handoff` answers 403 to an impersonated session.
+- Entering as a user needs its `auth_events` row: it is written first, and if it can't be, the request fails (503).
+- Voted answers: `READABLE_FROM` is now 2026-12-26 12:00 UTC.
+
 ## 0.12.180
 
 - The admin app can show the answers a user voted on: `GET /api/auth/admin/voted-answers?userId=`, behind the admin
