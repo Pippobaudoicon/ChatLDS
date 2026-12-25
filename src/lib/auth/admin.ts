@@ -10,6 +10,14 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { z } from "zod";
 import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import {
+  dropGuardrail,
+  guardrailId,
+  guardrailInput,
+  listGuardrails,
+  saveGuardrail,
+  switchGuardrail,
+} from "@/lib/guardrails/active";
 import { isPushConfigured } from "@/lib/push/fcm";
 import { newsInput, sendNews } from "@/lib/push/news";
 import { listStudyWeeks, saveStudyWeek, studyWeekInput } from "@/lib/study-weeks";
@@ -69,6 +77,10 @@ const isGuarded = (path = "") =>
   (path.startsWith("/admin/") && path !== "/admin/stop-impersonating") ||
   path.startsWith("/two-factor/");
 
+/** What a button of the admin app does to one rule. */
+const guardrailAction = <Path extends string>(path: Path, act: (id: string) => Promise<{ id: string }>) =>
+  createAuthEndpoint(path, { method: "POST", body: guardrailId }, async (ctx) => ctx.json(await act(ctx.body.id)));
+
 const adminGuard = (save?: SaveEvent) =>
   ({
     id: "chatlds-admin-guard",
@@ -123,6 +135,18 @@ const adminGuard = (save?: SaveEvent) =>
           return ctx.json(await sendNews(ctx.body));
         }
       ),
+      adminGuardrails: createAuthEndpoint("/admin/guardrails", { method: "GET" }, async (ctx) =>
+        ctx.json({ guardrails: await listGuardrails() })
+      ),
+      adminSaveGuardrail: createAuthEndpoint(
+        "/admin/save-guardrail",
+        { method: "POST", body: guardrailInput },
+        async (ctx) => ctx.json(await saveGuardrail(ctx.body))
+      ),
+      adminEnableGuardrail: guardrailAction("/admin/enable-guardrail", (id) => switchGuardrail(id, true)),
+      adminDisableGuardrail: guardrailAction("/admin/disable-guardrail", (id) => switchGuardrail(id, false)),
+      adminRestoreGuardrail: guardrailAction("/admin/restore-guardrail", (id) => dropGuardrail(id, false)),
+      adminRemoveGuardrail: guardrailAction("/admin/remove-guardrail", (id) => dropGuardrail(id, true)),
     },
     hooks: {
       before: [

@@ -6,6 +6,7 @@
  */
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { hashPassword, symmetricDecrypt } from "better-auth/crypto";
+import { adminService } from "@/lib/auth/admin-service";
 import type { AuthEvent } from "@/lib/auth/events";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { userLimits } from "@/lib/billing/limits";
@@ -14,6 +15,7 @@ import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
 import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
+import { fakeGuardrailsTable } from "./fake-guardrails-table";
 import { fakePwned } from "./fake-pwned";
 
 let failures = 0;
@@ -24,6 +26,7 @@ const check = (label: string, ok: boolean) => {
 
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret";
 fakePwned();
+const table = fakeGuardrailsTable();
 for (const name of ["UPSTASH_REDIS_REST", "UPSTASH_KV_REST_API"]) delete process.env[`${name}_URL`];
 for (const name of ["RESEND_API_KEY"]) delete process.env[name];
 
@@ -324,6 +327,70 @@ void (async () => {
   );
   await call("/admin/set-role", { userId: "anna", role: "user" }, boss);
   check("another admin's role can be removed", roleOf("anna") === "user");
+
+  // The assistant's rules (src/lib/guardrails).
+  table.queries = 0;
+  const rule = { title: "Medical Advíce", prompt: "Medical advice:\n- none" };
+  const inCode = "talks-and-lessons";
+  const paths = ["save", "enable", "disable", "restore", "remove"].map((action) => `/admin/${action}-guardrail`);
+  const noCode = await sessionOf("boss");
+  const refusals = async (as: Record<string, string>) =>
+    (await Promise.all([call("/admin/guardrails", undefined, as), ...paths.map((path) => call(path, { ...rule, id: inCode }, as))]))
+      .map((r) => `${r.status} ${r.json.code}`);
+  check(
+    "rules: read and changed only by an admin who gave a code",
+    (await refusals(anna)).every((r) => r === "403 ADMIN_ONLY") &&
+      (await refusals(noCode)).every((r) => r === "403 TWO_FACTOR_REQUIRED") &&
+      table.queries === 0
+  );
+  const rules = async () => (await call("/admin/guardrails", undefined, boss)).json.guardrails;
+  const loggedRule = (action: string, id: string) =>
+    last().type === `admin-${action}-guardrail` && last().outcome === "ok" && last().userId === "boss" && last().path === `/admin/${action}-guardrail?id=${id}`;
+  const [original] = await rules();
+  const add = await call("/admin/save-guardrail", rule, boss);
+  check(
+    "add a rule: its id comes from the title, logged with who and which",
+    add.json.id === "medical-advice" && loggedRule("save", "medical-advice") && (await rules()).at(-1).added === true
+  );
+  const twice = await call("/admin/save-guardrail", { ...rule, prompt: "other" }, boss);
+  check(
+    "not two with the same title; the refusal is logged",
+    twice.json.code === "GUARDRAIL_EXISTS" && last().outcome === "failed" && last().reason === "GUARDRAIL_EXISTS" && (await rules()).at(-1).prompt === rule.prompt
+  );
+  await call("/admin/disable-guardrail", { id: inCode }, boss);
+  const offLogged = loggedRule("disable", inCode);
+  await call("/admin/save-guardrail", { id: inCode, title: "T", prompt: "Mine" }, boss);
+  const [mine] = await rules();
+  check("turn off, logged; a new text leaves it off", offLogged && mine.prompt === "Mine" && mine.edited && !mine.enabled);
+  await call("/admin/enable-guardrail", { id: inCode }, boss);
+  check("turn on, logged", loggedRule("enable", inCode) && (await rules())[0].enabled);
+  const wrongButton = [
+    await call("/admin/remove-guardrail", { id: inCode }, boss),
+    await call("/admin/restore-guardrail", { id: "medical-advice" }, boss),
+    await call("/admin/disable-guardrail", { id: "nothing" }, boss),
+    await call("/admin/save-guardrail", { ...rule, id: "nothing" }, boss),
+  ];
+  check(
+    "a rule in the code can't be removed, an added one can't be restored, an unknown one can't be changed",
+    wrongButton.every((r) => r.json.code === "GUARDRAIL_NOT_FOUND") && table.rows.size === 2
+  );
+  await call("/admin/restore-guardrail", { id: inCode }, boss);
+  const restoreLogged = loggedRule("restore", inCode);
+  await call("/admin/remove-guardrail", { id: "medical-advice" }, boss);
+  check(
+    "restore and remove, logged: the rules in the code again",
+    restoreLogged && loggedRule("remove", "medical-advice") && JSON.stringify(await rules()) === JSON.stringify([original]) && table.rows.size === 0
+  );
+  for (let n = 1; n <= 9; n++) table.set(`r${n}`, { title: `R${n}`, prompt: "x" });
+  check("at most ten", (await call("/admin/save-guardrail", rule, boss)).json.code === "TOO_MANY_GUARDRAILS");
+  process.env.ADMIN_SERVICE_TOKEN = "service-token";
+  const viaMcp = await Promise.all(
+    ["guardrails", ...paths.map((path) => path.slice("/admin/".length))].map((action) =>
+      adminService(new Request("https://chatlds.it/", { headers: { authorization: "Bearer service-token" } }), action, auth)
+    )
+  );
+  delete process.env.ADMIN_SERVICE_TOKEN;
+  check("not for the admin service (MCP)", viaMcp.every((r) => r.status === 404));
 
   // The cookie shared with the admin app.
   const set = ok.headers.getSetCookie().filter((c) => c.includes("session_token="));
