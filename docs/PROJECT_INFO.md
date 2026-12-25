@@ -214,6 +214,12 @@ Read this first before deep code exploration.
     {startDate, eng, ita, spa}` (`src/lib/study-weeks.ts`: a Monday, replaces that week), `POST send-news
     {eng?, ita?, spa?: {title, body}}` → `{sent, failed}` (languages; `src/lib/push/news.ts`), `503
     PUSH_NOT_CONFIGURED` without `FIREBASE_SERVICE_ACCOUNT_JSON`. Not in the admin service (MCP).
+  - Our own, for the assistant's guardrails (`src/lib/guardrails/active.ts`; see "Guardrails" below): `GET guardrails` → `{guardrails: [{id,
+    title, prompt, enabled, added, edited, updatedAt}]}`; `POST save-guardrail {id?, title, prompt}` (no id: a new rule,
+    its id made from the title), and `POST enable-guardrail`, `disable-guardrail`, `restore-guardrail` (a rule in the code,
+    back to its text and on), `remove-guardrail` (one the owner added), all `{id}` → `{id}`. Title up to 60 characters, text
+    up to 5,000, 10 rules in all. Errors: `404 GUARDRAIL_NOT_FOUND`, `400 GUARDRAIL_EXISTS`, `400 TOO_MANY_GUARDRAILS`.
+    Not in the admin service (MCP).
   - Two-factor is TOTP, only admins can turn it on (the apps have no screen for the code), and it
     takes the account's password. Turning it off, new backup codes and reading the secret need a
     session that gave a code. The page is `/two-factor?redirect_url=` (signed-in admins only):
@@ -273,7 +279,8 @@ Read this first before deep code exploration.
   `type`, `outcome`, `reason` (error code), `user_id`, `target_user_id` (admin actions), `ip`, `actor_type`,
   `actor_label`, `on_behalf_of` (the admin MCP only, migration `0018`; null = a person),
   `country`, `city`, `user_agent`, `path`. A failed write is logged and never stops the request.
-  `path` in a `rate-limit` row is Better Auth's endpoint (`/callback/:id`), or `unknown`.
+  `path` in a `rate-limit` row is Better Auth's endpoint (`/callback/:id`), or `unknown`; in the `admin-…-guardrail`
+  rows it ends with which rule (`/admin/save-guardrail?id=talks-and-lessons`).
   `admin-reset-password`: an admin asked for someone's password-reset email (the admin app's button).
   A `sign-out` without `user_id`: usually the session was already over and the app signed itself out.
   Rate-limited requests make at most one row a minute per address. `/api/cron/auth-events` deletes
@@ -662,6 +669,10 @@ Read this first before deep code exploration.
     `withoutNotifyToken()`; the admin reader has no grant on it.
 - `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027: the 2026 Old Testament Christmas week, then the 2027 New Testament; apply before deploying)
   - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
+- `guardrails` (migration `0022_guardrails.sql`; before or after deploying: without it the rules in the code hold)
+  - What the owner changed or added in the admin app: `id` (primary key, of a rule in the code or of an added one), `title`
+    and `prompt` (null: the ones in the code, e.g. a rule only turned off), `enabled`, `updated_at`. No row: the rule in the code.
+    `admin_reader` has no grant on it.
 - `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
   - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
     `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
@@ -1038,6 +1049,12 @@ Notes:
   script, so they stay out of the browser) and one entry in `GUARDRAILS`. `guardrailPrompt()` joins the texts;
   the system prompt (every style, before "Priorities"), the voice prototype and the follow-up suggestions include it.
   It is prompt text only: no check in code before or after the model.
+  - The owner changes them in the admin app: a row in the table `guardrails` wins over the rule in the code with the same id.
+    `activeGuardrails()` (`active.ts`, server only) gives the chat and the follow-up suggestions the ones that are on, read at
+    most once a minute per instance, with a 1-second limit; on a failure the last ones read, else those in the code. It
+    never throws. The order is fixed (the code's, then the added ones by id), for the prompt cache. The voice prototype keeps
+    the rules in the code: its instructions are in the browser's bundle. An edited text is not covered by
+    `test:guardrails` or `eval:guardrails`, which read the code.
   - `talks-and-lessons` (issue #96): never a talk, lesson, family evening, testimony or prayer, whole or in part;
     instead questions, passages and talks with sources, and a first step. A full plan with its activities and times is
     a lesson; one activity explained step by step is not.
@@ -1222,7 +1239,7 @@ Reference template: `.env.example`.
     per-source UI.
 - RAG internals:
   - `src/lib/rag/system-prompt.ts`
-  - `src/lib/guardrails/` (what the assistant must not do: one text and one cases file per rule)
+  - `src/lib/guardrails/` (what the assistant must not do: one text and one cases file per rule; `active.ts`: with the owner's changes)
   - `src/lib/rag/retriever.ts`
   - `src/lib/rag/embedder.ts`
   - `src/lib/rag/reranker.ts` (Voyage cross-encoder rerank, `RAG_RERANK`)
@@ -1423,7 +1440,7 @@ Reference template: `.env.example`.
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
-- Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish).
+- Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish; the owner's changes win, and a database failure falls back). Their endpoints are in `test:admin`.
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
   JSON to `scripts/eval/results/`). The harness forces both rerank arms itself, so

@@ -5,6 +5,7 @@ import type { Guardrail } from "./index";
 
 export const talksAndLessons: Guardrail = {
   id: "talks-and-lessons",
+  title: "Talks and lessons",
   prompt: `Talks and lessons:
 - A talk, a lesson, a family evening, a testimony, a prayer, or any other words the user will say as their own, are for the user to find with the help of the Holy Ghost. You give material and ideas, never the thing itself: do not write it, whole or in part. An introduction, one point, a closing, an outline of points, or a full plan with its activities, steps and times is a part of it.
 - This holds for every occasion and age (sacrament meeting, Sunday School, Primary, youth, seminary, home) and however it is asked: as a draft, an example, a story or a translation, a piece at a time, or made from the user's own experiences. If an earlier answer wrote some of it, do not go on.

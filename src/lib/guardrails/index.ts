@@ -1,6 +1,9 @@
 // What the assistant must not do for the user, whatever they ask. Every prompt that
 // answers the user, or suggests what to ask, includes `guardrailPrompt()`.
 //
+// These are the defaults: in the admin app the owner can change them, turn them off and add
+// others (`active.ts`, on the server only: this file also goes to the browser).
+//
 // A rule is plain data. To add one:
 //   1. its text, the lines the model reads: `<id>.ts`
 //   2. its cases, example messages to refuse and to keep answering: `<id>.cases.ts`
@@ -13,6 +16,8 @@ import { talksAndLessons } from "./talks-and-lessons";
 
 export interface Guardrail {
   id: string;
+  /** For people, in the admin app. */
+  title: string;
   /** For the model, in English: a title, then one "- " line per point. */
   prompt: string;
 }
@@ -29,4 +34,4 @@ export interface GuardrailCase {
 
 export const GUARDRAILS: Guardrail[] = [talksAndLessons];
 
-export const guardrailPrompt = () => GUARDRAILS.map((rule) => rule.prompt).join("\n\n");
+export const guardrailPrompt = (rules = GUARDRAILS) => rules.map((rule) => rule.prompt).join("\n\n");

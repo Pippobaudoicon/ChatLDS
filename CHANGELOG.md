@@ -11,7 +11,15 @@
   rule. The text chat, the voice prototype and the suggested messages all include them. This is the first rule.
 - `pnpm run test:guardrails` checks every rule; `pnpm run eval:guardrails` tries its examples on Claude Haiku through
   Claude Code, by hand, without the AI Gateway.
-- No change to the API, the database or the environment variables.
+- **Guardrails can be changed in the admin app.** The rules in the code are the defaults; the new table `guardrails` holds
+  only what the owner changed, turned off or added. The text chat and the suggested messages read it at most once a minute;
+  when the database fails or is slow they keep the last rules read, or those in the code. The voice prototype keeps
+  the rules in the code.
+- New endpoints behind the admin role and the 12-hour code: `GET /api/auth/admin/guardrails` and `POST`
+  `save-guardrail`, `enable-guardrail`, `disable-guardrail`, `restore-guardrail`, `remove-guardrail`. Each change is an
+  `auth_events` row with who and which rule. Not in the admin service (MCP).
+- Migration `0022_guardrails.sql` (one new table). Until it is applied the rules in the code hold, so it can come before
+  or after the deploy. No new environment variables.
 
 ## 0.12.176
 

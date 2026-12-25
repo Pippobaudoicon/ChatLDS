@@ -1,14 +1,18 @@
 /**
- * Pure tests over every guardrail: its data is complete, and every prompt that
- * answers the user, or suggests what to ask, includes it.
+ * Tests over every guardrail: its data is complete, and every prompt that
+ * answers the user, or suggests what to ask, includes it. Then the owner's changes, from a
+ * table in memory: they win over the code, and without them the code holds.
  *
  * Run: `pnpm run test:guardrails`
  */
-import { FOLLOW_UP_INSTRUCTIONS } from "@/lib/chat/follow-ups";
-import { GUARDRAILS, type GuardrailCase } from "@/lib/guardrails";
+import { followUpInstructions } from "@/lib/chat/follow-ups";
+import { GUARDRAILS, guardrailPrompt, type GuardrailCase } from "@/lib/guardrails";
+import { activeGuardrails, guardrailInput, withRows } from "@/lib/guardrails/active";
 import { buildSystemPrompt, RESPONSE_STYLE_IDS } from "@/lib/rag/system-prompt";
 import { voiceSessionConfig } from "@/lib/realtime/config";
 import { GUARDRAIL_SOURCES } from "../eval/guardrail-sources";
+import { captureConsole } from "./capture-console";
+import { fakeGuardrailsTable } from "./fake-guardrails-table";
 
 let failures = 0;
 let total = 0;
@@ -21,8 +25,70 @@ const check = (label: string, ok: boolean) => {
 const prompts: Record<string, string> = {
   ...Object.fromEntries(RESPONSE_STYLE_IDS.map((style) => [`text chat, ${style}`, buildSystemPrompt(style)])),
   voice: voiceSessionConfig.instructions,
-  "follow-up suggestions": FOLLOW_UP_INSTRUCTIONS,
+  "follow-up suggestions": followUpInstructions(),
 };
+
+/** What the owner changes in the admin app, as the chat sees it. */
+async function ownersChanges() {
+  const table = fakeGuardrailsTable();
+  let now = Date.now();
+  Date.now = () => now;
+  const aMinuteLater = () => {
+    now += 60_000;
+    return activeGuardrails();
+  };
+  const ids = (rules: { id: string }[]) => rules.map((rule) => rule.id).join();
+  const [first] = GUARDRAILS;
+  const code = ids(GUARDRAILS);
+
+  table.answer = "fails"; // as before the migration
+  const { result: without, logged } = await captureConsole(activeGuardrails);
+  check("no table: the rules in the code, and one line in the log", without === GUARDRAILS && logged.length === 1);
+
+  table.answer = "ok";
+  check("no rows: the same prompt as from the code", guardrailPrompt(await aMinuteLater()) === guardrailPrompt());
+  table.set("z-rule", { title: "Z", prompt: "Z rule:\n- z" });
+  table.set("a-rule", { title: "A", prompt: "A rule:\n- a" });
+  table.set(first.id, { prompt: "Changed:\n- text" });
+  const queries = table.queries;
+  await Promise.all([activeGuardrails(), activeGuardrails()]);
+  check("within the minute: no query", table.queries === queries);
+  const changed = await aMinuteLater();
+  await activeGuardrails();
+  check("then one query, and the owner's text wins", table.queries === queries + 1 && changed[0].prompt === "Changed:\n- text");
+  check("the code's rules first, then the added ones by id, whatever the order of the rows", ids(changed) === `${code},a-rule,z-rule`);
+  check(
+    "the system prompt and the suggestions take them",
+    [buildSystemPrompt("balanced", changed), followUpInstructions(changed)].every(
+      (text) => text.includes("Changed:\n- text\n\n") && text.includes("A rule:\n- a\n\nZ rule:\n- z") && !text.includes(first.prompt)
+    )
+  );
+
+  for (const answer of ["fails", "never"] as const) {
+    table.answer = answer;
+    const { result } = await captureConsole(aMinuteLater);
+    check(`the database ${answer === "fails" ? "fails" : "does not answer"}: the last rules read`, result === changed);
+  }
+
+  table.answer = "ok";
+  table.set(first.id, { enabled: false });
+  const off = await aMinuteLater();
+  check("off: not in the prompt", ids(off) === [...GUARDRAILS.slice(1).map((rule) => rule.id), "a-rule", "z-rule"].join());
+  check("all off: the suggestions do not announce limits that are not there", !followUpInstructions([]).includes("limits below"));
+
+  const row = { id: first.id, title: null, prompt: null, enabled: false, updatedAt: new Date() };
+  const [switched] = withRows([row]);
+  check("only switched off: still the code's text, not an edited one", switched.prompt === first.prompt && !switched.enabled && !switched.edited);
+  check("a switch whose rule has left the code is no rule", withRows([{ ...row, id: "gone" }]).length === GUARDRAILS.length);
+
+  const accepts = (input: object) => guardrailInput.safeParse({ title: "A title", prompt: "text", ...input }).success;
+  check(
+    "limits: no empty title or text, nor too long, and only plain ids",
+    accepts({}) && accepts({ title: "x".repeat(60), prompt: "x".repeat(5000), id: "a-rule" }) &&
+      ![{ title: " " }, { title: "!?" }, { title: "x".repeat(61) }, { prompt: " \n" }, { prompt: "x".repeat(5001) }, { id: "A b" }, { id: "" }].some(accepts)
+  );
+  check("limits: the texts in the code fit", GUARDRAILS.every(accepts));
+}
 
 async function main() {
   const ids: string[] = [];
@@ -49,6 +115,8 @@ async function main() {
   );
   // Until 0.12.176 the prompt asked for lessons "ready to use", against the talks-and-lessons rule.
   check("text chat: no longer asks for a lesson ready to use", !buildSystemPrompt().includes("ready to use"));
+
+  await ownersChanges();
 
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);

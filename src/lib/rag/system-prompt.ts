@@ -1,5 +1,5 @@
 import type { SourceChunk, UiLanguage } from "@/lib/types";
-import { guardrailPrompt } from "@/lib/guardrails";
+import { GUARDRAILS, guardrailPrompt } from "@/lib/guardrails";
 import { isVerseChunk } from "@/lib/scripture/verse-chunk";
 import { isVerseTableEnabled } from "./flags";
 
@@ -89,7 +89,7 @@ On a personal question (see Personal revelation), the invitation is at most one 
 };
 
 // Retrieval, grounding, citation, and memory rules — constant across all styles.
-const CORE_RULES = `Opening:
+const allRules = (guardrails: string) => `Opening:
 - When a turn needs tools, call them first without writing any text before them. The interface already shows the search progress.
 - Start the visible answer directly with its content. Never open with a sentence that announces what you will do or are doing (for example "I'll look up Alma 32...", "Cercherò il capitolo...", "Let me search the sources...").
 - Never write tool-call syntax, XML or DSML in the answer.
@@ -156,7 +156,7 @@ Personal revelation:
   - 2 Nephi 32:3, 5 (Italian: 2 Nefi 32:3, 5): everyday guidance; knowing what to do.
   - John 14:26 (Italian: Giovanni 14:26): the Holy Ghost teaches and brings all things to remembrance.
 
-${guardrailPrompt()}
+${guardrails}
 
 Priorities:
 - The user's explicit requested length, depth, or format takes precedence over the response style's default length, even in Scholar style. Keep the selected style's vocabulary and all grounding and citation rules.
@@ -173,9 +173,11 @@ Personal memory rules:
 
 // get_verses exists only with RAG_VERSE_TABLE on: without it, drop its rule so
 // the prompt never names a tool the model does not have.
-function coreRules(): string {
-  if (isVerseTableEnabled()) return CORE_RULES;
-  return CORE_RULES.split("\n")
+function coreRules(guardrails: string): string {
+  const rules = allRules(guardrails);
+  if (isVerseTableEnabled()) return rules;
+  return rules
+    .split("\n")
     .filter((line) => !line.startsWith("- get_verses:"))
     .join("\n")
     .replace("For lookup_scripture_passage and get_verses, keep", "For lookup_scripture_passage, keep")
@@ -183,9 +185,11 @@ function coreRules(): string {
 }
 
 // Compose the full system prompt for a given response style. The CORE_IDENTITY
-// and CORE_RULES are constant per deployment; only the style's voice block changes.
+// and the core rules are constant per deployment; only the style's voice block changes, and
+// the guardrails when the owner edits them (the chat passes `activeGuardrails()`).
 export function buildSystemPrompt(
-  styleId: ResponseStyleId = DEFAULT_RESPONSE_STYLE
+  styleId: ResponseStyleId = DEFAULT_RESPONSE_STYLE,
+  guardrails = GUARDRAILS
 ): string {
   const style = RESPONSE_STYLES[styleId] ?? RESPONSE_STYLES[DEFAULT_RESPONSE_STYLE];
   return `${CORE_IDENTITY}
@@ -193,7 +197,7 @@ export function buildSystemPrompt(
 Response style — ${style.label}:
 ${style.voice}
 
-${coreRules()}`;
+${coreRules(guardrailPrompt(guardrails))}`;
 }
 
 // Backward-compatible default export used by the chat route. Equivalent to
