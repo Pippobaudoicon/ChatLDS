@@ -2,9 +2,9 @@
 
 ## 0.12.179
 
-- The invitation given to whoever is preparing a talk, a lesson or a family evening now names both revelation and the
-  Spirit, in the user's language, and asks for something to do (pray, ponder, listen). The opening sentence, when the
-  thing itself is not written, names both too, and then the invitation is not repeated at the end.
+- The invitation given to whoever is preparing a talk, a lesson or a family evening now says to pray to
+  Heavenly Father for personal revelation and to follow what the Spirit gives. Only the Father is asked, never revelation
+  or the Spirit. The opening, when the thing itself is not written, says the same.
 - Asked for help finding an experience to tell, the answer begins with what was asked. Rule text only, no migration.
 
 ## 0.12.178
