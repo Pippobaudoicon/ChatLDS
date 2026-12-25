@@ -1,3 +1,5 @@
+import { ToolChoiceViolationError, type TextStreamPart, type ToolSet } from "ai";
+
 /** Model + tool steps per turn at most. */
 export const MAX_CHAT_STEPS = 4;
 
@@ -25,3 +27,18 @@ export function prepareChatToolStep<M>(
 /** The question again, word for word: the last text the model reads is then in its language. */
 export const answerReminder = (question: string) =>
   `Now answer this question, in the language it is written in: "${question}"`;
+
+/**
+ * With tool choice none the model can still return a tool call, which `ai` reports
+ * as an error after the text. If text was written, the client must not see it.
+ */
+export function keepTextOnToolChoiceViolation<TOOLS extends ToolSet>() {
+  let hasText = false;
+  return new TransformStream<TextStreamPart<TOOLS>, TextStreamPart<TOOLS>>({
+    transform(part, controller) {
+      if (part.type === "text-delta" && part.text.trim()) hasText = true;
+      if (hasText && part.type === "error" && ToolChoiceViolationError.isInstance(part.error)) return;
+      controller.enqueue(part);
+    },
+  });
+}

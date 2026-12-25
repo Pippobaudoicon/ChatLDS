@@ -302,6 +302,28 @@ void (async () => {
   await call("/two-factor/verify-totp", { code: await code() }, boss);
   await call("/admin/set-role", { userId: "anna", role: "admin" }, boss);
   check("set role", db.user.find((u) => u.id === "anna")!.role === "admin");
+  const roleOf = (id: string) => db.user.find((u) => u.id === id)!.role;
+  const demotions = [];
+  // The second as the endpoint would read it too.
+  for (const body of [{ userId: "boss", role: "user" }, { userId: ["boss"], role: ["user"] }]) {
+    demotions.push(await call("/admin/set-role", body, boss));
+  }
+  check(
+    "an admin keeps their own admin role, so one is always left; the refusal is logged",
+    demotions.every(({ status, json }) => status === 400 && json.code === "CANNOT_DEMOTE_YOURSELF") &&
+      roleOf("boss") === "admin" &&
+      last().type === "admin-refused" &&
+      last().reason === "CANNOT_DEMOTE_YOURSELF" &&
+      (await call("/admin/set-role", { userId: "boss", role: ["admin"] }, boss)).status === 200
+  );
+  const bansBefore = bans.length;
+  const banAdmin = await call("/admin/ban-user", { userId: "anna" }, boss);
+  check(
+    "an admin can't be banned",
+    banAdmin.json.code === "CANNOT_BAN_ADMIN" && !db.user.find((u) => u.id === "anna")!.banned && bans.length === bansBefore
+  );
+  await call("/admin/set-role", { userId: "anna", role: "user" }, boss);
+  check("another admin's role can be removed", roleOf("anna") === "user");
 
   // The cookie shared with the admin app.
   const set = ok.headers.getSetCookie().filter((c) => c.includes("session_token="));

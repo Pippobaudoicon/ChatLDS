@@ -10,6 +10,7 @@ import {
   isStepCount,
   smoothStream,
   toUIMessageStream,
+  ToolChoiceViolationError,
 } from "ai";
 import { eq, and, asc } from "drizzle-orm";
 import { getDb } from "@/lib/db";
@@ -28,7 +29,7 @@ import { getVerseStore } from "@/lib/scripture/verse-store";
 import { createLatencyTrace, withToolTiming } from "@/lib/observability/latency";
 import { getIndexLanguage } from "@/lib/rag/language-routing";
 import { isVerseTableEnabled, retrievalFlagsSignature } from "@/lib/rag/flags";
-import { MAX_CHAT_STEPS, prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
+import { MAX_CHAT_STEPS, keepTextOnToolChoiceViolation, prepareChatToolStep } from "@/lib/rag/tool-loop-policy";
 import { badRequestFromZod, chatRequestSchema } from "@/lib/api/validation";
 import {
   createMemoryTools,
@@ -567,6 +568,7 @@ export async function POST(req: Request) {
     // Keeps the conversation on the provider account that holds its prompt cache.
     providerOptions: { gateway: { sessionId: conversation.id } },
     experimental_transform: [
+      keepTextOnToolChoiceViolation,
       answerSources.transform,
       smoothStream({
         delayInMs: 20,
@@ -619,7 +621,9 @@ export async function POST(req: Request) {
       }
     },
 
-    onError: async () => {
+    onError: async ({ error }) => {
+      // Not a failed turn if text was written; onEnd fails it when there is none.
+      if (ToolChoiceViolationError.isInstance(error)) return;
       await markGenerationErrorSafely();
     },
 
@@ -778,6 +782,8 @@ export async function POST(req: Request) {
         toUIMessageStream({
           stream: result.stream,
           tools: chatTools,
+          // Off by default since ai 7.0.17x: a failed tool's error text stays on the server.
+          redactToolErrors: true,
           generateMessageId: () => streamMessageId,
           messageMetadata: ({ part }) => {
             // Send the sources as soon as a tool step has retrieved them, or the

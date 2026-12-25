@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.12.176
+
+Admin, account name and sign-in log rules. No migration, no new environment variables.
+
+- **Admin role changes keep at least one admin:** `/api/auth/admin/set-role` refuses removing your own admin role
+  (`400 CANNOT_DEMOTE_YOURSELF`).
+- `/api/auth/admin/ban-user` refuses an admin (`400 CANNOT_BAN_ADMIN`), as the admin service does.
+- Admin service: `revoke-user-sessions` and `revoke-session` refuse an admin (`400 CANNOT_REVOKE_ADMIN`); use the admin
+  app.
+- **The account name has at most 100 characters**, as in the forms: sign-up and `update-user` answer
+  `400 INVALID_NAME` over that. Longer names from Google or Clerk are cut. Stored names are left as they are.
+- The log row of a rate-limited request names Better Auth's endpoint (`/callback/:id`), or `unknown`.
+- A password-reset email asked for by an admin is logged: `admin-reset-password`, with who asked and for whom.
+- A signed-in admin's authenticator code is refused on production when Redis can't count the try
+  (`429 TOO_MANY_ATTEMPTS`), like the other sign-in limits.
+
+## 0.12.175
+
+Dependency upkeep. No change to the API, the database or the environment variables.
+
+- `shadcn` is no longer a dependency. The CSS the app took from it is now `src/app/shadcn.css`; the built CSS is the
+  same. To add a component, run `pnpm dlx shadcn`.
+- Lockfile refresh within the same major versions: Next.js and `eslint-config-next` 16.5.3, `ai` 7.1.20,
+  `@ai-sdk/react` 4.0.216, `@ai-sdk/gateway` 4.0.180, `streamdown` 2.8.4, `drizzle-orm` 0.45.4, Base UI 1.10, lucide
+  1.96, Mermaid 11.17.2 and others. `@upstash/ratelimit` stays at 2.0.8 and `@upstash/redis` at 1.38.0; Better Auth,
+  botid and Clerk are unchanged. `pnpm audit`: 113 findings before both steps, 2 after.
+- **A failed tool's error text stays on the server.** Newer `ai` 7 sends it in the chat stream by default; the chat
+  route sets `redactToolErrors`, so the stream is as before. No change for the apps.
+- `streamdown` renamed some layout classes; the ones that place its code, table and diagram controls are added to the
+  CSS build.
+- Long tables and code blocks show in full, as before: newer `streamdown` puts them in a scroll box by default.
+- **A tool call against `toolChoice: "none"` no longer fails an answer.** Newer `ai` reports it as an error (last step,
+  or regenerate with fixed passages). If text was already written it is saved and the client gets no error; with no
+  text the turn fails.
+
 ## 0.12.174
 
 - **A vote on an answer that has just arrived is still there after a reload.** The website sends the stream's message

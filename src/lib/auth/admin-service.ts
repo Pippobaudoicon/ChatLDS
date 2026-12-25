@@ -5,8 +5,8 @@
  * `x-admin-on-behalf-of` (free text, say which AI client) is only written down with it.
  * No TOTP here: the token stands in for it, so it lives only in the env of the two servers, and
  * never on Production until the owner decides. And nothing here may lead to a session, a password
- * or the admin role: with that role the token's holder could impersonate anyone. Giving it, or
- * taking it from an admin, is for the admin app, with a code.
+ * or the admin role: with that role the token's holder could impersonate anyone. Giving it, taking
+ * it from an admin, or signing an admin out is for the admin app, with a code.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { APIError } from "better-auth/api";
@@ -16,6 +16,7 @@ import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { deleteUser, revokeSession } from "./admin";
 import { endClerkAccess, setClerkBan } from "./clerk-bridge";
 import { firstThisMinute, logEvent, type SaveEvent } from "./events";
+import { isAdmin } from "./role";
 import { getAuth } from "./server";
 
 type Ctx = Awaited<ReturnType<typeof getAuth>["$context"]>;
@@ -38,6 +39,11 @@ async function existing(ctx: Ctx, id: string) {
   return user;
 }
 
+async function notAnAdmin(ctx: Ctx, id: string) {
+  const user = (await ctx.internalAdapter.findUserById(id)) as { role?: string | null } | null;
+  if (isAdmin(user?.role)) throw new APIError("BAD_REQUEST", { code: "CANNOT_REVOKE_ADMIN", message: "Sign an admin out in the admin app" });
+}
+
 // What Better Auth's admin plugin does for the same endpoints, plus what server.ts adds (Clerk).
 const ACTIONS: Record<string, Action> = {
   "ban-user": {
@@ -46,7 +52,7 @@ const ACTIONS: Record<string, Action> = {
     input: userId.extend({ banReason: z.string().optional(), banExpiresIn: z.number().positive().optional() }),
     run: async (ctx, { userId, banReason, banExpiresIn }: { userId: string; banReason?: string; banExpiresIn?: number }) => {
       const { role } = (await existing(ctx, userId)) as { role?: string | null };
-      if (role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_BAN_ADMIN", message: "Remove their admin role first" });
+      if (isAdmin(role)) throw new APIError("BAD_REQUEST", { code: "CANNOT_BAN_ADMIN", message: "Remove their admin role first" });
       const user = await ctx.internalAdapter.updateUser(userId, {
         banned: true,
         banReason: banReason || "No reason",
@@ -74,6 +80,7 @@ const ACTIONS: Record<string, Action> = {
     type: "admin-revoke-sessions",
     input: userId,
     run: async (ctx, { userId }: { userId: string }) => {
+      await notAnAdmin(ctx, userId);
       await ctx.internalAdapter.deleteUserSessions(userId);
       await endClerkAccess(userId);
       return { success: true };
@@ -85,7 +92,7 @@ const ACTIONS: Record<string, Action> = {
     input: userId.extend({ role: z.literal("user") }),
     run: async (ctx, { userId, role }: { userId: string; role: string }) => {
       const user = (await existing(ctx, userId)) as { role?: string | null };
-      if (user.role?.split(",").includes("admin")) throw new APIError("BAD_REQUEST", { code: "CANNOT_DEMOTE_ADMIN", message: "Remove their admin role in the admin app" });
+      if (isAdmin(user.role)) throw new APIError("BAD_REQUEST", { code: "CANNOT_DEMOTE_ADMIN", message: "Remove their admin role in the admin app" });
       return { user: await ctx.internalAdapter.updateUser(userId, { role }) };
     },
   },
@@ -99,7 +106,10 @@ const ACTIONS: Record<string, Action> = {
     method: "POST",
     type: "admin-revoke-sessions",
     input: userId.extend({ sessionId: z.string() }),
-    run: (ctx, { userId, sessionId }: { userId: string; sessionId: string }) => revokeSession(ctx, userId, sessionId),
+    run: async (ctx, { userId, sessionId }: { userId: string; sessionId: string }) => {
+      await notAnAdmin(ctx, userId);
+      return revokeSession(ctx, userId, sessionId);
+    },
   },
   "user-limits": {
     method: "GET",
