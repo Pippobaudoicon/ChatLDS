@@ -21,6 +21,7 @@ import {
   coerceResponseStyle,
 } from "@/lib/rag/system-prompt";
 import { getUserPreferences } from "@/lib/db/user-settings";
+import { activeGuardrails } from "@/lib/guardrails/active";
 import { deriveConversationTitle } from "@/lib/rag/cache";
 import { createRagTools } from "@/lib/rag/tools";
 import { preloadReferencedVerses } from "@/lib/scripture/auto-detect";
@@ -274,7 +275,7 @@ export async function POST(req: Request) {
   // The `ownedConversation` const snapshot keeps the closure's non-null narrowing.
   const ownedConversation = conversation;
   const today = todayIn(req.headers.get("x-vercel-ip-timezone"));
-  const [storedMessages, memoryBrief, userPreferences, calendar] = await Promise.all([
+  const [storedMessages, memoryBrief, userPreferences, calendar, guardrails] = await Promise.all([
     ownedConversation
       ? latency.phase("messagesLoad", () =>
           db
@@ -294,6 +295,7 @@ export async function POST(req: Request) {
       latency.phase("memoryBrief", () => (isGuestId(userId) ? "" : getUserMemoryBrief(userId))),
     latency.phase("prefs", () => getUserPreferences(userId)),
     latency.phase("calendar", () => studyCalendar(today)),
+    latency.phase("guardrails", activeGuardrails),
   ]).catch(async (error) => {
     await releasePendingInitialTurn();
     throw error;
@@ -559,7 +561,7 @@ export async function POST(req: Request) {
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
     // step and turn. What varies (memory brief, calendar, UI language) is in the last message.
-    instructions: buildSystemPrompt(effectiveStyle),
+    instructions: buildSystemPrompt(effectiveStyle, guardrails),
     messages: [...history.messages, { role: "user", content: augmentedQuestion }],
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     stopWhen: isStepCount(MAX_CHAT_STEPS),

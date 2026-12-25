@@ -3,6 +3,8 @@
 // the answer itself; see POST /api/conversations/[id]/follow-ups.
 
 import { generateText, gateway } from "ai";
+import { GUARDRAILS, guardrailPrompt } from "@/lib/guardrails";
+import { activeGuardrails } from "@/lib/guardrails/active";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
 import { errorSummary } from "@/lib/safe-error";
 import type { SourceChunk } from "@/lib/types";
@@ -137,7 +139,7 @@ export function buildFollowUpPrompt({ question, answer, history = [], sources = 
   return parts.join("\n\n");
 }
 
-const FOLLOW_UP_INSTRUCTIONS = [
+export const followUpInstructions = (guardrails = GUARDRAILS) => [
   "You suggest what the user might send next in a chat about the teachings of The Church of Jesus Christ of Latter-day Saints.",
   `Write ${MAX_FOLLOW_UPS} short messages (under 80 characters each) the USER could send next, in the user's voice.`,
   "Each one is the user speaking to the assistant (like \"Explain…\", \"Can you…\"), never the assistant speaking to the user (not \"Do you want…\", \"Ask me…\").",
@@ -150,6 +152,9 @@ const FOLLOW_UP_INSTRUCTIONS = [
   "Requests are fine (e.g. \"Explain the first point more simply\"); end with a question mark only real questions.",
   "Write all of them in the language of the latest user message (if it is too short to tell, the language of the conversation), even though these instructions are in English.",
   "Do not repeat the user's message and do not answer anything.",
+  ...(guardrails.length
+    ? [`The assistant follows the limits below: never suggest a message that asks it to break them.\n\n${guardrailPrompt(guardrails)}\n`]
+    : []),
   "Write exactly one per line, each starting with \"- \", with no quotes or extra text.",
 ].join("\n");
 
@@ -157,15 +162,16 @@ const FOLLOW_UP_INSTRUCTIONS = [
 export async function generateFollowUps(input: FollowUpInput): Promise<string[]> {
   // A reply can parse to nothing (echoed instructions, rambling), so one empty
   // parse is retried once before giving up.
+  const instructions = followUpInstructions(await activeGuardrails());
   const prompt = buildFollowUpPrompt(input);
   for (let attempt = 0; attempt < 2; attempt++) {
-    const followUps = await generateOnce(prompt, input.question);
+    const followUps = await generateOnce(instructions, prompt, input.question);
     if (followUps.length > 0) return followUps;
   }
   return [];
 }
 
-async function generateOnce(prompt: string, question: string): Promise<string[]> {
+async function generateOnce(instructions: string, prompt: string, question: string): Promise<string[]> {
   try {
     const result = await generateText({
       model: gateway(FOLLOW_UP_MODEL),
@@ -175,7 +181,7 @@ async function generateOnce(prompt: string, question: string): Promise<string[]>
       // Low temperature: plain on-topic suggestions, not creative tangents
       // (Muse Ember drops it).
       temperature: 0.2,
-      instructions: FOLLOW_UP_INSTRUCTIONS,
+      instructions,
       prompt,
       // Muse Ember still reasons (about 100 tokens, 225 at most when measured).
       maxOutputTokens: 500,

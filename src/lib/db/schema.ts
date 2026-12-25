@@ -307,6 +307,15 @@ export const studyWeeks = pgTable("study_weeks", {
   content: jsonb("content").$type<Omit<StudyWeek, "startDate">>().notNull(),
 });
 
+// What the owner changed or added in the admin app to the rules in src/lib/guardrails.
+export const guardrails = pgTable("guardrails", {
+  id: text("id").primaryKey(), // of a rule in the code, or of one the owner added
+  title: text("title"), // null, as the text: the one in the code
+  prompt: text("prompt"),
+  enabled: boolean("enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // The "Come, Follow Me" lessons as the official manual prints them (src/lib/study-lessons-import.ts).
 // Apart from study_weeks, which the admin app rewrites.
 export const studyLessons = pgTable(

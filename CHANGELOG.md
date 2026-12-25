@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.12.179
+
+- The invitation given to whoever is preparing a talk, a lesson or a family evening now says to pray to
+  Heavenly Father for personal revelation and to follow what the Spirit gives. Only the Father is asked, never revelation
+  or the Spirit. It is now also given when the thing itself is not written.
+- A text the user wrote is corrected only in its errors and translated word for word; the invitation stays outside it.
+- Asked for help finding an experience to tell, the answer begins with what was asked. Rule text only, no migration.
+
+## 0.12.178
+
+- **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a testimony or a prayer, whole
+  or in part, the assistant no longer writes it: it gives questions to find one's own message, passages and talks with
+  their sources, and a first step. This replaces the lessons "ready to use" of 0.12.167.
+- Asked for the outline of a talk, it gives the points in order, each with a source and a few words, and no text to
+  read. A family evening at home is still given whole and ready to use, now with a hymn and times. Explaining,
+  summarizing, finding quotes, questions for a class, and comments, corrections or translations of a text the user
+  wrote work as before.
+- Whoever is preparing one of these is also invited, in one sentence, to seek revelation and the Spirit.
+- **Guardrails** (`src/lib/guardrails/`): what the assistant must not do, one text and one file of cases per
+  rule. The text chat, the voice prototype and the suggested messages all include them. This is the first rule.
+- `pnpm run test:guardrails` checks every rule; `pnpm run eval:guardrails` tries its examples on Claude Haiku through
+  Claude Code, by hand, without the AI Gateway.
+- **Guardrails can be changed in the admin app.** The rules in the code are the defaults; the new table `guardrails` holds
+  only what the owner changed, turned off or added. The text chat and the suggested messages read it at most once a minute;
+  when the database fails or is slow they keep the last rules read, or those in the code. The voice prototype keeps
+  the rules in the code. A title or text saved as it is in the code is not stored, so a later change in the code still
+  arrives.
+- New endpoints behind the admin role and the 12-hour code: `GET /api/auth/admin/guardrails` and `POST`
+  `save-guardrail`, `enable-guardrail`, `disable-guardrail`, `restore-guardrail`, `remove-guardrail`. Each change is an
+  `auth_events` row with who and which rule. Not in the admin service (MCP).
+- Migration `0022_guardrails.sql` (one new table). Until it is applied the rules in the code hold, so it can come before
+  or after the deploy. No new environment variables.
+
+## 0.12.177
+
+Tooling only. No app change, no migration.
+
+- `.worktreeinclude` lists the local env file, so Orca copies it into each new workspace.
+
 ## 0.12.176
 
 Admin, account name and sign-in log rules. No migration, no new environment variables.

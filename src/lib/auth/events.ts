@@ -100,6 +100,11 @@ const TYPES: Record<string, string> = {
   "/admin/delete-user": "admin-delete-user",
   "/admin/save-study-week": "admin-save-study-week",
   "/admin/send-news": "admin-send-news",
+  "/admin/save-guardrail": "admin-save-guardrail",
+  "/admin/enable-guardrail": "admin-enable-guardrail",
+  "/admin/disable-guardrail": "admin-disable-guardrail",
+  "/admin/restore-guardrail": "admin-restore-guardrail",
+  "/admin/remove-guardrail": "admin-remove-guardrail",
 };
 
 /** The second step of a password sign-in has no session yet: the plugin's own cookie says who. */
@@ -117,8 +122,8 @@ async function eventOf(ctx: HookEndpointContext) {
   const { returned, newSession, session, internalAdapter } = ctx.context;
   const path = ctx.path ?? NO_PATH;
   const type = TYPES[path];
-  const body = (ctx.body ?? {}) as { email?: unknown; userId?: unknown };
-  const answer = returned as { twoFactorRedirect?: boolean; user?: { id: string } } | undefined;
+  const body = (ctx.body ?? {}) as { email?: unknown; userId?: unknown; id?: unknown };
+  const answer = returned as { twoFactorRedirect?: boolean; user?: { id: string }; id?: string } | undefined;
   const error = isAPIError(returned) && returned.statusCode >= 400 ? returned : null;
   // Without a session: Google's page was only asked for (the sign-in is the callback), or
   // another endpoint without a path.
@@ -158,7 +163,10 @@ async function eventOf(ctx: HookEndpointContext) {
       : typeof body.userId === "string"
         ? body.userId
         : endedSessionOf.get(ctx.context);
-  return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : path };
+  // Which rule: a new one has its id only in the answer.
+  const rule = path.endsWith("-guardrail") ? (body.id ?? answer?.id) : undefined;
+  const where = typeof rule === "string" ? `${path}?id=${encodeURIComponent(rule.slice(0, 60))}` : path;
+  return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : where };
 }
 
 /** Goes after every plugin that can still refuse or hold back a sign-in. */
