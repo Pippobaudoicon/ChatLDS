@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.179
+
+- The invitation given to whoever is preparing a talk, a lesson or a family evening now says to pray to
+  Heavenly Father for personal revelation and to follow what the Spirit gives. Only the Father is asked, never revelation
+  or the Spirit. It is now also given when the thing itself is not written.
+- A text the user wrote is corrected only in its errors and translated word for word; the invitation stays outside it.
+- Asked for help finding an experience to tell, the answer begins with what was asked. Rule text only, no migration.
+
 ## 0.12.178
 
 - **Talks and lessons are left to the person (issue #96).** Asked for a talk, a lesson, a testimony or a prayer, whole
