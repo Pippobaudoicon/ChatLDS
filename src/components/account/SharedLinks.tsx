@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Link2Icon, Trash2Icon } from "lucide-react";
+import { ConfirmDialog } from "@/components/chat/ConfirmDialog";
 import { formatText, uiText } from "@/components/chat/i18n";
 import { useLanguage } from "@/components/chat/language-context";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function SharedLinks({ className }: { className: string }) {
   const text = uiText(language);
   const t = text.share;
   const [links, setLinks] = useState<SharedLink[] | null>(null);
+  const [stopping, setStopping] = useState<SharedLink | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -43,6 +45,7 @@ export function SharedLinks({ className }: { className: string }) {
     const upTo = upToMessageId === null ? "" : `?upTo=${upToMessageId}`;
     const response = await fetch(`/api/conversations/${conversationId}/share${upTo}`, { method: "DELETE" }).catch(() => null);
     setBusy(false);
+    setStopping(null);
     // Not found: the chat was deleted meanwhile, and its link with it.
     const gone = response?.ok || response?.status === 404;
     if (gone) setLinks((current) => current!.filter((link) => link.url !== url));
@@ -81,11 +84,9 @@ export function SharedLinks({ className }: { className: string }) {
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  disabled={busy}
-                  focusableWhenDisabled
                   aria-label={removeLabel}
                   title={removeLabel}
-                  onClick={() => void remove(link)}
+                  onClick={() => setStopping(link)}
                 >
                   <Trash2Icon />
                 </Button>
@@ -97,6 +98,16 @@ export function SharedLinks({ className }: { className: string }) {
       <p role="status" className="text-sm text-muted-foreground">
         {message}
       </p>
+      <ConfirmDialog
+        open={!!stopping}
+        busy={busy}
+        title={t.stopTitle}
+        description={t.stopInfo}
+        cancel={text.sidebar.cancel}
+        confirm={t.stop}
+        onClose={() => setStopping(null)}
+        onConfirm={() => stopping && void remove(stopping)}
+      />
     </section>
   );
 }
