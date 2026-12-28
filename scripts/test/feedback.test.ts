@@ -4,7 +4,7 @@
  *
  * Run: `pnpm run test:feedback`
  */
-import { attachEarlyVotes, saveFeedback } from "@/lib/chat/feedback";
+import { attachEarlyVotes, saveFeedback, votesOn } from "@/lib/chat/feedback";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -89,6 +89,24 @@ void (async () => {
   );
   const regenerated = attachEarlyVotes("11111111-1111-4111-8111-111111111111", "stream-id", 42).toSQL();
   check("a regenerate attaches to the known message", regenerated.params[0] === 42 && !regenerated.sql.includes("select"));
+
+  // Stored votes of two users; the fake database answers by the user the query asks for.
+  const rows = [
+    { owner: GUEST, row: [1, "up", null] },
+    { owner: GUEST, row: [1, "down", "long"] },
+    { owner: GUEST, row: [null, "up", null] },
+    { owner: "someone-else", row: [1, "up", null] },
+    { owner: "someone-else", row: [2, "up", null] },
+  ];
+  globalThis.fetch = async (_url, init) => {
+    const { query, params } = JSON.parse(String(init?.body)) as Statement;
+    const asked = query.match(/"clerk_user_id" = \$(\d+)/);
+    const found = rows.filter((r) => !asked || r.owner === params[Number(asked[1]) - 1]).map((r) => r.row);
+    return Response.json({ command: "SELECT", rowCount: found.length, rows: found, fields: [1, 2, 3].map(() => ({ name: "x", dataTypeID: 25 })) });
+  };
+  const votes = await votesOn("11111111-1111-4111-8111-111111111111", GUEST);
+  check("the latest vote on an answer counts", votes.get(1)?.value === "down" && votes.get(1)?.comment === "long");
+  check("another user's votes are not returned", votes.size === 1);
 
   if (failures > 0) {
     console.error(`\n${failures} failure(s)`);
