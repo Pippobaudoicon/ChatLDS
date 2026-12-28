@@ -5,8 +5,9 @@
  * Run: `pnpm run test:share-chat`
  */
 import { getTableConfig } from "drizzle-orm/pg-core";
-import { getSharedChat, sharedChatsResponse, shareResponse, toSharedMessages } from "@/lib/chat/share";
+import { getSharedChat, sharedChatResponse, sharedChatsResponse, shareResponse, toSharedMessages } from "@/lib/chat/share";
 import { sharedChats } from "@/lib/db/schema";
+import { GET as assetLinks } from "@/app/.well-known/assetlinks.json/route";
 import type { SourceChunk } from "@/lib/types";
 
 let failures = 0;
@@ -51,8 +52,8 @@ globalThis.fetch = async (_url, init) => {
   } else if (query.includes('left join "auth_users"')) {
     const [now, token] = params;
     const banned = ban && (ban.expires === null || ban.expires > now);
-    rows = shares.filter((s) => s.token === token && !banned).map((s) => [s.title, s.messages]);
-    types = [25, 3802];
+    rows = shares.filter((s) => s.token === token && !banned).map((s) => [s.title, s.updatedAt, s.messages]);
+    types = [25, 1114, 3802];
   } else if (query.includes("inner join")) {
     if (params[0] === chat.owner) {
       rows = shares.map((s) => [CHAT, s.upTo, JSON.parse(s.messages).at(-2)?.text ?? null, s.token, s.title, s.updatedAt]);
@@ -115,6 +116,7 @@ void (async () => {
     detailsJson: { model: "secret-model", toolNames: ["secret-tool"] },
     conversationId: CHAT,
   };
+  const verse = { book: "Moroni", chapter: 7, verse: "47" };
   const [answer] = toSharedMessages([row as never]);
   check(
     "exactly the public fields, cited sources only, web links only",
@@ -122,8 +124,8 @@ void (async () => {
       role: "assistant",
       text: "Amore puro [\\[1\\]](https://www.churchofjesuschrist.org/study/x), e altro [3].",
       sources: [
-        { n: 1, source: "scriptures", title: "Moroni 7:47", detail: "", url: "https://www.churchofjesuschrist.org/study/x" },
-        { n: 3, source: "scriptures", title: "Talk", detail: "Moroni 7:47 · S. Rossi" },
+        { n: 1, source: "scriptures", title: "Moroni 7:47", detail: "", ...verse, url: "https://www.churchofjesuschrist.org/study/x" },
+        { n: 3, source: "scriptures", title: "Talk", detail: "Moroni 7:47 · S. Rossi", ...verse, speaker: "S. Rossi" },
       ],
     })
   );
@@ -159,9 +161,44 @@ void (async () => {
   check("nobody else's list has it", (await list("bob")).length === 0);
   const page = await getSharedChat(first);
   check(
-    "the page knows only the title and the messages",
-    same(Object.keys(page!), ["title", "messages"]) && !/secret|anna|11111111/.test(JSON.stringify(page))
+    "the page knows only the title, the date and the messages",
+    same(Object.keys(page!), ["title", "updatedAt", "messages"]) && !/secret|anna|11111111/.test(JSON.stringify(page))
   );
+
+  // The same copy for the apps.
+  const api = async (token: string) => {
+    const res = await sharedChatResponse(token);
+    const text = await res.text();
+    const uncached = res.headers.get("cache-control") === "private, no-store" && res.headers.get("x-robots-tag") === "noindex, nofollow";
+    return { status: res.status, text, uncached, body: res.ok ? JSON.parse(text) : null };
+  };
+  const url = "https://www.churchofjesuschrist.org/study/x";
+  const forApps = await api(first);
+  check(
+    "the apps get exactly these fields, as chat messages",
+    same(forApps.body, {
+      title: "La carità",
+      updatedAt: page!.updatedAt,
+      messages: [
+        { id: 1, role: "user", content: "Che cos'è la carità?", sourcesJson: [] },
+        { id: 2, role: "assistant", content: "Amore puro [1].", sourcesJson: [{ id: "1", source: "scriptures", title: "Moroni 7:47", ...verse, url }] },
+      ],
+    })
+  );
+  check("nothing private in it, never cached or indexed", forApps.uncached && !/secret|anna|11111111/.test(forApps.text));
+  const copy = shares[0].messages;
+  shares[0].messages = JSON.stringify([
+    { role: "user", text: "Vedi [3]", sources: [] },
+    ...toSharedMessages([{ ...row, content: "Uno [3], due [Source 2][3], fuori [9]." } as never]),
+  ]);
+  const { messages: renumbered } = (await api(first)).body;
+  check(
+    "`[n]` is the n-th source, linked or not; a question stays as it was",
+    renumbered[0].content === "Vedi [3]" &&
+      renumbered[1].content === "Uno [2], due [1][2], fuori [9]." &&
+      same(renumbered[1].sourcesJson.map((s: SourceChunk) => s.title), ["not cited", "Talk"])
+  );
+  shares[0].messages = copy;
 
   // A copy: later messages and edits wait for the owner's update.
   const asShared = await publicTexts(first);
@@ -176,12 +213,14 @@ void (async () => {
 
   // Closing.
   check("stop sharing", (await call("DELETE")).body.shared === null && (await getSharedChat(first)) === null);
+  const closed = await api(first);
+  check("nor do the apps find it", closed.status === 404 && closed.text === "Not Found" && closed.uncached);
   check("and the list is empty", (await list()).length === 0);
   check("stopping twice is fine", (await call("DELETE")).status === 200);
   const second = tokenOf((await call("POST")).body);
   check("sharing again makes a new link; the old one stays closed", second !== first && (await getSharedChat(first)) === null);
   for (const token of ["", "x", CHAT, `${second}x`, "../../etc/passwd"]) {
-    check(`unknown or malformed code: ${token || "(empty)"}`, (await getSharedChat(token)) === null);
+    check(`unknown or malformed code: ${token || "(empty)"}`, (await getSharedChat(token)) === null && (await api(token)).status === 404);
   }
   const cascades = getTableConfig(sharedChats).foreignKeys.map(
     (key) => key.onDelete === "cascade" && getTableConfig(key.reference().foreignTable).name
@@ -259,7 +298,7 @@ void (async () => {
   // A banned owner.
   ban = { expires: null };
   const whole = tokenOf((await call("GET")).body);
-  check("a banned owner's links are not found", !(await getSharedChat(whole)) && !(await getSharedChat(upTo4)));
+  check("a banned owner's links are not found", !(await getSharedChat(whole)) && !(await getSharedChat(upTo4)) && (await api(whole)).status === 404);
   ban = { expires: new Date(Date.now() - 1000).toISOString() };
   check("they come back when the ban ends", !!(await getSharedChat(whole)));
 
@@ -280,6 +319,19 @@ void (async () => {
     "a bracket can't open another link in the text",
     linkOf("https://www.churchofjesuschrist.org/a)[x](https://evil.example") === "https://www.churchofjesuschrist.org/a%29[x]%28https://evil.example"
   );
+
+  // Which app may open the links, by deployment.
+  const apps = async (env?: string) => {
+    if (env) process.env.VERCEL_ENV = env;
+    else delete process.env.VERCEL_ENV;
+    const statements = await assetLinks().json();
+    return statements.map((s: { relation: string[]; target: { package_name: string; sha256_cert_fingerprints: string[] } }) => [
+      ...s.relation, s.target.package_name, s.target.sha256_cert_fingerprints.filter((f) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)).length,
+    ]);
+  };
+  const all = "delegate_permission/common.handle_all_urls";
+  check("production: only the Play app, with its three keys", same(await apps("production"), [[all, "it.chatlds.app", 3]]));
+  for (const env of ["preview", undefined]) check(`${env ?? "local"}: only the dev app`, same(await apps(env), [[all, "it.chatlds.app.dev", 1]]));
 
   if (failures > 0) process.exit(1);
   console.log("\nAll share tests passed");

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.185
+
+- **Shared chats open in the Android app**, if it is installed; otherwise the link stays the web page. `/.well-known/assetlinks.json` names
+  `it.chatlds.app` in production (Google Play's signing keys) and `it.chatlds.app.dev` everywhere else.
+- `GET /api/share/[token]`: the public page's copy for the apps, with no sign-in, never cached; same 404 as the page
+  (`docs/MOBILE.md`). Each cited source of a copy now also has its book, chapter, verse, section, speaker and date, which the page
+  already showed in one line: copies made before get them at the next "Update". No migration.
+
 ## 0.12.184
 
 - Fixed: a question sent while the browser was reloading a chat changed in another tab disappeared from the screen until
