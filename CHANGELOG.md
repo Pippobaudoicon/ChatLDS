@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.187
+
+- The share buttons (top bar and under each answer) use the same icon as the Android app.
+
 ## 0.12.186
 
 - Fixed: a number at the end of an answer could turn into citations ("between 1820 and 1823." became "between 1820 and
