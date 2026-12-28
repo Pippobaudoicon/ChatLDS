@@ -1,10 +1,11 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { LoaderCircleIcon, PanelLeftIcon, SquarePenIcon } from "lucide-react";
+import { LoaderCircleIcon, PanelLeftIcon, Share2Icon, SquarePenIcon } from "lucide-react";
 import { useUser } from "@/lib/auth/client";
 import { usePathname, useRouter } from "next/navigation";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
+import { ShareTrigger } from "@/components/chat/ShareChat";
 import { LanguageProvider } from "@/components/chat/language-context";
 import { LanguageToggle } from "@/components/chat/LanguageToggle";
 import { useLanguage } from "@/components/chat/language-context";
@@ -57,6 +58,7 @@ function AppShellContent({ children }: AppShellProps) {
   const [navigationPending, setNavigationPending] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const conversationId = pathname.match(/^\/chat\/([^/]+)$/)?.[1];
   const { language } = useLanguage();
   const { billingOverview } = useBillingOverview();
   const text = uiText(language);
@@ -249,11 +251,26 @@ function AppShellContent({ children }: AppShellProps) {
           <button
             type="button"
             onClick={handleNewChatFromLogo}
-            className={`ml-1 rounded-lg px-1.5 py-1 font-brand text-base font-semibold tracking-tight text-foreground transition-colors hover:bg-accent ${TOP_BAR_ENTER} ${desktopOpen ? "md:hidden" : ""}`}
+            className={`ml-1 rounded-lg px-1.5 py-1 font-brand text-base font-semibold tracking-tight text-foreground transition-colors hover:bg-accent ${TOP_BAR_ENTER} ${desktopOpen ? "md:hidden" : ""} ${isSignedOut ? "max-[359px]:hidden" : ""}`}
           >
             ChatLDS
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {conversationId && (
+              // On a phone it would push "Log in" off the screen: guests have the one under each answer.
+              <div className={isSignedOut ? "max-md:hidden" : undefined}>
+                <ShareTrigger isGuest={isSignedOut} language={language}>
+                  <button
+                    type="button"
+                    aria-label={text.share.button}
+                    className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:px-2.5"
+                  >
+                    <Share2Icon className="h-[18px] w-[18px]" />
+                    <span className="hidden md:inline">{text.share.short}</span>
+                  </button>
+                </ShareTrigger>
+              </div>
+            )}
             <LanguageToggle />
             {/* Sign up lives in the chat guest banner; the top bar keeps only
                 Log in so returning users can reach it on every viewport. */}

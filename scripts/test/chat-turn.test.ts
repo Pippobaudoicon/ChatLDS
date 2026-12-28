@@ -45,11 +45,15 @@ const stored = [
   { id: 3, role: "user", content: "q2" },
   { id: 4, role: "assistant", content: "a2" },
 ];
+check(
+  "regenerate targets an earlier answer of this session by its stream id",
+  findRegenerateTarget(stored.map((m) => ({ ...m, streamId: m.id === 2 ? "s1" : null })), "s1")?.id === 2
+);
 check("regenerate targets the named assistant message", findRegenerateTarget(stored, "2")?.id === 2);
 check("regenerate accepts a numeric message id", findRegenerateTarget(stored, 2)?.id === 2);
-check("regenerate falls back to the latest assistant for a user id", findRegenerateTarget(stored, 3)?.id === 4);
-check("regenerate falls back to the latest assistant for a client id", findRegenerateTarget(stored, "msg_abc")?.id === 4);
-check("regenerate has no target without assistant messages", findRegenerateTarget(stored.slice(0, 1), "1") === null);
+for (const id of [3, "msg_abc", "99"]) {
+  check(`regenerate never picks another answer for ${id}`, findRegenerateTarget(stored, id) === null);
+}
 check("user turn before an answer", userTurnIndexBefore(stored, 4) === 2);
 check("user turn before the first answer", userTurnIndexBefore(stored, 2) === 0);
 check("no user turn before the first message", userTurnIndexBefore(stored, 1) === -1);

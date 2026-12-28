@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 26, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 28, 2026</p>
         </div>
       }
     >
@@ -142,6 +142,29 @@ export default function PrivacyPolicyPage() {
                 provider used, token counts, cost, and timings.
               </li>
             </ul>
+
+            <h3 className={H3}>Shared chats</h3>
+            <p className={P}>
+              Your chats are private unless you share one. With an account you
+              can create a public link to one of your chats, whole or up to an
+              answer you choose, after a window that shows what will happen. We
+              then store a copy of the chat as it is at that moment, up to that
+              answer if you chose one: its title, your questions, the answers, and the
+              sources they cite. Your name, email address, memory, ratings, and
+              technical details are not part of it, but anything personal
+              written in the title or in the messages is.
+            </p>
+            <p className={P}>
+              Anyone who has the link can read that copy without an account, and
+              can pass the link on. We ask search engines not to index it.
+              Messages you add later, and answers you regenerate, are not
+              published until you choose Update. You can stop sharing at any
+              time, from the chat or from your account page: the link stops working
+              immediately, and sharing again creates a different one. The apps
+              and websites where the link was sent may keep the preview they
+              already downloaded, with the chat&apos;s title, and people may have
+              saved what they read; we cannot delete those copies.
+            </p>
 
             <h3 className={H3}>Using ChatLDS without an account</h3>
             <p className={P}>
@@ -445,11 +468,12 @@ export default function PrivacyPolicyPage() {
                 The website&apos;s <strong className={B}>service worker</strong>{" "}
                 keeps copies of the pages you open, including chat pages, in
                 your browser&apos;s cache, so the site loads faster and can open
-                without a connection.
+                without a connection. It does not keep shared chats.
               </li>
               <li>
                 <strong className={B}>Vercel Web Analytics and Speed Insights</strong>{" "}
-                measure page views and page performance in aggregate.
+                measure page views and page performance in aggregate. They are
+                not loaded on the pages of shared chats.
               </li>
             </ul>
             <p className={P}>
@@ -473,8 +497,8 @@ export default function PrivacyPolicyPage() {
                 you delete your account.
               </li>
               <li>
-                Deleting a conversation removes its messages and the feedback
-                on it. It does not automatically remove what was already
+                Deleting a conversation removes its messages, the feedback on
+                it, and its shared copy, so its link stops working. It does not automatically remove what was already
                 summarized into your memory; deleting your account does.
               </li>
               <li>
@@ -512,7 +536,8 @@ export default function PrivacyPolicyPage() {
                 account deletion page
               </Link>{" "}
               or in the Android app under Settings → Delete account. This
-              permanently deletes your conversations and messages, feedback,
+              permanently deletes your conversations and messages, the links of
+              your shared chats, feedback,
               memory, settings, purchase and subscription records, sessions, and
               your account from our servers and from Clerk, and immediately cancels any active paid
               subscription bought on the website. A Google Play subscription

@@ -12,6 +12,7 @@ import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { userLimits } from "@/lib/billing/limits";
 import { safeRedirect } from "@/lib/auth/safe-redirect";
 import { billingHandoffResponse } from "@/lib/auth/billing-handoff";
+import { sharedChatsResponse, shareResponse } from "@/lib/chat/share";
 import { createAuth, startSession } from "@/lib/auth/server";
 import { sessionUserId } from "@/lib/auth/user";
 import { cookieOf } from "./browser-cookies";
@@ -338,6 +339,14 @@ void (async () => {
   check(
     "no billing link from an impersonated session",
     noLink.status === 403 && db.verification.length === linksBefore && (await handoff(ordinary.cookie)).status === 200
+  );
+  const shareAs = async (method: string, cookie: string) =>
+    (await shareResponse(new Request("https://chatlds.it/x", { method, headers: { cookie } }), "anna", "not-a-chat", auth)).status;
+  check(
+    "an impersonated session can't share a chat, update it, stop sharing it or list the links",
+    (await Promise.all(["GET", "POST", "PUT", "DELETE"].map((method) => shareAs(method, asAgain)))).every((s) => s === 403) &&
+      (await sharedChatsResponse(new Request("https://chatlds.it/x", { headers: { cookie: asAgain } }), "anna", auth)).status === 403 &&
+      (await shareAs("POST", ordinary.cookie)) === 404
   );
   const entries = () => events.filter((e) => e.type === "admin-impersonate").length;
   const [sessionsBefore, entriesBefore] = [db.session.length, entries()];

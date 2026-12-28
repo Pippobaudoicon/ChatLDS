@@ -38,9 +38,11 @@ export function ChatErrorCard({
               : text.chat.errorQuota
             : errorKind === "busy"
               ? text.chat.errorBusy
-              : errorKind === "network"
-                ? text.chat.errorNetwork
-                : text.chat.errorGeneric}
+              : errorKind === "changed"
+                ? text.chat.errorChanged
+                : errorKind === "network"
+                  ? text.chat.errorNetwork
+                  : text.chat.errorGeneric}
         </p>
       </div>
       {errorKind === "quota" ? (

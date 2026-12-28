@@ -26,6 +26,7 @@ import { VoiceChat } from "./VoiceChat";
 import { REALTIME_VOICE_ENABLED } from "@/lib/realtime/config";
 import { EmptyGreeting, EmptySuggestions } from "./EmptyState";
 import { ChatMessage } from "./ChatMessage";
+import { ShareChat } from "./ShareChat";
 import {
   AssistantActivityIndicator,
   getPlainText,
@@ -53,6 +54,7 @@ import {
   shouldAutoFocusNewChatComposer,
   shouldShowPendingAssistant,
 } from "@/lib/chat/client-lifecycle";
+import { messagesToOpen, toChatMessage, type StoredChatMessage } from "@/lib/chat/stored-messages";
 import { ChatErrorCard } from "./interface/ChatErrorCard";
 import { ChatUsageBanner } from "./interface/ChatUsageBanner";
 import { SearchScopeToggle } from "./interface/SearchScopeToggle";
@@ -71,7 +73,6 @@ interface ChatInterfaceProps {
   conversationId?: string;
   initialMessages?: UIMessage[];
   initialMessageVersions?: Record<string, AssistantVersion[]>;
-  initialAssistantVersions?: AssistantVersion[][];
   initialFeedbackByMessageId?: Record<string, { value: "up" | "down"; comment: string | null }>;
   // Per-conversation style override (null/undefined = inherit user default).
   initialResponseStyle?: ResponseStyleId | null;
@@ -100,7 +101,6 @@ export function ChatInterface({
   conversationId: initialConversationId,
   initialMessages = [],
   initialMessageVersions = {},
-  initialAssistantVersions = [],
   initialFeedbackByMessageId = {},
   initialResponseStyle = null,
   initialDefaultResponseStyle = DEFAULT_RESPONSE_STYLE,
@@ -295,7 +295,6 @@ export function ChatInterface({
     setMessages,
     isStreaming,
     initialMessageVersions,
-    initialAssistantVersions,
   });
 
   const showSavedMessages = useCallback(
@@ -307,7 +306,7 @@ export function ChatInterface({
     },
     [clearError, replaceVersions, setMessages]
   );
-  useGenerationSync(generation, {
+  const chatStatusRef = useGenerationSync(generation, {
     conversationId: resolvedConversationId,
     chatStatus: status,
     initialGenerationStatus,
@@ -316,6 +315,33 @@ export function ChatInterface({
     stopStream: stop,
     showSavedMessages,
   });
+
+  /** This screen was behind the saved chat: shows it as it is now. A failed turn keeps its reason. */
+  const reloadChat = useCallback(async () => {
+    const id = conversationIdRef.current;
+    const response = await fetch(`/api/conversations/${id}`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Chat reload failed with status ${response.status}`);
+    const saved = (await response.json()) as {
+      generationStatus: ChatGenerationStatus;
+      messages: StoredChatMessage[];
+    };
+    if (conversationIdRef.current !== id) return;
+    // A question sent meanwhile isn't in `saved`. Not `isStreaming`: it is also true after `answer_changed`.
+    if (chatStatusRef.current === "submitted" || chatStatusRef.current === "streaming") return;
+    const savedMessages = messagesToOpen(saved.messages, saved.generationStatus).map(toChatMessage);
+    setMessages(savedMessages);
+    replaceVersions(savedMessages);
+    settleClaim();
+    setChatProgress(null);
+    setPersistedGenerationStatus(saved.generationStatus);
+  }, [chatStatusRef, replaceVersions, setChatProgress, setMessages, setPersistedGenerationStatus, settleClaim]);
+
+  const errorKind = chatError ? chatErrorKind(chatError, navigator.onLine) : "generic";
+  useEffect(() => {
+    if (errorKind !== "changed") return;
+    // If it fails, the claim timeout puts the old messages back.
+    reloadChat().catch((error) => console.error("Failed to reload the chat", error));
+  }, [errorKind, reloadChat]);
 
   // The status row stands in for the empty answer until it has text.
   const shownMessages = messages.filter((message) => !isBlankAnswer(message));
@@ -333,7 +359,6 @@ export function ChatInterface({
   const failedTurn =
     !isStreaming && (!!chatError || persistedGenerationStatus === "error");
   const lastMessage = messages.at(-1);
-  const errorKind = chatError ? chatErrorKind(chatError, navigator.onLine) : "generic";
   const failedQuestion =
     failedTurn && lastMessage?.role === "user" ? getPlainText(lastMessage) : null;
 
@@ -642,7 +667,7 @@ export function ChatInterface({
       setPersistedGenerationStatus("streaming");
       setChatProgress({ phase: "queued", conversationId: convId });
 
-      beginRegeneration({ text: currentText, sources: fixedChunks }, messages);
+      beginRegeneration(messageId, { text: currentText, sources: fixedChunks }, messages);
 
       await regenerate({
         messageId,
@@ -654,6 +679,7 @@ export function ChatInterface({
           topK: 20,
           fixedChunks,
           regenerateQuestion: question,
+          versionCount: versionsFor(messageId)?.length || 1,
         },
       });
     },
@@ -669,6 +695,7 @@ export function ChatInterface({
       setPersistedGenerationStatus,
       sources,
       conversationStyle,
+      versionsFor,
     ]
   );
 
@@ -809,6 +836,16 @@ export function ChatInterface({
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {resolvedConversationId && (
+        <ShareChat
+          conversationId={resolvedConversationId}
+          versions={Object.fromEntries(
+            messages.filter((m) => m.role === "assistant").map((m) => [m.id, activeVersionIndexFor(m.id) ?? 0])
+          )}
+          onBehind={reloadChat}
+          language={language}
+        />
+      )}
       {shouldShowUsageWarning && chatUsage && (
         <ChatUsageBanner chatUsage={chatUsage} isGuest={isGuest} text={text} />
       )}
@@ -834,6 +871,7 @@ export function ChatInterface({
                     messageIndex === shownMessages.length - 1 && message.role === "assistant"
                   }
                   language={language}
+                  isGuest={isGuest}
                   isStreaming={isStreaming}
                   status={status}
                   chatProgress={chatProgress}

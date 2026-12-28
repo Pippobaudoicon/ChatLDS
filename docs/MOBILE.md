@@ -71,6 +71,12 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   Only `trigger: "regenerate-message"` regenerates an answer; a retry that
   resends the history as a submit becomes a new turn, even when it carries a
   `messageId` (0.12.75).
+  A regenerate whose `messageId` is no longer an answer of the chat gets `409 { "error": "answer_changed" }` (0.12.183), before
+  it counts against the limit: load the chat again. It happens with a stream's message id, after another device regenerated the
+  answer; the stored numeric `id` that the apps send stays the same, so nothing changes for them. It used to regenerate the
+  last answer instead. Optional `versionCount`: how many versions of that answer the client knows (1 if none are stored); if the
+  server has another number, the same `409`. The website sends it: otherwise its own index in `versions`, when it shares, could
+  name a version made on another device. The other `409` of this route, a plain text, still means that an answer is being written.
   Sources arrive before the answer text: after each tool step the stream sends
   `message-metadata` `{sources}` (same list as the final `finish` metadata), so
   clients that merge it show citation chips while the text streams (0.12.110).
@@ -89,6 +95,67 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   returns `{ messageId, followUps: string[] }` (suggested next questions for the
   latest answer), also stored as `details.followUps` on that message in
   GET `/api/conversations/[id]`. Both are additive; ignoring them is fine.
+- **Share chat** (0.12.183) — not used by the apps yet. Bearer auth; guests get `401` (offer sign-up), someone
+  else's chat `404`. Every method of `/api/conversations/[id]/share` answers with the state it leaves:
+  `{ "title": "…", "shared": { "url", "title", "updatedAt" } | null }`. The outer `title` is the chat's title now, the one that
+  would be published; the inner one is the published one.
+  - **GET** reads it; call it when the window opens. It publishes nothing.
+  - **POST** creates the link, only after the user confirms a window that says anyone with the link can read the chat
+    without an account, shows `title` and asks to check for personal things. If already shared, it refreshes the copy.
+  - **PUT** is "Update": publishes the chat as it is now, same `url`. `shared: null` means it was closed elsewhere, and stays closed.
+  - **DELETE** closes the link at once. A later POST gives a different `url`.
+  - **Up to an answer**: `?upTo=<answer id>` on all four methods is another link, with the chat from the start through that
+    answer. Use it for the share icon under an answer, in place of sending its text, with a window that says it stops there.
+    The id is the message's `id`, or the stream's message id for an answer just received. One link for each answer,
+    independent of the others and of the whole chat's: GET finds the one already made, PUT never goes past the answer, DELETE
+    closes only that one. A regenerated answer keeps its link. `404` also if the id isn't an answer of this chat.
+  - POST and PUT body: `{ "versions": { "<answer id>": 0 } }`, for **every** answer on screen the index in `versionsJson` of
+    the version shown; `0` if it has only one, or none stored (old chats). The key is the message's `id`, or the stream's message
+    id for an answer just received. The text comes from the server. An index that doesn't exist: the latest version.
+  - Always send `versions`: then nothing that isn't on screen gets published. Without it (old builds) the latest of every
+    answer is, with no check. With `?upTo=`, only the answers up to that one count; the others may be there too.
+  - POST and PUT, `409`, nothing published and an existing link left as it was:
+    - `{ "error": "answer_not_on_screen" }`: an answer to publish isn't in `versions` (regenerated or written on another
+      device, or hidden here). Load GET `/api/conversations/[id]` again, show it, say that the chat has been updated and to
+      read it again before sharing. Don't resend by yourself.
+    - `{ "error": "answer_not_ready" }`: an answer is being written, or there is none yet. Try again when it is finished.
+  - With `?upTo=<stream id>`, a `404` can also mean that the answer was regenerated elsewhere: do the same as for `answer_not_on_screen`.
+  - The check goes by id: an answer stopped halfway has the right id and the whole text on the server. Load the chat again before sharing it.
+  - POST and PUT: `429` over 60 an hour.
+  - **GET `/api/conversations/shared`** lists the open links, newest copy first:
+    `{ "items": [{ "conversationId", "upToMessageId", "lastQuestion", "title", "url", "updatedAt" }] }`. `upToMessageId` is a number, or
+    null for the whole chat; say which one it is ("Up to the answer to “lastQuestion”"; `lastQuestion` can be null).
+    Delete one with DELETE on its conversation, plus `?upTo=<upToMessageId>` unless that is null.
+  - Send `url` through the system share sheet, as it is. "Share chat" for the whole chat stays with the chat's own actions.
+- **Open a shared chat in the app** (0.12.185): `https://chatlds.it/share/<token>` (dev: `https://dev.chatlds.it/share/<token>`).
+  Without the app the link stays the web page.
+  - App links: take only the path prefix `/share/`, no other address of the site, each build only its own host.
+    `/.well-known/assetlinks.json` names `it.chatlds.app` in production and `it.chatlds.app.dev` on dev and previews.
+  - **GET `/api/share/<token>`**: public. Send no `Authorization`; guests can read it too. Never cached (`no-store`): don't
+    keep a copy on the device either, because the owner can close the link at any time.
+    ```json
+    {
+      "title": "La carità",
+      "updatedAt": "2026-12-28T18:40:30.000Z",
+      "messages": [
+        { "id": 1, "role": "user", "content": "Che cos'è la carità?", "sourcesJson": [] },
+        { "id": 2, "role": "assistant", "content": "L'amore puro di Cristo [1].", "sourcesJson": [
+          { "id": "1", "source": "scriptures", "title": "Moroni 7:47", "book": "Moroni", "chapter": 7, "verse": "47",
+            "url": "https://www.churchofjesuschrist.org/study/…" }
+        ] }
+      ]
+    }
+    ```
+  - `messages` are the ones of GET `/api/conversations/[id]`, with only these four fields, oldest first. `role` is `user` or
+    `assistant`; `content` is never blank. `[n]` in an answer is `sourcesJson[n - 1]`, as in the chat.
+  - `id`s are positions, not the stored ids: don't send them to other endpoints, and don't keep them (an update can change them).
+  - `sourcesJson` has only the sources the answer cites, numbered again from 1: the web page can show another number for the same
+    source. A source has `id`, `source`, `title` (can be `""`: show the source's name) and, when known, `book`, `chapter`, `verse`,
+    `section`, `speaker`, `date`, `url`. No `text`, `score` or `language`: hide the excerpt. No `url`: no link.
+    Copies made before 0.12.185 (only on dev) have only `title` and `url` until the owner updates them.
+  - Read-only: no votes, versions, details, regenerate or reply. "Try ChatLDS" opens a new, empty chat.
+  - `404` (plain text): unknown, closed or malformed code, or a banned owner. Say that the link doesn't exist or was closed;
+    don't open the browser, which shows the same. No rate limit, as for the page.
 - **GET `/api/sources`** (0.12.102) — public, no auth, cached 5 min:
   `{ "standard": [...ALL_SOURCES], "super": [...SUPER_SOURCES] }` (ids only, display
   order, straight from `types.ts`). Apps read the source lists from here instead of
@@ -247,7 +314,7 @@ delete confirmation must say "An active Google Play subscription will be cancell
 - In `fixedChunks`, `id` and `verse` are at most 500 characters. The server's own sources are far shorter.
 - `POST /api/feedback` ignores `sources`. `comment`, `question` and `answerText` keep their limits.
 - Hourly caps answer `429 { "error": "Rate limit exceeded", "reset": <epoch ms> }` with `Retry-After`: feedback 120
-  (guests 30), new conversations 400 (guests 30), follow-ups 400. Normal use doesn't reach them.
+  (guests 30), new conversations 400 (guests 30), follow-ups 400, sharing a chat 60. Normal use doesn't reach them.
 - Answers load no images, on the website (since 0.12.171) and in the apps' Markdown renderers. Keep it so.
 
 ## Copied types
