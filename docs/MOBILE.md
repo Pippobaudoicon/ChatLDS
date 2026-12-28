@@ -71,6 +71,12 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   Only `trigger: "regenerate-message"` regenerates an answer; a retry that
   resends the history as a submit becomes a new turn, even when it carries a
   `messageId` (0.12.75).
+  A regenerate whose `messageId` is no longer an answer of the chat gets `409 { "error": "answer_changed" }` (0.12.183), before
+  it counts against the limit: load the chat again. It happens with a stream's message id, after another device regenerated the
+  answer; the stored numeric `id` that the apps send stays the same, so nothing changes for them. It used to regenerate the
+  last answer instead. Optional `versionCount`: how many versions of that answer the client knows (1 if none are stored); if the
+  server has another number, the same `409`. The website sends it: otherwise its own index in `versions`, when it shares, could
+  name a version made on another device. The other `409` of this route, a plain text, still means that an answer is being written.
   Sources arrive before the answer text: after each tool step the stream sends
   `message-metadata` `{sources}` (same list as the final `finish` metadata), so
   clients that merge it show citation chips while the text streams (0.12.110).
@@ -103,9 +109,19 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     The id is the message's `id`, or the stream's message id for an answer just received. One link for each answer,
     independent of the others and of the whole chat's: GET finds the one already made, PUT never goes past the answer, DELETE
     closes only that one. A regenerated answer keeps its link. `404` also if the id isn't an answer of this chat.
-  - POST and PUT body, optional: `{ "versions": { "<answer id>": 0 } }`, the index in `versionsJson` of the version on screen, for
-    each answer that has more than one. The text comes from the server. Without it, or for an answer left out: the latest.
-  - POST and PUT: `409` while an answer is being written or if there is none yet, `429` over 60 an hour.
+  - POST and PUT body: `{ "versions": { "<answer id>": 0 } }`, for **every** answer on screen the index in `versionsJson` of
+    the version shown; `0` if it has only one, or none stored (old chats). The key is the message's `id`, or the stream's message
+    id for an answer just received. The text comes from the server. An index that doesn't exist: the latest version.
+  - Always send `versions`: then nothing that isn't on screen gets published. Without it (old builds) the latest of every
+    answer is, with no check. With `?upTo=`, only the answers up to that one count; the others may be there too.
+  - POST and PUT, `409`, nothing published and an existing link left as it was:
+    - `{ "error": "answer_not_on_screen" }`: an answer to publish isn't in `versions` (regenerated or written on another
+      device, or hidden here). Load GET `/api/conversations/[id]` again, show it, say that the chat has been updated and to
+      read it again before sharing. Don't resend by yourself.
+    - `{ "error": "answer_not_ready" }`: an answer is being written, or there is none yet. Try again when it is finished.
+  - With `?upTo=<stream id>`, a `404` can also mean that the answer was regenerated elsewhere: do the same as for `answer_not_on_screen`.
+  - The check goes by id: an answer stopped halfway has the right id and the whole text on the server. Load the chat again before sharing it.
+  - POST and PUT: `429` over 60 an hour.
   - **GET `/api/conversations/shared`** lists the open links, newest copy first:
     `{ "items": [{ "conversationId", "upToMessageId", "lastQuestion", "title", "url", "updatedAt" }] }`. `upToMessageId` is a number, or
     null for the whole chat; say which one it is ("Up to the answer to “lastQuestion”"; `lastQuestion` can be null).

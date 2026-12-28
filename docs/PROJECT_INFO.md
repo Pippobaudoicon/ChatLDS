@@ -487,7 +487,9 @@ Read this first before deep code exploration.
     any array.
   - Only `trigger: "regenerate-message"` marks a regenerate (with `messageId`
     naming the answer). A `messageId` on a plain submit, as sent by "Try again",
-    is ignored (0.12.75).
+    is ignored (0.12.75). A `messageId` that names no answer of the chat (any more), or a `versionCount` (optional,
+    sent by the website) other than the stored number of versions, gets `409 answer_changed` before the rate limit;
+    the website then reloads the chat (0.12.183).
   - Claims persisted generation ownership before streaming, returns `409` while
     another non-stale turn is active, and commits only for the owning turn.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
@@ -622,9 +624,10 @@ Read this first before deep code exploration.
 - `GET` / `POST` / `PUT` / `DELETE /api/conversations/[id]/share` (0.12.183; contract in `docs/MOBILE.md`)
   - Signed-in owner only: guests `401`, impersonated sessions `403`, anyone else's or a malformed id `404`.
   - Read, share (or refresh), refresh only if still shared, close. Every one answers
-    `{ title, shared: { url, title, updatedAt } | null }`; `409` while an answer is being written or if there is none.
+    `{ title, shared: { url, title, updatedAt } | null }`; `409 answer_not_ready` while an answer is being written or if there is none.
   - `?upTo=<answer id>`: the link that stops at that answer, `404` if it isn't an answer of this chat. Without it, the whole chat's.
-  - `POST` and `PUT` body, optional: `{ versions: { [answer id]: index } }`, the versions to publish; the latest for the others.
+  - `POST` and `PUT` body, optional: `{ versions: { [answer id]: index } }`, the versions on screen. If it's there, every answer to
+    publish must be in it, else `409 answer_not_on_screen` and nothing changes; the website then reloads the chat. Without it, the latest.
 - `GET /api/conversations/shared`
   - Same access. The user's open links: `{ items: [{ conversationId, upToMessageId, lastQuestion, title, url, updatedAt }] }`, newest copy first.
 - `POST /api/conversations/[id]/follow-ups`

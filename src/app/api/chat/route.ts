@@ -61,7 +61,7 @@ import {
   releasePendingInitialTurn as releasePendingTurn,
 } from "@/lib/chat/turn-store";
 import { sendAnswerReady } from "@/lib/push/answer-ready";
-import { attachEarlyVotes } from "@/lib/chat/feedback";
+import { attachEarlyVotes, isAnswer } from "@/lib/chat/feedback";
 import { extractCitationMarkers } from "@/lib/rag/citation-markers";
 import {
   findRegenerateTarget,
@@ -137,6 +137,7 @@ export async function POST(req: Request) {
     regenerateQuestion,
     trigger,
     messageId,
+    versionCount,
     persistedUserMessageId,
   } = parsedBody.data;
 
@@ -154,6 +155,25 @@ export async function POST(req: Request) {
     entitlements.plan === "guest"
       ? requestedSources.filter((source) => ALL_SOURCES.includes(source))
       : requestedSources;
+
+  // Only the trigger marks a regenerate: "Try again" resends the history with the
+  // last message's id as a submit, and must answer that question as a new turn.
+  const isRegenerateRequest = trigger === "regenerate-message";
+
+  // A page left behind names an answer that was regenerated elsewhere: refused before it
+  // counts against the limit. A missing chat goes on to its 404.
+  const db = getDb();
+  const answerChanged = () => Response.json({ error: "answer_changed" }, { status: 409 });
+  if (isRegenerateRequest && conversationId && messageId) {
+    const [found] = await db
+      .select({ answerId: messages.id, versions: sql<number | null>`jsonb_array_length(${messages.versionsJson})` })
+      .from(conversations)
+      .leftJoin(messages, and(eq(messages.conversationId, conversations.id), isAnswer(String(messageId))))
+      .where(and(eq(conversations.id, conversationId), eq(conversations.clerkUserId, userId)));
+    if (found && (found.answerId === null || (versionCount && versionCount !== (found.versions || 1)))) {
+      return answerChanged();
+    }
+  }
 
   const limitChatRequest = getChatRateLimiter(entitlements);
   if (limitChatRequest) {
@@ -187,10 +207,6 @@ export async function POST(req: Request) {
       entitlements.limits.window
     )
   );
-
-  // Only the trigger marks a regenerate: "Try again" resends the history with the
-  // last message's id as a submit, and must answer that question as a new turn.
-  const isRegenerateRequest = trigger === "regenerate-message";
 
   // Extract latest user question from UIMessage parts (AI SDK v6 format)
   const lastMessage = uiMessages.at(-1);
@@ -231,7 +247,6 @@ export async function POST(req: Request) {
   // on a valid, owned request then runs in one Promise.all instead of a serial
   // await chain, so `preStreamMs` collapses from the sum of those phases toward
   // their max.
-  const db = getDb();
   type StoredMessage = {
     id: number;
     role: string;
@@ -309,10 +324,11 @@ export async function POST(req: Request) {
   if (conversationId) {
     if (isRegenerateRequest && messageId) {
       targetAssistantMessage = findRegenerateTarget(storedMessages, messageId);
+      if (!targetAssistantMessage) return answerChanged();
 
       // Fallback question resolution for regenerate requests where transport
       // does not include text in body.messages.
-      if (!question.trim() && targetAssistantMessage) {
+      if (!question.trim()) {
         const userIndex = userTurnIndexBefore(storedMessages, targetAssistantMessage.id);
         if (userIndex >= 0) question = storedMessages[userIndex].content;
       }

@@ -251,7 +251,7 @@ function AppShellContent({ children }: AppShellProps) {
           <button
             type="button"
             onClick={handleNewChatFromLogo}
-            className={`ml-1 rounded-lg px-1.5 py-1 font-brand text-base font-semibold tracking-tight text-foreground transition-colors hover:bg-accent ${TOP_BAR_ENTER} ${desktopOpen ? "md:hidden" : ""}`}
+            className={`ml-1 rounded-lg px-1.5 py-1 font-brand text-base font-semibold tracking-tight text-foreground transition-colors hover:bg-accent ${TOP_BAR_ENTER} ${desktopOpen ? "md:hidden" : ""} ${isSignedOut ? "max-[359px]:hidden" : ""}`}
           >
             ChatLDS
           </button>

@@ -52,10 +52,6 @@ export default async function ConversationPage({ params }: Props) {
       .map((msg) => [String(msg.id), msg.versionsJson as AssistantVersion[]])
   );
 
-  const initialAssistantVersions: AssistantVersion[][] = msgs
-    .filter((msg) => msg.role === "assistant")
-    .map((msg) => (msg.versionsJson as AssistantVersion[] | null) ?? []);
-
   const initialFeedbackByMessageId = Object.fromEntries(await votesOn(convo.id, userId));
 
   const prefs = await getUserPreferences(userId);
@@ -68,7 +64,6 @@ export default async function ConversationPage({ params }: Props) {
       resumeStreamEnabled={isChatStreamResumeConfigured()}
       initialMessages={initialMessages}
       initialMessageVersions={initialMessageVersions}
-      initialAssistantVersions={initialAssistantVersions}
       initialFeedbackByMessageId={initialFeedbackByMessageId}
       initialResponseStyle={
         convo.responseStyle ? coerceResponseStyle(convo.responseStyle) : null

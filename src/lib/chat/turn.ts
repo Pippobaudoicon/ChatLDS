@@ -22,25 +22,18 @@ export function getToolNames(
 }
 
 /**
- * The assistant message a regenerate request targets: `messageId` when it names
- * a stored assistant message, by its id or its stream's, else the latest assistant message.
+ * The assistant message a regenerate request targets, by its id or its stream's. Null if it
+ * was regenerated or deleted meanwhile: never another answer in its place.
  */
 export function findRegenerateTarget<T extends StoredTurnMessage>(
   storedMessages: T[],
-  messageId: string | number | undefined
+  messageId: string | number
 ): T | null {
-  if (messageId) {
-    const numericMessageId = Number(messageId);
-    if (!Number.isNaN(numericMessageId)) {
-      const target = storedMessages.find(
-        (msg) => msg.id === numericMessageId && msg.role === "assistant"
-      );
-      if (target) return target;
-    }
-    const streamed = storedMessages.find((msg) => msg.streamId === messageId && msg.role === "assistant");
-    if (streamed) return streamed;
-  }
-  return [...storedMessages].reverse().find((msg) => msg.role === "assistant") ?? null;
+  return (
+    storedMessages.find(
+      (msg) => msg.role === "assistant" && (String(msg.id) === String(messageId) || msg.streamId === messageId)
+    ) ?? null
+  );
 }
 
 /** Index of the user message that the stored message `targetId` answers, or -1. */

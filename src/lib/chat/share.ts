@@ -4,7 +4,7 @@ import { badRequestFromZod, shareRequestSchema, uuidSchema } from "@/lib/api/val
 import { authUsers } from "@/lib/auth/schema";
 import { getAuth } from "@/lib/auth/server";
 import { isImpersonated } from "@/lib/auth/user";
-import { hasStreamId } from "@/lib/chat/feedback";
+import { isAnswer } from "@/lib/chat/feedback";
 import { limitRoute } from "@/lib/chat/rate-limit";
 import { getDb } from "@/lib/db";
 import { conversations, messages, sharedChats } from "@/lib/db/schema";
@@ -77,13 +77,7 @@ export async function shareResponse(req: Request, userId: string, id: string, au
     const [answer] = await db
       .select({ id: messages.id })
       .from(messages)
-      .where(
-        and(
-          eq(messages.conversationId, id),
-          eq(messages.role, "assistant"),
-          or(sql`${messages.id}::text = ${upTo}`, hasStreamId(upTo))
-        )
-      );
+      .where(and(eq(messages.conversationId, id), isAnswer(upTo)));
     if (!answer) return new Response("Not Found", { status: 404 });
     upToMessageId = answer.id;
   }
@@ -118,14 +112,19 @@ export async function shareResponse(req: Request, userId: string, id: string, au
       .orderBy(asc(messages.createdAt), asc(messages.id));
     // Without the answer it stops at, nothing: never the messages after it.
     const end = upToMessageId === null ? stored.length : stored.findIndex((m) => m.id === upToMessageId) + 1;
+    // A screen left behind by another tab or a regeneration: nothing it doesn't show goes out.
+    let unseen = false;
     const shown = stored.slice(0, end).map((m) => {
-      const version = m.versionsJson?.[versions[m.id] ?? versions[m.streamId ?? ""]];
+      const index = versions?.[m.id] ?? versions?.[m.streamId ?? ""];
+      if (versions && index === undefined && m.role === "assistant" && m.content.trim()) unseen = true;
+      const version = m.versionsJson?.[index ?? -1];
       return version ? { ...m, content: version.text, sourcesJson: version.sources } : m;
     });
     const copy = { title, messages: toSharedMessages(shown), updatedAt: new Date() };
     if (convo.status === "streaming" || !copy.messages.some((m) => m.role === "assistant")) {
       return Response.json({ error: "answer_not_ready" }, { status: 409 });
     }
+    if (unseen) return Response.json({ error: "answer_not_on_screen" }, { status: 409 });
     [shared] = await (
       req.method === "PUT"
         ? db.update(sharedChats).set(copy).where(thisLink).returning(row).execute()

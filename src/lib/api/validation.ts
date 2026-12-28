@@ -76,6 +76,8 @@ export const chatRequestSchema = z.object({
   regenerateQuestion: z.string().max(MAX_QUESTION_CHARS).optional(),
   trigger: z.string().max(100).optional(),
   messageId: z.union([z.string().max(100), z.number().int().positive()]).optional(),
+  // How many versions of the answer to regenerate the page knows, to tell that it is behind.
+  versionCount: z.number().int().positive().optional(),
   // Returned by POST /api/conversations when the first turn is persisted before
   // generation. The chat route verifies ownership, role, and content before use.
   persistedUserMessageId: z.number().int().positive().optional(),
@@ -90,9 +92,10 @@ export const createConversationSchema = z.object({
 });
 
 // POST and PUT /api/conversations/[id]/share — which version of each answer is on the owner's screen,
-// by message id (or stream id). The text always comes from the database.
+// by message id (or stream id): if it's there, every answer to publish must be in it. The text always
+// comes from the database.
 export const shareRequestSchema = z.object({
-  versions: z.record(z.string(), z.number().int().min(0)).default({}),
+  versions: z.record(z.string(), z.number().int().min(0)).optional(),
 });
 
 // PATCH /api/conversations/[id] — rename and/or change the per-conversation

@@ -61,7 +61,9 @@ export function ShareTrigger({
 type ShareChatProps = {
   conversationId: string;
   /** The version of each answer on screen, by message id: the one that gets published. */
-  versions: Record<string, number | undefined>;
+  versions: Record<string, number>;
+  /** The saved chat has answers this screen doesn't show: shows them. */
+  onBehind: () => Promise<void>;
   language: UiLanguage;
 };
 
@@ -86,7 +88,7 @@ export function ShareChat(props: ShareChatProps) {
   );
 }
 
-function ShareContent({ conversationId, upTo, versions, language }: ShareChatProps & { upTo?: string }) {
+function ShareContent({ conversationId, upTo, versions, onBehind, language }: ShareChatProps & { upTo?: string }) {
   const text = uiText(language);
   const t = upTo ? { ...text.share, ...text.share.upTo } : text.share;
   const [state, setState] = useState<ShareState | null>(null);
@@ -98,6 +100,12 @@ function ShareContent({ conversationId, upTo, versions, language }: ShareChatPro
   useEffect(() => {
     fetch(address)
       .then(async (response) => {
+        // The answer was regenerated elsewhere: this screen's id for it is gone.
+        if (response.status === 404) {
+          await onBehind();
+          setNotice({ text: text.share.behind, isError: true });
+          return;
+        }
         if (!response.ok) throw new Error(`Share failed with status ${response.status}`);
         setState(await response.json());
       })
@@ -106,7 +114,7 @@ function ShareContent({ conversationId, upTo, versions, language }: ShareChatPro
         setNotice({ text: text.share.error, isError: true });
       })
       .finally(() => setBusy(false));
-  }, [address, text]);
+  }, [address, onBehind, text]);
 
   async function call(method: "POST" | "PUT" | "DELETE", done: string) {
     setBusy(true);
@@ -117,12 +125,17 @@ function ShareContent({ conversationId, upTo, versions, language }: ShareChatPro
         method,
         body: method === "DELETE" ? undefined : JSON.stringify({ versions }),
       });
-      if (response.status === 409) {
+      const next = (await response.json().catch(() => ({}))) as ShareState & { error?: string };
+      if (next.error === "answer_not_ready") {
         setNotice({ text: t.notReady, isError: true });
         return;
       }
+      if (response.status === 404 || next.error === "answer_not_on_screen") {
+        await onBehind();
+        setNotice({ text: t.behind, isError: true });
+        return;
+      }
       if (!response.ok) throw new Error(`Share failed with status ${response.status}`);
-      const next = (await response.json()) as ShareState;
       setState(next);
       // An update of a chat closed from another device leaves it closed: nothing was updated.
       if (method === "DELETE" || next.shared) setNotice({ text: done });

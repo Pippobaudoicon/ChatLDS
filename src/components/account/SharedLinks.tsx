@@ -72,12 +72,12 @@ export function SharedLinks({ className }: { className: string }) {
                   <Link2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block truncate">{title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{part}</span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">{part}</span>
+                    <time dateTime={updatedAt} className="block text-xs text-muted-foreground">
+                      {new Date(updatedAt).toLocaleDateString(UI_LANGUAGE_BCP47[language], { dateStyle: "medium" })}
+                    </time>
                   </span>
                 </a>
-                <time dateTime={updatedAt} className="shrink-0 text-xs text-muted-foreground">
-                  {new Date(updatedAt).toLocaleDateString(UI_LANGUAGE_BCP47[language], { dateStyle: "medium" })}
-                </time>
                 <Button
                   variant="ghost"
                   size="icon-lg"

@@ -82,7 +82,8 @@ const call = async (method: string, userId = "anna", id = CHAT, upTo?: string | 
   const url = `https://chatlds.it/x${upTo === undefined ? "" : `?upTo=${upTo}`}`;
   const body = versions && JSON.stringify({ versions });
   const res = await shareResponse(new Request(url, { method, body }), userId, id);
-  return { status: res.status, body: (res.ok ? await res.json() : null) as Body };
+  const answer = res.status === 404 ? null : await res.json();
+  return { status: res.status, error: answer?.error as string | undefined, body: answer as Body };
 };
 const tokenOf = (body: Body) => body.shared!.url.split("/share/")[1];
 const list = async (userId = "anna") =>
@@ -226,14 +227,41 @@ void (async () => {
     same(await publishedWith({ 2: 0, s4: 0 }), ["Prima versione [\\[1\\]](https://www.churchofjesuschrist.org/study/x).", "Vecchia."]) &&
       (await getSharedChat(upTo4))?.messages[1].sources.length === 1
   );
-  check("a version that doesn't exist: the latest", same(await publishedWith({ 2: 7 }), ["Rigenerata ancora.", "Risposta privata."]));
+  check("a version that doesn't exist: the latest", same(await publishedWith({ 2: 7, 4: 1 }), ["Rigenerata ancora.", "Risposta privata."]));
   check("the browser can't send a text", (await publishedWith({ 2: "Testo inventato" })) === false);
+
+  // An answer that isn't on the owner's screen: nothing goes out.
+  const refused = async (method: string, upTo: number | undefined, versions: Record<string, number>) => {
+    const before = JSON.stringify(shares);
+    const { status, error } = await call(method, "anna", CHAT, upTo, versions);
+    return status === 409 && error === "answer_not_on_screen" && JSON.stringify(shares) === before;
+  };
+  for (const [name, upTo] of [["whole chat", undefined], ["up to an answer", 4]] as const) {
+    check(`update, ${name}: refused with an answer missing`, await refused("PUT", upTo, { 2: 0 }));
+    check(`update, ${name}: refused when another tab regenerated one`, await refused("PUT", upTo, { 2: 0, "old-stream": 0 }));
+    check(`update, ${name}: refused when no answer is on screen`, await refused("PUT", upTo, {}));
+  }
+  await call("DELETE");
+  check("create, whole chat: refused", await refused("POST", undefined, { s4: 0 }));
+  await call("DELETE", "anna", CHAT, 2);
+  check("create, up to an answer: refused", await refused("POST", 2, { s4: 0 }));
+  check("only the answers up to that one count", (await call("POST", "anna", CHAT, 2, { 2: 0 })).status === 200);
+  check("without `versions` it publishes as before", (await call("POST")).status === 200);
+  chat.status = "streaming";
+  check("an answer being written has its own code", (await call("PUT", "anna", CHAT, undefined, {})).error === "answer_not_ready");
+  chat.status = "complete";
+  const saved = [stored[1].versions, stored[3].versions];
+  stored[1].versions = stored[3].versions = undefined;
+  check("an old chat without stored versions: refused too", await refused("PUT", 4, { 2: 0 }));
+  check("and published when every answer is there", same(await publishedWith({ 2: 0, 4: 0 }), ["Rigenerata ancora.", "Risposta privata."]));
+  [stored[1].versions, stored[3].versions] = saved;
 
   // A banned owner.
   ban = { expires: null };
-  check("a banned owner's links are not found", !(await getSharedChat(second)) && !(await getSharedChat(upTo4)));
+  const whole = tokenOf((await call("GET")).body);
+  check("a banned owner's links are not found", !(await getSharedChat(whole)) && !(await getSharedChat(upTo4)));
   ban = { expires: new Date(Date.now() - 1000).toISOString() };
-  check("they come back when the ban ends", !!(await getSharedChat(second)));
+  check("they come back when the ban ends", !!(await getSharedChat(whole)));
 
   // Forged source addresses.
   const linkOf = (url: string) => toSharedMessages([{ role: "assistant", content: "x [1]", sourcesJson: [{ ...source, url }] } as never])[0].sources[0].url;

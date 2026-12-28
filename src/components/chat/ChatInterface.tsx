@@ -54,6 +54,7 @@ import {
   shouldAutoFocusNewChatComposer,
   shouldShowPendingAssistant,
 } from "@/lib/chat/client-lifecycle";
+import { messagesToOpen, toChatMessage, type StoredChatMessage } from "@/lib/chat/stored-messages";
 import { ChatErrorCard } from "./interface/ChatErrorCard";
 import { ChatUsageBanner } from "./interface/ChatUsageBanner";
 import { SearchScopeToggle } from "./interface/SearchScopeToggle";
@@ -72,7 +73,6 @@ interface ChatInterfaceProps {
   conversationId?: string;
   initialMessages?: UIMessage[];
   initialMessageVersions?: Record<string, AssistantVersion[]>;
-  initialAssistantVersions?: AssistantVersion[][];
   initialFeedbackByMessageId?: Record<string, { value: "up" | "down"; comment: string | null }>;
   // Per-conversation style override (null/undefined = inherit user default).
   initialResponseStyle?: ResponseStyleId | null;
@@ -101,7 +101,6 @@ export function ChatInterface({
   conversationId: initialConversationId,
   initialMessages = [],
   initialMessageVersions = {},
-  initialAssistantVersions = [],
   initialFeedbackByMessageId = {},
   initialResponseStyle = null,
   initialDefaultResponseStyle = DEFAULT_RESPONSE_STYLE,
@@ -296,7 +295,6 @@ export function ChatInterface({
     setMessages,
     isStreaming,
     initialMessageVersions,
-    initialAssistantVersions,
   });
 
   const showSavedMessages = useCallback(
@@ -318,6 +316,31 @@ export function ChatInterface({
     showSavedMessages,
   });
 
+  /** This screen was behind the saved chat: shows it as it is now. A failed turn keeps its reason. */
+  const reloadChat = useCallback(async () => {
+    const id = conversationIdRef.current;
+    const response = await fetch(`/api/conversations/${id}`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Chat reload failed with status ${response.status}`);
+    const saved = (await response.json()) as {
+      generationStatus: ChatGenerationStatus;
+      messages: StoredChatMessage[];
+    };
+    if (conversationIdRef.current !== id) return;
+    const savedMessages = messagesToOpen(saved.messages, saved.generationStatus).map(toChatMessage);
+    setMessages(savedMessages);
+    replaceVersions(savedMessages);
+    settleClaim();
+    setChatProgress(null);
+    setPersistedGenerationStatus(saved.generationStatus);
+  }, [replaceVersions, setChatProgress, setMessages, setPersistedGenerationStatus, settleClaim]);
+
+  const errorKind = chatError ? chatErrorKind(chatError, navigator.onLine) : "generic";
+  useEffect(() => {
+    if (errorKind !== "changed") return;
+    // If it fails, the claim timeout puts the old messages back.
+    reloadChat().catch((error) => console.error("Failed to reload the chat", error));
+  }, [errorKind, reloadChat]);
+
   // The status row stands in for the empty answer until it has text.
   const shownMessages = messages.filter((message) => !isBlankAnswer(message));
   const showPendingAssistant = shouldShowPendingAssistant(messages, isStreaming);
@@ -334,7 +357,6 @@ export function ChatInterface({
   const failedTurn =
     !isStreaming && (!!chatError || persistedGenerationStatus === "error");
   const lastMessage = messages.at(-1);
-  const errorKind = chatError ? chatErrorKind(chatError, navigator.onLine) : "generic";
   const failedQuestion =
     failedTurn && lastMessage?.role === "user" ? getPlainText(lastMessage) : null;
 
@@ -655,6 +677,7 @@ export function ChatInterface({
           topK: 20,
           fixedChunks,
           regenerateQuestion: question,
+          versionCount: versionsFor(messageId)?.length || 1,
         },
       });
     },
@@ -670,6 +693,7 @@ export function ChatInterface({
       setPersistedGenerationStatus,
       sources,
       conversationStyle,
+      versionsFor,
     ]
   );
 
@@ -814,8 +838,9 @@ export function ChatInterface({
         <ShareChat
           conversationId={resolvedConversationId}
           versions={Object.fromEntries(
-            messages.filter((m) => m.role === "assistant").map((m) => [m.id, activeVersionIndexFor(m.id)])
+            messages.filter((m) => m.role === "assistant").map((m) => [m.id, activeVersionIndexFor(m.id) ?? 0])
           )}
+          onBehind={reloadChat}
           language={language}
         />
       )}

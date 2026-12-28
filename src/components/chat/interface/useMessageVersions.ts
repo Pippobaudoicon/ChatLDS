@@ -1,23 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 
-import {
-  assistantVersionsByPosition,
-  regeneratedAnswer,
-  withRegeneratedVersion,
-} from "@/lib/chat/client-lifecycle";
+import { regeneratedAnswer, withRegeneratedVersion } from "@/lib/chat/client-lifecycle";
 import type { AssistantVersion, MessageMetadata, SourceChunk } from "@/lib/types";
 
 import { getPlainText } from "../chat-utils";
 
-const NO_VERSIONS: Record<string, AssistantVersion[]> = {};
-
 /**
  * Answer versions (one per regeneration) and which one each message shows.
- * Stored versions come by message id, falling back to position for messages
- * whose id changed on the client. A regeneration started with
+ * Versions go by message id. A regeneration started with
  * `beginRegeneration` is recorded as a new version once streaming ends, or the
  * messages from before it come back if it gave no answer.
  */
@@ -26,24 +19,15 @@ export function useMessageVersions({
   setMessages,
   isStreaming,
   initialMessageVersions,
-  initialAssistantVersions,
 }: {
   messages: UIMessage[];
   setMessages: (messages: UIMessage[]) => void;
   isStreaming: boolean;
   initialMessageVersions: Record<string, AssistantVersion[]>;
-  initialAssistantVersions: AssistantVersion[][];
 }) {
   const [messageVersions, setMessageVersions] =
     useState<Record<string, AssistantVersion[]>>(initialMessageVersions);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState<Record<string, number>>({});
-  const storedVersionsByPosition = useMemo(
-    () =>
-      initialAssistantVersions.length === 0
-        ? NO_VERSIONS
-        : assistantVersionsByPosition(messages, initialAssistantVersions),
-    [initialAssistantVersions, messages]
-  );
   const pendingRegenerationRef = useRef<
     | {
         previousVersion: AssistantVersion;
@@ -53,8 +37,10 @@ export function useMessageVersions({
     | null
   >(null);
 
-  const versionsFor = (messageId: string): AssistantVersion[] | undefined =>
-    messageVersions[messageId] ?? storedVersionsByPosition[messageId];
+  const versionsFor = useCallback(
+    (messageId: string): AssistantVersion[] | undefined => messageVersions[messageId],
+    [messageVersions]
+  );
 
   /** The version a message shows: the one picked, else the latest. */
   const activeVersionIndexFor = (messageId: string): number | undefined => {
@@ -74,10 +60,10 @@ export function useMessageVersions({
       pendingRegenerationRef.current = {
         previousVersion,
         previousMessages,
-        previousVersions: messageVersions[messageId] ?? storedVersionsByPosition[messageId],
+        previousVersions: messageVersions[messageId],
       };
     },
-    [messageVersions, storedVersionsByPosition]
+    [messageVersions]
   );
 
   /** Every message on screen was replaced: take the versions stored with the new ones. */

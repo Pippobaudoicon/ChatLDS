@@ -17,7 +17,6 @@ import {
   shouldResumeChatStream,
 } from "@/lib/chat/generation";
 import {
-  assistantVersionsByPosition,
   chatErrorKind,
   withRegeneratedVersion,
   CHAT_GENERATION_CLAIM_TIMEOUT_MS,
@@ -313,6 +312,7 @@ async function finish() {
   // Failed-turn error card
   check("429 body is a quota error", chatErrorKind(new Error('{"error":"Rate limit exceeded"}'), true) === "quota");
   check("409 body is a busy error", chatErrorKind(new Error("A response is already being generated"), true) === "busy");
+  check("409 of an answer regenerated elsewhere", chatErrorKind(new Error('{"error":"answer_changed"}'), true) === "changed");
   check("fetch failure is a network error", chatErrorKind(new TypeError("Failed to fetch"), true) === "network");
   check("any error while offline is a network error", chatErrorKind(new Error("boom"), false) === "network");
   check("masked stream error is generic", chatErrorKind(new Error("An error occurred."), true) === "generic");
@@ -411,20 +411,6 @@ async function finish() {
 
   // Answer versions
   const v = (text: string) => ({ text, sources: [] });
-  const byPosition = assistantVersionsByPosition(
-    [
-      { id: "u1", role: "user" },
-      { id: "a1", role: "assistant" },
-      { id: "u2", role: "user" },
-      { id: "client-a2", role: "assistant" },
-      { id: "a3", role: "assistant" },
-    ],
-    [[v("one"), v("one b")], [v("two")], []]
-  );
-  check(
-    "stored versions follow assistant position, skipping empty lists",
-    Object.keys(byPosition).join() === "a1,client-a2" && byPosition["client-a2"][0].text === "two"
-  );
   check(
     "a regeneration appends to known versions",
     withRegeneratedVersion([v("one"), v("two")], v("ignored"), v("three")).map((x) => x.text).join() === "one,two,three"
