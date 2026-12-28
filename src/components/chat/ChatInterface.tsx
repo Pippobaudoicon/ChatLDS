@@ -306,7 +306,7 @@ export function ChatInterface({
     },
     [clearError, replaceVersions, setMessages]
   );
-  useGenerationSync(generation, {
+  const chatStatusRef = useGenerationSync(generation, {
     conversationId: resolvedConversationId,
     chatStatus: status,
     initialGenerationStatus,
@@ -326,13 +326,15 @@ export function ChatInterface({
       messages: StoredChatMessage[];
     };
     if (conversationIdRef.current !== id) return;
+    // A question sent meanwhile isn't in `saved`. Not `isStreaming`: it is also true after `answer_changed`.
+    if (chatStatusRef.current === "submitted" || chatStatusRef.current === "streaming") return;
     const savedMessages = messagesToOpen(saved.messages, saved.generationStatus).map(toChatMessage);
     setMessages(savedMessages);
     replaceVersions(savedMessages);
     settleClaim();
     setChatProgress(null);
     setPersistedGenerationStatus(saved.generationStatus);
-  }, [replaceVersions, setChatProgress, setMessages, setPersistedGenerationStatus, settleClaim]);
+  }, [chatStatusRef, replaceVersions, setChatProgress, setMessages, setPersistedGenerationStatus, settleClaim]);
 
   const errorKind = chatError ? chatErrorKind(chatError, navigator.onLine) : "generic";
   useEffect(() => {
