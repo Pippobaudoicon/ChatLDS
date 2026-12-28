@@ -71,6 +71,11 @@ check(
   "a linked name that is only a number is not treated as a marker",
   linkifyInlineCitations("[1](https://example.org/other)", sources) === "[1](https://example.org/other)"
 );
+const eightSources = Array<SourceChunk>(8).fill(sources[0]);
+check(
+  "a year at the end of the answer is not a list of citations",
+  linkifyInlineCitations("tra il 1820 e il 1823.", eightSources) === "tra il 1820 e il 1823."
+);
 
 console.log(`\n${total - failures}/${total} passed`);
 if (failures > 0) process.exit(1);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.186
+
+- Fixed: a number at the end of an answer could turn into citations ("between 1820 and 1823." became "between 1820 and
+  [1][8][2][3]."), in the chat and in shared copies. Only `[n]` is a citation now. A copy already shared with the wrong
+  text is corrected at the next "Update".
+
 ## 0.12.185
 
 - **Shared chats open in the Android app**, if it is installed; otherwise the link stays the web page. `/.well-known/assetlinks.json` names
