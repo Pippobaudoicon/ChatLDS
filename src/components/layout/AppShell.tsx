@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { LoaderCircleIcon, PanelLeftIcon, ShareIcon, SquarePenIcon } from "lucide-react";
+import { LoaderCircleIcon, PanelLeftIcon, Share2Icon, SquarePenIcon } from "lucide-react";
 import { useUser } from "@/lib/auth/client";
 import { usePathname, useRouter } from "next/navigation";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
@@ -265,7 +265,7 @@ function AppShellContent({ children }: AppShellProps) {
                     aria-label={text.share.button}
                     className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:px-2.5"
                   >
-                    <ShareIcon className="h-[18px] w-[18px]" />
+                    <Share2Icon className="h-[18px] w-[18px]" />
                     <span className="hidden md:inline">{text.share.short}</span>
                   </button>
                 </ShareTrigger>

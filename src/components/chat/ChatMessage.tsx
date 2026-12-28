@@ -9,7 +9,7 @@ import {
   CopyIcon,
   InfoIcon,
   RefreshCwIcon,
-  ShareIcon,
+  Share2Icon,
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from "lucide-react";
@@ -305,7 +305,7 @@ export function ChatMessage({
                 disabled={isStreaming || !hasConversation}
                 className="h-9 min-w-9 md:h-7 md:min-w-0 cursor-pointer gap-1.5 px-2 text-xs text-muted-foreground"
               >
-                <ShareIcon size={14} />
+                <Share2Icon size={14} />
               </MessageAction>
             </ShareTrigger>
             <MessageAction
