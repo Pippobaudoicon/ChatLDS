@@ -80,6 +80,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   the earlier sources it cites in its own `sources`. Released apps need no change.
 - **GET `/api/conversations`**, **GET `/api/conversations/[id]`** — list / history (M2).
   The list takes optional `?q=` (case-insensitive title search, 0.12.80).
+  Since 0.12.182 a message of GET `/api/conversations/[id]` can have `feedback` (`"up"`|`"down"`): the caller's own
+  latest vote on it (`POST /api/feedback`), absent with no vote. A regenerated answer keeps it, as on the website.
 - **GET `/api/chat/[id]/stream`** — resume in-flight answer (M2).
 - **POST / DELETE `/api/chat/[id]/notify`** (0.12.165, Android) — "answer ready" push, see the
   section below.
@@ -240,8 +242,8 @@ delete confirmation must say "An active Google Play subscription will be cancell
 ## Limits (0.12.171)
 
 - A question over 12,000 characters gets `400`, on the first message (as before) and now on every later one in
-  `POST /api/chat`. The apps don't check it yet: they show their generic error. `regenerateQuestion` has the same
-  limit (it was 4,000).
+  `POST /api/chat`. Android builds after 0.1.111 say so before sending, like the website; older ones and iOS show
+  their generic error. `regenerateQuestion` has the same limit (it was 4,000).
 - In `fixedChunks`, `id` and `verse` are at most 500 characters. The server's own sources are far shorter.
 - `POST /api/feedback` ignores `sources`. `comment`, `question` and `answerText` keep their limits.
 - Hourly caps answer `429 { "error": "Rate limit exceeded", "reset": <epoch ms> }` with `Retry-After`: feedback 120

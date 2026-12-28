@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/validation";
 import { isChatGenerationStale } from "@/lib/chat/generation";
 import { withoutNotifyToken } from "@/lib/chat/turn-store";
+import { votesOn } from "@/lib/chat/feedback";
 import { safeError } from "@/lib/safe-error";
 
 export const runtime = "nodejs";
@@ -94,8 +95,13 @@ export async function GET(req: Request, { params }: Params) {
     .from(messages)
     .where(eq(messages.conversationId, convo.id))
     .orderBy(asc(messages.createdAt), asc(messages.id));
+  const votes = await votesOn(convo.id, userId);
 
-  return Response.json({ ...withoutNotifyToken(convo), messages: msgs });
+  // `feedback` only on the answers this user voted on: the apps show the thumb again.
+  return Response.json({
+    ...withoutNotifyToken(convo),
+    messages: msgs.map((m) => ({ ...m, feedback: votes.get(m.id)?.value })),
+  });
 }
 
 // PATCH /api/conversations/[id] — rename and/or change the response-style

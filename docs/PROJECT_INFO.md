@@ -597,6 +597,8 @@ Read this first before deep code exploration.
     or thumbs up with a comment, updates their memory profile.
 - `GET /api/conversations/[id]`
   - Fetch conversation with full messages.
+  - A message the caller voted on has `feedback` (`up`|`down`): their own latest vote, read by
+    `votesOn` (`src/lib/chat/feedback.ts`), which the website's chat page uses too.
   - `?status=1` returns only `{ id, generationStatus, updatedAt }` with `no-store`
     for lightweight polling. An unclaimed first turn older than 30 seconds, or a
     claimed generation older than four minutes, is recovered from `streaming` to

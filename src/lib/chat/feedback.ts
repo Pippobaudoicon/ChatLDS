@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
@@ -32,6 +32,27 @@ export function attachEarlyVotes(conversationId: string, streamMessageId: string
         isNull(messageFeedback.assistantMessageId)
       )
     );
+}
+
+/** The user's own votes on a conversation, by stored answer id. Of several on one answer, the latest counts. */
+export async function votesOn(conversationId: string, userId: string) {
+  const rows = await getDb()
+    .select({
+      assistantMessageId: messageFeedback.assistantMessageId,
+      feedback: messageFeedback.feedback,
+      comment: messageFeedback.comment,
+    })
+    .from(messageFeedback)
+    .where(and(eq(messageFeedback.conversationId, conversationId), eq(messageFeedback.clerkUserId, userId)))
+    .orderBy(asc(messageFeedback.createdAt));
+
+  const votes = new Map<number, { value: "up" | "down"; comment: string | null }>();
+  for (const { assistantMessageId, feedback, comment } of rows) {
+    if (assistantMessageId && (feedback === "up" || feedback === "down")) {
+      votes.set(assistantMessageId, { value: feedback, comment });
+    }
+  }
+  return votes;
 }
 
 /** POST /api/feedback after its auth, limit and body checks. */
