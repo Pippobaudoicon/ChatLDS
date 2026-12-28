@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import Link from "next/link";
 import { Drawer } from "@base-ui/react/drawer";
 import {
@@ -22,6 +22,7 @@ import { UI_LANGUAGE_BCP47, type UiLanguage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { formatText, uiText } from "./i18n";
+import { StopSharingDialog } from "./StopSharingDialog";
 
 /** What /api/conversations/[id]/share answers. */
 type ShareState = {
@@ -95,6 +96,8 @@ function ShareContent({ conversationId, upTo, versions, onBehind, language }: Sh
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const address = `/api/conversations/${conversationId}/share${upTo ? `?upTo=${encodeURIComponent(upTo)}` : ""}`;
 
   useEffect(() => {
@@ -166,7 +169,7 @@ function ShareContent({ conversationId, upTo, versions, onBehind, language }: Sh
         <Drawer.Title className="font-heading text-base font-medium">
           {shared ? t.sharedTitle : t.button}
         </Drawer.Title>
-        <Drawer.Close aria-label={t.close} render={<Button variant="ghost" size="icon" />}>
+        <Drawer.Close ref={closeButton} aria-label={t.close} render={<Button variant="ghost" size="icon" />}>
           <XIcon />
         </Drawer.Close>
       </div>
@@ -253,7 +256,7 @@ function ShareContent({ conversationId, upTo, versions, onBehind, language }: Sh
                   {...action}
                   label={t.stop}
                   className="text-destructive"
-                  onClick={() => void call("DELETE", t.stopped)}
+                  onClick={() => setStopping(true)}
                 >
                   <Link2OffIcon />
                 </RoundAction>
@@ -268,6 +271,15 @@ function ShareContent({ conversationId, upTo, versions, onBehind, language }: Sh
       <p role="status" className={`min-h-5 ${notice?.isError ? "text-destructive" : "text-muted-foreground"}`}>
         {notice?.text}
       </p>
+      <StopSharingDialog
+        open={stopping}
+        busy={busy}
+        language={language}
+        // Once the link is closed, the button that asked is gone.
+        finalFocus={shared ? true : closeButton}
+        onClose={() => setStopping(false)}
+        onConfirm={() => void call("DELETE", t.stopped).then(() => setStopping(false))}
+      />
     </>
   );
 }

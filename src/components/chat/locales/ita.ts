@@ -519,6 +519,8 @@ export const ita = {
     update: "Aggiorna",
     updated: "Pagina pubblica aggiornata.",
     stop: "Smetti di condividere",
+    stopTitle: "Smettere di condividere?",
+    stopInfo: "Il link non funzionerà più per chi lo ha ricevuto. La chat resta nel tuo account.",
     stopped: "Il link non funziona più. Se condividi di nuovo, il link sarà diverso.",
     manage: "Gestisci i link condivisi",
     close: "Chiudi",

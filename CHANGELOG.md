@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.188
+
+- "Stop sharing" in the share window and the delete button in the list of shared links ask for confirmation before closing a link.
+
 ## 0.12.187
 
 - The share buttons (top bar and under each answer) use the same icon as the Android app.

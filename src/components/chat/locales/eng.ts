@@ -519,6 +519,8 @@ export const eng = {
     update: "Update",
     updated: "Public page updated.",
     stop: "Stop sharing",
+    stopTitle: "Stop sharing?",
+    stopInfo: "The link will stop working for everyone who has it. The chat stays in your account.",
     stopped: "The link no longer works. If you share again, the link will be different.",
     manage: "Manage shared links",
     close: "Close",

@@ -518,6 +518,8 @@ export const spa = {
     update: "Actualizar",
     updated: "Página pública actualizada.",
     stop: "Dejar de compartir",
+    stopTitle: "¿Dejar de compartir?",
+    stopInfo: "El enlace dejará de funcionar para quienes lo tengan. El chat seguirá en tu cuenta.",
     stopped: "El enlace ya no funciona. Si vuelves a compartir, el enlace será distinto.",
     manage: "Gestionar los enlaces compartidos",
     close: "Cerrar",
