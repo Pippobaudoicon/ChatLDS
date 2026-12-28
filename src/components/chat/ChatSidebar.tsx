@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   useTransition,
 } from 'react';
@@ -29,7 +30,8 @@ import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/auth/client';
 
 import { version } from '../../../package.json';
-import { uiText } from './i18n';
+import { ConfirmDialog } from './ConfirmDialog';
+import { formatText, uiText } from './i18n';
 import { useLanguage } from './language-context';
 import { ConversationRow } from './sidebar/ConversationRow';
 import { RenameConversationDialog } from './sidebar/RenameConversationDialog';
@@ -61,6 +63,9 @@ export function ChatSidebar({
   const [renameTarget, setRenameTarget] = useState<ConversationItem | null>(null);
   // Remounts the rename dialog per opening, so it starts from that title.
   const [renameKey, setRenameKey] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<ConversationItem | null>(null);
+  const [deleteState, setDeleteState] = useState<"closed" | "asking" | "busy" | "failed">("closed");
+  const newChatButton = useRef<HTMLButtonElement>(null);
   // Optimistic active ID — set immediately on click, before the route resolves
   const [pendingId, setPendingId] = useState<string | null>(null);
   // Signed-out visitors chat as a guest (cookie-identified server-side).
@@ -148,11 +153,17 @@ export function ChatSidebar({
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/conversations/${id}`, { method: "DELETE" });
-    removeConversation(id);
-    if (pathname === `/chat/${id}`) {
-      router.push("/chat");
+    setDeleteState("busy");
+    const response = await fetch(`/api/conversations/${id}`, { method: "DELETE" }).catch(() => null);
+    // Not found: it was already deleted from another tab or device.
+    if (!response?.ok && response?.status !== 404) {
+      setDeleteState("failed");
+      return;
     }
+    setDeleteState("closed");
+    removeConversation(id);
+    // Not only a push: a chat started on this page would stay on screen.
+    if (activeId === id) handleNewChat();
   }
 
   function openRenameDialog(conversation: ConversationItem) {
@@ -233,6 +244,7 @@ export function ChatSidebar({
         {/* Primary navigation */}
         <div className="flex items-center gap-2 px-3 py-3">
           <button
+            ref={newChatButton}
             onClick={handleNewChat}
             disabled={isPending}
             className={cn(
@@ -305,7 +317,10 @@ export function ChatSidebar({
                     onSelect={() => handleSelect(convo.id)}
                     onMenuOpenChange={(open) => setMenuOpenId(open ? convo.id : null)}
                     onRename={() => openRenameDialog(convo)}
-                    onDelete={() => void handleDelete(convo.id)}
+                    onDelete={() => {
+                      setDeleteTarget(convo);
+                      setDeleteState("asking");
+                    }}
                   />
                 ))}
               </div>
@@ -349,6 +364,22 @@ export function ChatSidebar({
           });
           setRenameTarget(null);
         }}
+      />
+
+      <ConfirmDialog
+        open={deleteState !== "closed"}
+        busy={deleteState === "busy"}
+        title={text.sidebar.deleteTitle}
+        description={formatText(text.sidebar.deleteMessage, {
+          title: deleteTarget?.title ?? text.sidebar.untitledChat,
+        })}
+        error={deleteState === "failed" && text.sidebar.deleteError}
+        cancel={text.sidebar.cancel}
+        confirm={text.sidebar.delete}
+        // Once the chat is deleted, the row that asked is gone.
+        finalFocus={conversations.some((convo) => convo.id === deleteTarget?.id) ? true : newChatButton}
+        onClose={() => setDeleteState("closed")}
+        onConfirm={() => deleteTarget && void handleDelete(deleteTarget.id)}
       />
     </div>
   );

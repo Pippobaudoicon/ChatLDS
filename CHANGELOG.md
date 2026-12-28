@@ -3,6 +3,8 @@
 ## 0.12.188
 
 - "Stop sharing" in the share window and the delete button in the list of shared links ask for confirmation before closing a link.
+- Deleting a chat asks for confirmation too. If the request fails, the chat stays in the list and the window says so: before, it
+  disappeared until the list was reloaded. Fixed: a chat deleted right after it was started stayed on screen.
 
 ## 0.12.187
 

@@ -60,7 +60,7 @@ Read this first before deep code exploration.
 - Share chat (0.12.183): the top bar of an open chat has "Share", and each answer a share button for the chat up to there: both open
   the one window mounted by `ChatInterface` (`src/components/chat/ShareChat.tsx`, a Base UI Drawer with a handle:
   bottom sheet on phones, centered window from `md`), laid out like ChatGPT's. Nothing is published before "Create link", and closing a
-  link, here or in the account page's list, asks first (`StopSharingDialog.tsx`). The
+  link, here or in the account page's list, asks first (`ConfirmDialog.tsx`, also used to delete a chat). The
   link opens `/share/[token]` (`src/app/share/[token]/page.tsx`), a read-only page outside the app shell with a copy of
   the chat as it was: a stored copy, not a live view, so later, edited or regenerated messages show only after "Update". Server
   logic and the list of public fields: `src/lib/chat/share.ts`. Guests can't share (whoever loses the cookie could never close

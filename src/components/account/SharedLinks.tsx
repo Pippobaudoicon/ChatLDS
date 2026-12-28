@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Link2Icon, Trash2Icon } from "lucide-react";
+import { ConfirmDialog } from "@/components/chat/ConfirmDialog";
 import { formatText, uiText } from "@/components/chat/i18n";
 import { useLanguage } from "@/components/chat/language-context";
-import { StopSharingDialog } from "@/components/chat/StopSharingDialog";
 import { Button } from "@/components/ui/button";
 import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 
@@ -98,10 +98,13 @@ export function SharedLinks({ className }: { className: string }) {
       <p role="status" className="text-sm text-muted-foreground">
         {message}
       </p>
-      <StopSharingDialog
+      <ConfirmDialog
         open={!!stopping}
         busy={busy}
-        language={language}
+        title={t.stopTitle}
+        description={t.stopInfo}
+        cancel={text.sidebar.cancel}
+        confirm={t.stop}
         onClose={() => setStopping(null)}
         onConfirm={() => stopping && void remove(stopping)}
       />

@@ -21,8 +21,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { UI_LANGUAGE_BCP47, type UiLanguage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { ConfirmDialog } from "./ConfirmDialog";
 import { formatText, uiText } from "./i18n";
-import { StopSharingDialog } from "./StopSharingDialog";
 
 /** What /api/conversations/[id]/share answers. */
 type ShareState = {
@@ -271,10 +271,13 @@ function ShareContent({ conversationId, upTo, versions, onBehind, language }: Sh
       <p role="status" className={`min-h-5 ${notice?.isError ? "text-destructive" : "text-muted-foreground"}`}>
         {notice?.text}
       </p>
-      <StopSharingDialog
+      <ConfirmDialog
         open={stopping}
         busy={busy}
-        language={language}
+        title={t.stopTitle}
+        description={t.stopInfo}
+        cancel={text.sidebar.cancel}
+        confirm={t.stop}
         // Once the link is closed, the button that asked is gone.
         finalFocus={shared ? true : closeButton}
         onClose={() => setStopping(false)}

@@ -9,41 +9,50 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { UiLanguage } from "@/lib/types";
 
-import { uiText } from "./i18n";
-
-/** Asks before closing a public link, in the share window and in the account's list. */
-export function StopSharingDialog({
+/** Asks before deleting a chat or closing a public link. */
+export function ConfirmDialog({
   open,
   busy,
-  language,
+  title,
+  description,
+  error,
+  cancel,
+  confirm,
   finalFocus,
   onClose,
   onConfirm,
 }: {
   open: boolean;
-  /** The link is being closed: the window stays until the answer. */
+  /** The request is running: the window stays until the answer. */
   busy: boolean;
-  language: UiLanguage;
+  title: string;
+  description: string;
+  error?: string | false;
+  cancel: string;
+  confirm: string;
   finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   onClose: () => void;
   onConfirm: () => void;
 }) {
-  const text = uiText(language);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
       <DialogContent showCloseButton={false} finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>{text.share.stopTitle}</DialogTitle>
-          <DialogDescription>{text.share.stopInfo}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="wrap-anywhere">{description}</DialogDescription>
         </DialogHeader>
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" disabled={busy} focusableWhenDisabled onClick={onClose}>
-            {text.sidebar.cancel}
+            {cancel}
           </Button>
           <Button variant="destructive" disabled={busy} focusableWhenDisabled onClick={onConfirm}>
-            {text.share.stop}
+            {confirm}
           </Button>
         </DialogFooter>
       </DialogContent>
