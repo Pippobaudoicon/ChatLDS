@@ -87,7 +87,7 @@ export function useGenerationState(initialGenerationStatus: ChatGenerationStatus
  * an active generation, shows the saved messages once the generation ends, and
  * fails a request the server never claimed. The messages are replaced in place:
  * a router.refresh() remounts the chat, which drops the status row, a running
- * stream and a question sent meanwhile.
+ * stream and a question sent meanwhile. Returns a ref to the SDK's current status.
  */
 export function useGenerationSync(
   {
@@ -265,4 +265,6 @@ export function useGenerationSync(
     }, remainingMs);
     return () => window.clearTimeout(timer);
   }, [markGenerationClaimError, generationStatus, conversationId, claimRef]);
+
+  return chatStatusRef;
 }

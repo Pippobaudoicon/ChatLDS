@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.184
+
+- Fixed: a question sent while the browser was reloading a chat changed in another tab disappeared from the screen until
+  the page was reloaded (it was saved, with its answer). The reload now leaves the screen alone while an answer is on its way.
+
 ## 0.12.183
 
 - **Share chat.** The owner of a chat can create a public, read-only link to it from the top bar: a window says that
