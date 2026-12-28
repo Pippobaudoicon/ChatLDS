@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.182
+
+- `GET /api/conversations/[id]`: an answer the user voted on now has `feedback` (`up`|`down`, their own latest vote),
+  so the apps can show the thumb again after a reload, as the website does. Optional field, no migration.
+
 ## 0.12.181
 
 - Impersonated sessions keep their one-hour limit: the daily renewal is for ordinary sessions only.
