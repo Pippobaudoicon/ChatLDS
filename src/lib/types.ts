@@ -144,7 +144,12 @@ export interface SharedMessage {
   /** Markdown, with the citations already turned into links. */
   text: string;
   /** Only the sources the answer cites. `n` is the number in the text. */
-  sources: { n: number; source: SourceType; title: string; detail: string; url?: string }[];
+  sources: (Pick<SourceChunk, "source" | "book" | "chapter" | "verse" | "section" | "speaker" | "date" | "url"> & {
+    n: number;
+    title: string;
+    /** The fields above that the title doesn't say, in one line. */
+    detail: string;
+  })[];
 }
 
 export interface AssistantVersion {

@@ -46,7 +46,7 @@ function toSharedSource(chunk: SourceChunk, n: number): SharedMessage["sources"]
   const reference = book && `${book}${chapter ? ` ${chapter}${verse ? `:${verse}` : ""}` : ""}`;
   const title = chunk.title || reference || section || "";
   const detail = [reference, section, speaker, date].filter((part) => part && part !== title).join(" · ");
-  return { n, source, title, detail, url };
+  return { n, source, title, detail, book, chapter, verse, section, speaker, date, url };
 }
 
 const shareUrl = (token: string) => `${SITE_URL}/share/${token}`;
@@ -177,11 +177,11 @@ export async function sharedChatsResponse(req: Request, userId: string, auth = g
   );
 }
 
-/** What the public page may know of a shared chat. Null for an unknown, closed or malformed code, or a banned owner. */
+/** What the public page and the apps may know of a shared chat. Null for an unknown, closed or malformed code, or a banned owner. */
 export async function getSharedChat(token: string) {
   if (!/^[\w-]{22}$/.test(token)) return null;
   const [chat] = await getDb()
-    .select({ title: sharedChats.title, messages: sharedChats.messages })
+    .select({ title: sharedChats.title, updatedAt: sharedChats.updatedAt, messages: sharedChats.messages })
     .from(sharedChats)
     .innerJoin(conversations, eq(conversations.id, sharedChats.conversationId))
     .leftJoin(
@@ -194,4 +194,29 @@ export async function getSharedChat(token: string) {
     )
     .where(and(eq(sharedChats.token, token), isNull(authUsers.id)));
   return chat ?? null;
+}
+
+/**
+ * GET /api/share/[token]: the public page's copy for the apps, field by field, with messages like those of
+ * GET /api/conversations/[id]. There `[n]` is the n-th source: the cited ones are numbered again from 1.
+ */
+export async function sharedChatResponse(token: string) {
+  const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
+  const chat = await getSharedChat(token);
+  if (!chat) return new Response("Not Found", { status: 404, headers });
+  const messages = chat.messages.map(({ role, text, sources }, i) => ({
+    id: i + 1,
+    role,
+    content:
+      role === "user"
+        ? text
+        : text.replace(/\[\\\[(\d+)\\\]\]\([^)]*\)|\[(?:source\s+)?(\d+)\]/gi, (full, linked, bare) => {
+            const at = sources.findIndex(({ n }) => n === Number(linked ?? bare));
+            return at < 0 ? full : `[${at + 1}]`;
+          }),
+    sourcesJson: sources.map(({ source, title, book, chapter, verse, section, speaker, date, url }, at) => ({
+      id: String(at + 1), source, title, book, chapter, verse, section, speaker, date, url,
+    })),
+  }));
+  return Response.json({ title: chat.title, updatedAt: chat.updatedAt, messages }, { headers });
 }

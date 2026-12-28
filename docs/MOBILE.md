@@ -127,7 +127,35 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     null for the whole chat; say which one it is ("Up to the answer to “lastQuestion”"; `lastQuestion` can be null).
     Delete one with DELETE on its conversation, plus `?upTo=<upToMessageId>` unless that is null.
   - Send `url` through the system share sheet, as it is. "Share chat" for the whole chat stays with the chat's own actions.
-  - `/share/…` pages are for the browser: don't add the path to the app links.
+- **Open a shared chat in the app** (0.12.185): `https://chatlds.it/share/<token>` (dev: `https://dev.chatlds.it/share/<token>`).
+  Without the app the link stays the web page.
+  - App links: take only the path prefix `/share/`, no other address of the site, each build only its own host.
+    `/.well-known/assetlinks.json` names `it.chatlds.app` in production and `it.chatlds.app.dev` on dev and previews.
+  - **GET `/api/share/<token>`**: public. Send no `Authorization`; guests can read it too. Never cached (`no-store`): don't
+    keep a copy on the device either, because the owner can close the link at any time.
+    ```json
+    {
+      "title": "La carità",
+      "updatedAt": "2026-12-28T18:40:30.000Z",
+      "messages": [
+        { "id": 1, "role": "user", "content": "Che cos'è la carità?", "sourcesJson": [] },
+        { "id": 2, "role": "assistant", "content": "L'amore puro di Cristo [1].", "sourcesJson": [
+          { "id": "1", "source": "scriptures", "title": "Moroni 7:47", "book": "Moroni", "chapter": 7, "verse": "47",
+            "url": "https://www.churchofjesuschrist.org/study/…" }
+        ] }
+      ]
+    }
+    ```
+  - `messages` are the ones of GET `/api/conversations/[id]`, with only these four fields, oldest first. `role` is `user` or
+    `assistant`; `content` is never blank. `[n]` in an answer is `sourcesJson[n - 1]`, as in the chat.
+  - `id`s are positions, not the stored ids: don't send them to other endpoints, and don't keep them (an update can change them).
+  - `sourcesJson` has only the sources the answer cites, numbered again from 1: the web page can show another number for the same
+    source. A source has `id`, `source`, `title` (can be `""`: show the source's name) and, when known, `book`, `chapter`, `verse`,
+    `section`, `speaker`, `date`, `url`. No `text`, `score` or `language`: hide the excerpt. No `url`: no link.
+    Copies made before 0.12.185 (only on dev) have only `title` and `url` until the owner updates them.
+  - Read-only: no votes, versions, details, regenerate or reply. "Try ChatLDS" opens a new, empty chat.
+  - `404` (plain text): unknown, closed or malformed code, or a banned owner. Say that the link doesn't exist or was closed;
+    don't open the browser, which shows the same. No rate limit, as for the page.
 - **GET `/api/sources`** (0.12.102) — public, no auth, cached 5 min:
   `{ "standard": [...ALL_SOURCES], "super": [...SUPER_SOURCES] }` (ids only, display
   order, straight from `types.ts`). Apps read the source lists from here instead of

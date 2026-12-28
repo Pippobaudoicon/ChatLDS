@@ -65,9 +65,12 @@ Read this first before deep code exploration.
   logic and the list of public fields: `src/lib/chat/share.ts`. Guests can't share (whoever loses the cookie could never close
   the link) and an impersonated session gets 403. The page is `noindex` but not in `robots.ts`' disallow list: crawlers must be able to
   read the tag, and preview bots the title. Unknown, closed and malformed codes get the same 404. `src/proxy.ts`
-  skips `/share/`, so the code never goes through Clerk's redirects. A link up to an answer is separate from the whole chat's and
+  skips `/share/` and `/api/share/`, so the code never goes through Clerk's redirects. A link up to an answer is separate from the whole chat's and
   its copy always ends there, "Update" included; a regenerated answer is the same row, so the link follows it. The browser says
   which version of each answer is on screen (its number, never its text). A banned owner's links are 404. Test: `pnpm run test:share-chat`.
+  With the Android app installed the link opens there (0.12.185): `/.well-known/assetlinks.json` (`src/app/.well-known/`) names
+  `it.chatlds.app` in production, with Google Play's signing keys, and `it.chatlds.app.dev` elsewhere, with the debug key of the
+  Mac that builds it. A build signed with any other key keeps opening the web page.
 - Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
   chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
   previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview
@@ -630,6 +633,9 @@ Read this first before deep code exploration.
     publish must be in it, else `409 answer_not_on_screen` and nothing changes; the website then reloads the chat. Without it, the latest.
 - `GET /api/conversations/shared`
   - Same access. The user's open links: `{ items: [{ conversationId, upToMessageId, lastQuestion, title, url, updatedAt }] }`, newest copy first.
+- `GET /api/share/[token]` (0.12.185; contract in `docs/MOBILE.md`)
+  - Public. The same copy as the page `/share/[token]`, for the apps: `{ title, updatedAt, messages: [{ id, role, content, sourcesJson }] }`,
+    where `[n]` is the n-th source. `private, no-store` and `noindex`; `404` in the same cases as the page.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
