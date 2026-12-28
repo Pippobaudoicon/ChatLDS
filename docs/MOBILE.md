@@ -89,7 +89,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   returns `{ messageId, followUps: string[] }` (suggested next questions for the
   latest answer), also stored as `details.followUps` on that message in
   GET `/api/conversations/[id]`. Both are additive; ignoring them is fine.
-- **Share chat** (0.12.183) — not used by the apps yet. Bearer auth, no body; guests get `401` (offer sign-up), someone
+- **Share chat** (0.12.183) — not used by the apps yet. Bearer auth; guests get `401` (offer sign-up), someone
   else's chat `404`. Every method of `/api/conversations/[id]/share` answers with the state it leaves:
   `{ "title": "…", "shared": { "url", "title", "updatedAt" } | null }`. The outer `title` is the chat's title now, the one that
   would be published; the inner one is the published one.
@@ -98,11 +98,19 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
     without an account, shows `title` and asks to check for personal things. If already shared, it refreshes the copy.
   - **PUT** is "Update": publishes the chat as it is now, same `url`. `shared: null` means it was closed elsewhere, and stays closed.
   - **DELETE** closes the link at once. A later POST gives a different `url`.
+  - **Up to an answer**: `?upTo=<answer id>` on all four methods is another link, with the chat from the start through that
+    answer. Use it for the share icon under an answer, in place of sending its text, with a window that says it stops there.
+    The id is the message's `id`, or the stream's message id for an answer just received. One link for each answer,
+    independent of the others and of the whole chat's: GET finds the one already made, PUT never goes past the answer, DELETE
+    closes only that one. A regenerated answer keeps its link. `404` also if the id isn't an answer of this chat.
+  - POST and PUT body, optional: `{ "versions": { "<answer id>": 0 } }`, the index in `versionsJson` of the version on screen, for
+    each answer that has more than one. The text comes from the server. Without it, or for an answer left out: the latest.
   - POST and PUT: `409` while an answer is being written or if there is none yet, `429` over 60 an hour.
   - **GET `/api/conversations/shared`** lists the open links, newest copy first:
-    `{ "items": [{ "conversationId", "title", "url", "updatedAt" }] }`. Delete one with DELETE on its conversation.
-  - Send `url` through the system share sheet, as it is. The apps' share icon under an answer is another thing: it
-    sends that answer's text. Name this one "Share chat" and keep it with the chat's own actions.
+    `{ "items": [{ "conversationId", "upToMessageId", "lastQuestion", "title", "url", "updatedAt" }] }`. `upToMessageId` is a number, or
+    null for the whole chat; say which one it is ("Up to the answer to “lastQuestion”"; `lastQuestion` can be null).
+    Delete one with DELETE on its conversation, plus `?upTo=<upToMessageId>` unless that is null.
+  - Send `url` through the system share sheet, as it is. "Share chat" for the whole chat stays with the chat's own actions.
   - `/share/…` pages are for the browser: don't add the path to the app links.
 - **GET `/api/sources`** (0.12.102) — public, no auth, cached 5 min:
   `{ "standard": [...ALL_SOURCES], "super": [...SUPER_SOURCES] }` (ids only, display

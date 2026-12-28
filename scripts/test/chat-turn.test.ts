@@ -45,6 +45,10 @@ const stored = [
   { id: 3, role: "user", content: "q2" },
   { id: 4, role: "assistant", content: "a2" },
 ];
+check(
+  "regenerate targets an earlier answer of this session by its stream id",
+  findRegenerateTarget(stored.map((m) => ({ ...m, streamId: m.id === 2 ? "s1" : null })), "s1")?.id === 2
+);
 check("regenerate targets the named assistant message", findRegenerateTarget(stored, "2")?.id === 2);
 check("regenerate accepts a numeric message id", findRegenerateTarget(stored, 2)?.id === 2);
 check("regenerate falls back to the latest assistant for a user id", findRegenerateTarget(stored, 3)?.id === 4);

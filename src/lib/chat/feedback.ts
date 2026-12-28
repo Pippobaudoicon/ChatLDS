@@ -6,7 +6,8 @@ import type { feedbackRequestSchema } from "@/lib/api/validation";
 import { recordFeedbackMemory } from "@/lib/memory/conversation-memory";
 import { safeError } from "@/lib/safe-error";
 
-const hasStreamId = (streamMessageId: string) =>
+/** The answer the browser knows by its stream's id. */
+export const hasStreamId = (streamMessageId: string) =>
   sql`${messages.detailsJson}->>'streamMessageId' = ${streamMessageId}`;
 
 /** The stored answer's id, as a subquery: at most one row, so it never fails the statement around it. */

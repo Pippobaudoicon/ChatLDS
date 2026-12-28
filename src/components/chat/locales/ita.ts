@@ -527,6 +527,16 @@ export const ita = {
     remove: "Elimina il link di «{title}»",
     notReady: "Non c'è ancora una risposta completa da condividere. Riprova quando la risposta è finita.",
     error: "Qualcosa è andato storto. Riprova.",
+    wholeChat: "Chat intera",
+    upToAnswer: "Fino alla risposta a «{question}»",
+    // The same window, opened from under an answer.
+    upTo: {
+      button: "Condividi fino a questa risposta",
+      warning: "Chiunque abbia il link può leggere la chat dall'inizio fino a questa risposta compresa, senza account, e il titolo si vede nell'anteprima del link. Quello che viene dopo resta privato.",
+      sharedTitle: "Condivisa fino a questa risposta",
+      sharedInfo: "Chiunque abbia il link può leggere la chat com'era il {date}, dall'inizio fino a questa risposta. Quello che viene dopo non si vede.",
+      updateHint: "Aggiorna pubblica la chat com'è adesso, sempre fino a questa risposta, con il titolo «{title}».",
+    },
     page: {
       label: "Chat condivisa",
       description: "Una chat condivisa da ChatLDS, assistente AI indipendente per domande sulla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni.",

@@ -2,7 +2,7 @@ import type { ChatProgressData, MessageDetails, RetrievalToolEvent } from "@/lib
 
 // Pure helpers for one POST /api/chat turn. Tested by `test:chat-turn`.
 
-type StoredTurnMessage = { id: number; role: string; content: string };
+type StoredTurnMessage = { id: number; role: string; content: string; streamId?: string | null };
 
 /** Distinct tool names called across the model steps, in first-call order. */
 export function getToolNames(
@@ -23,7 +23,7 @@ export function getToolNames(
 
 /**
  * The assistant message a regenerate request targets: `messageId` when it names
- * a stored assistant message, else the latest assistant message.
+ * a stored assistant message, by its id or its stream's, else the latest assistant message.
  */
 export function findRegenerateTarget<T extends StoredTurnMessage>(
   storedMessages: T[],
@@ -37,6 +37,8 @@ export function findRegenerateTarget<T extends StoredTurnMessage>(
       );
       if (target) return target;
     }
+    const streamed = storedMessages.find((msg) => msg.streamId === messageId && msg.role === "assistant");
+    if (streamed) return streamed;
   }
   return [...storedMessages].reverse().find((msg) => msg.role === "assistant") ?? null;
 }

@@ -526,6 +526,16 @@ export const spa = {
     remove: "Eliminar el enlace de «{title}»",
     notReady: "Todavía no hay una respuesta completa para compartir. Inténtalo cuando termine la respuesta.",
     error: "Algo salió mal. Inténtalo de nuevo.",
+    wholeChat: "Chat completo",
+    upToAnswer: "Hasta la respuesta a «{question}»",
+    // The same window, opened from under an answer.
+    upTo: {
+      button: "Compartir hasta esta respuesta",
+      warning: "Cualquiera que tenga el enlace puede leer el chat desde el principio hasta esta respuesta incluida, sin cuenta, y el título se ve en la vista previa del enlace. Lo que viene después sigue siendo privado.",
+      sharedTitle: "Compartido hasta esta respuesta",
+      sharedInfo: "Cualquiera que tenga el enlace puede leer el chat tal como estaba el {date}, desde el principio hasta esta respuesta. Lo que viene después no se ve.",
+      updateHint: "Actualizar publica el chat tal como está ahora, siempre hasta esta respuesta, con el título «{title}».",
+    },
     page: {
       label: "Chat compartido",
       description: "Un chat compartido desde ChatLDS, asistente de IA independiente para preguntas sobre La Iglesia de Jesucristo de los Santos de los Últimos Días.",

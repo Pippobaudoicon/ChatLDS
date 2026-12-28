@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
-import { uuidSchema } from "@/lib/api/validation";
+import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { badRequestFromZod, shareRequestSchema, uuidSchema } from "@/lib/api/validation";
+import { authUsers } from "@/lib/auth/schema";
 import { getAuth } from "@/lib/auth/server";
 import { isImpersonated } from "@/lib/auth/user";
+import { hasStreamId } from "@/lib/chat/feedback";
 import { limitRoute } from "@/lib/chat/rate-limit";
 import { getDb } from "@/lib/db";
 import { conversations, messages, sharedChats } from "@/lib/db/schema";
@@ -20,8 +22,7 @@ export function toSharedMessages(stored: StoredMessage[]): SharedMessage[] {
     .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
     .map((m) => {
       if (m.role === "user") return { role: "user", text: m.content, sources: [] };
-      // A regenerated answer keeps the sources the browser sent back: only web links go out.
-      const chunks = (m.sourcesJson ?? []).map((s) => ({ ...s, url: s.url?.startsWith("https://") ? s.url : undefined }));
+      const chunks = (m.sourcesJson ?? []).map((s) => ({ ...s, url: churchUrl(s.url) }));
       const { ordered, cited } = splitCitedSources(chunks, m.content);
       return {
         role: "assistant",
@@ -29,6 +30,15 @@ export function toSharedMessages(stored: StoredMessage[]): SharedMessage[] {
         sources: ordered.slice(0, cited).map(({ chunk, index }) => toSharedSource(chunk, index + 1)),
       };
     });
+}
+
+/** A regenerated answer keeps the sources the browser sent back: only the Church's site is linked. */
+function churchUrl(url = "") {
+  if (!URL.canParse(url)) return undefined;
+  const { origin, pathname, search, hash } = new URL(url);
+  if (origin !== "https://www.churchofjesuschrist.org") return undefined;
+  // It goes inside a Markdown link, which a bracket would close.
+  return `${origin}${pathname}${search}${hash}`.replaceAll("(", "%28").replaceAll(")", "%29");
 }
 
 function toSharedSource(chunk: SourceChunk, n: number): SharedMessage["sources"][number] {
@@ -45,6 +55,8 @@ const shareUrl = (token: string) => `${SITE_URL}/share/${token}`;
  * The owner's side of a shared chat (/api/conversations/[id]/share). GET reads, POST shares,
  * PUT refreshes the copy, DELETE closes the link; every one answers with the state it leaves.
  * PUT never shares again a chat that was closed from another device.
+ * `?upTo=<answer id>` is another link, whose copy always ends with that answer. A regenerated
+ * answer is the same row, so the link follows it.
  */
 export async function shareResponse(req: Request, userId: string, id: string, auth = getAuth()) {
   // An admin in "enter as user" must not publish, or close, someone else's chat.
@@ -59,33 +71,72 @@ export async function shareResponse(req: Request, userId: string, id: string, au
   if (!convo) return new Response("Not Found", { status: 404 });
 
   const title = convo.title || "ChatLDS";
-  const ofChat = eq(sharedChats.conversationId, id);
+  const upTo = new URL(req.url).searchParams.get("upTo");
+  let upToMessageId: number | null = null;
+  if (upTo !== null) {
+    const [answer] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, id),
+          eq(messages.role, "assistant"),
+          or(sql`${messages.id}::text = ${upTo}`, hasStreamId(upTo))
+        )
+      );
+    if (!answer) return new Response("Not Found", { status: 404 });
+    upToMessageId = answer.id;
+  }
+  const thisLink =
+    upToMessageId === null
+      ? and(eq(sharedChats.conversationId, id), isNull(sharedChats.upToMessageId))
+      : eq(sharedChats.upToMessageId, upToMessageId);
   const row = { token: sharedChats.token, title: sharedChats.title, updatedAt: sharedChats.updatedAt };
   let shared: { token: string; title: string; updatedAt: Date } | undefined;
 
   if (req.method === "GET") {
-    [shared] = await db.select(row).from(sharedChats).where(ofChat);
+    [shared] = await db.select(row).from(sharedChats).where(thisLink);
   } else if (req.method === "DELETE") {
-    await db.delete(sharedChats).where(ofChat);
+    await db.delete(sharedChats).where(thisLink);
   } else {
     const limited = await limitRoute(req, userId, "share", { user: 60 });
     if (limited) return limited;
+    const body = shareRequestSchema.safeParse(await req.json().catch(() => ({})));
+    if (!body.success) return badRequestFromZod(body.error);
+    const { versions } = body.data;
     const stored = await db
-      .select({ role: messages.role, content: messages.content, sourcesJson: messages.sourcesJson })
+      .select({
+        id: messages.id,
+        role: messages.role,
+        content: messages.content,
+        sourcesJson: messages.sourcesJson,
+        versionsJson: messages.versionsJson,
+        streamId: sql<string | null>`${messages.detailsJson}->>'streamMessageId'`,
+      })
       .from(messages)
       .where(eq(messages.conversationId, id))
       .orderBy(asc(messages.createdAt), asc(messages.id));
-    const copy = { title, messages: toSharedMessages(stored), updatedAt: new Date() };
+    // Without the answer it stops at, nothing: never the messages after it.
+    const end = upToMessageId === null ? stored.length : stored.findIndex((m) => m.id === upToMessageId) + 1;
+    const shown = stored.slice(0, end).map((m) => {
+      const version = m.versionsJson?.[versions[m.id] ?? versions[m.streamId ?? ""]];
+      return version ? { ...m, content: version.text, sourcesJson: version.sources } : m;
+    });
+    const copy = { title, messages: toSharedMessages(shown), updatedAt: new Date() };
     if (convo.status === "streaming" || !copy.messages.some((m) => m.role === "assistant")) {
       return Response.json({ error: "answer_not_ready" }, { status: 409 });
     }
     [shared] = await (
       req.method === "PUT"
-        ? db.update(sharedChats).set(copy).where(ofChat).returning(row).execute()
+        ? db.update(sharedChats).set(copy).where(thisLink).returning(row).execute()
         : db
             .insert(sharedChats)
-            .values({ token: randomBytes(16).toString("base64url"), conversationId: id, ...copy })
-            .onConflictDoUpdate({ target: sharedChats.conversationId, set: copy })
+            .values({ token: randomBytes(16).toString("base64url"), conversationId: id, upToMessageId, ...copy })
+            .onConflictDoUpdate(
+              upToMessageId === null
+                ? { target: sharedChats.conversationId, targetWhere: isNull(sharedChats.upToMessageId), set: copy }
+                : { target: sharedChats.upToMessageId, set: copy }
+            )
             .returning(row)
             .execute()
     ).catch((error) => {
@@ -110,6 +161,9 @@ export async function sharedChatsResponse(req: Request, userId: string, auth = g
   const rows = await getDb()
     .select({
       conversationId: sharedChats.conversationId,
+      upToMessageId: sharedChats.upToMessageId,
+      // The question before the last answer: it tells the links of one chat apart.
+      lastQuestion: sql<string | null>`left(${sharedChats.messages}->-2->>'text', 200)`,
       token: sharedChats.token,
       title: sharedChats.title,
       updatedAt: sharedChats.updatedAt,
@@ -124,12 +178,21 @@ export async function sharedChatsResponse(req: Request, userId: string, auth = g
   );
 }
 
-/** What the public page may know of a shared chat. Null for an unknown, closed or malformed code. */
+/** What the public page may know of a shared chat. Null for an unknown, closed or malformed code, or a banned owner. */
 export async function getSharedChat(token: string) {
   if (!/^[\w-]{22}$/.test(token)) return null;
   const [chat] = await getDb()
     .select({ title: sharedChats.title, messages: sharedChats.messages })
     .from(sharedChats)
-    .where(eq(sharedChats.token, token));
+    .innerJoin(conversations, eq(conversations.id, sharedChats.conversationId))
+    .leftJoin(
+      authUsers,
+      and(
+        eq(authUsers.id, conversations.clerkUserId),
+        authUsers.banned,
+        or(isNull(authUsers.banExpires), gt(authUsers.banExpires, new Date()))
+      )
+    )
+    .where(and(eq(sharedChats.token, token), isNull(authUsers.id)));
   return chat ?? null;
 }

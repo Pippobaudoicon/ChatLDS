@@ -146,9 +146,10 @@ export default function PrivacyPolicyPage() {
             <h3 className={H3}>Shared chats</h3>
             <p className={P}>
               Your chats are private unless you share one. With an account you
-              can create a public link to one of your chats, after a window that
-              shows what will happen. We then store a copy of the chat as it is
-              at that moment: its title, your questions, the answers, and the
+              can create a public link to one of your chats, whole or up to an
+              answer you choose, after a window that shows what will happen. We
+              then store a copy of the chat as it is at that moment, up to that
+              answer if you chose one: its title, your questions, the answers, and the
               sources they cite. Your name, email address, memory, ratings, and
               technical details are not part of it, but anything personal
               written in the title or in the messages is.

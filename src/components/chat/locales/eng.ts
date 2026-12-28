@@ -527,6 +527,16 @@ export const eng = {
     remove: "Delete the link of “{title}”",
     notReady: "There is no complete answer to share yet. Try again when the answer is finished.",
     error: "Something went wrong. Try again.",
+    wholeChat: "Whole chat",
+    upToAnswer: "Up to the answer to “{question}”",
+    // The same window, opened from under an answer.
+    upTo: {
+      button: "Share up to this answer",
+      warning: "Anyone with the link can read the chat from the start through this answer, without an account, and the title shows in the link's preview. Whatever comes after stays private.",
+      sharedTitle: "Shared up to this answer",
+      sharedInfo: "Anyone with the link can read the chat as it was on {date}, from the start through this answer. Whatever comes after doesn't show.",
+      updateHint: "Update publishes the chat as it is now, still up to this answer, with the title “{title}”.",
+    },
     page: {
       label: "Shared chat",
       description: "A chat shared from ChatLDS, an independent AI assistant for questions about The Church of Jesus Christ of Latter-day Saints.",

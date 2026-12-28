@@ -48,6 +48,7 @@ export function useMessageVersions({
     | {
         previousVersion: AssistantVersion;
         previousMessages: UIMessage[];
+        previousVersions: AssistantVersion[] | undefined;
       }
     | null
   >(null);
@@ -67,11 +68,16 @@ export function useMessageVersions({
     setSelectedVersionIndex((prev) => ({ ...prev, [messageId]: index }));
   }, []);
 
+  // The new answer has another id: its versions come from the one it replaces.
   const beginRegeneration = useCallback(
-    (previousVersion: AssistantVersion, previousMessages: UIMessage[]) => {
-      pendingRegenerationRef.current = { previousVersion, previousMessages };
+    (messageId: string, previousVersion: AssistantVersion, previousMessages: UIMessage[]) => {
+      pendingRegenerationRef.current = {
+        previousVersion,
+        previousMessages,
+        previousVersions: messageVersions[messageId] ?? storedVersionsByPosition[messageId],
+      };
     },
-    []
+    [messageVersions, storedVersionsByPosition]
   );
 
   /** Every message on screen was replaced: take the versions stored with the new ones. */
@@ -112,7 +118,7 @@ export function useMessageVersions({
     let nextLength = 0;
     setMessageVersions((prev) => {
       const versions = withRegeneratedVersion(
-        prev[messageId] ?? storedVersionsByPosition[messageId],
+        pending.previousVersions,
         pending.previousVersion,
         { text: newText, sources: newSources }
       );
@@ -122,7 +128,7 @@ export function useMessageVersions({
     setSelectedVersionIndex((prev) => {
       return { ...prev, [messageId]: Math.max(nextLength - 1, 0) };
     });
-  }, [isStreaming, messages, setMessages, storedVersionsByPosition]);
+  }, [isStreaming, messages, setMessages]);
 
   return {
     versionsFor,

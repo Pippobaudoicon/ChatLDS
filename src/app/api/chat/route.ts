@@ -12,7 +12,7 @@ import {
   toUIMessageStream,
   ToolChoiceViolationError,
 } from "ai";
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and, asc, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { conversations, messages, type Conversation } from "@/lib/db/schema";
 import {
@@ -238,6 +238,7 @@ export async function POST(req: Request) {
     content: string;
     sourcesJson: SourceChunk[] | null;
     versionsJson: AssistantVersion[] | null;
+    streamId: string | null;
   };
 
   // Reject an empty new-chat question before doing any work or writes.
@@ -285,6 +286,7 @@ export async function POST(req: Request) {
               content: messages.content,
               sourcesJson: messages.sourcesJson,
               versionsJson: messages.versionsJson,
+              streamId: sql<string | null>`${messages.detailsJson}->>'streamMessageId'`,
             })
             .from(messages)
             .where(eq(messages.conversationId, ownedConversation.id))

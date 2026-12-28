@@ -57,15 +57,17 @@ Read this first before deep code exploration.
   and safe-area-aware layout.
 - Overscroll is locked on the vertical axis only (`overscroll-behavior-y`, `globals.css` and `AppShell.tsx`): no
   pull-to-refresh or bounce, and the browser keeps horizontal overscroll for the trackpad back/forward swipe.
-- Share chat (0.12.183): the top bar of an open chat has "Share" (`src/components/chat/ShareChat.tsx`, a Base UI Drawer:
+- Share chat (0.12.183): the top bar of an open chat has "Share", and each answer a share button for the chat up to there: both open
+  the one window mounted by `ChatInterface` (`src/components/chat/ShareChat.tsx`, a Base UI Drawer with a handle:
   bottom sheet on phones, centered window from `md`), laid out like ChatGPT's. Nothing is published before "Create link". The
   link opens `/share/[token]` (`src/app/share/[token]/page.tsx`), a read-only page outside the app shell with a copy of
   the chat as it was: a stored copy, not a live view, so later, edited or regenerated messages show only after "Update". Server
   logic and the list of public fields: `src/lib/chat/share.ts`. Guests can't share (whoever loses the cookie could never close
   the link) and an impersonated session gets 403. The page is `noindex` but not in `robots.ts`' disallow list: crawlers must be able to
   read the tag, and preview bots the title. Unknown, closed and malformed codes get the same 404. `src/proxy.ts`
-  skips `/share/`, so the code never goes through Clerk's redirects. The answers' own share icon exists only in the apps
-  and sends that answer's text, no link. Test: `pnpm run test:share-chat`.
+  skips `/share/`, so the code never goes through Clerk's redirects. A link up to an answer is separate from the whole chat's and
+  its copy always ends there, "Update" included; a regenerated answer is the same row, so the link follows it. The browser says
+  which version of each answer is on screen (its number, never its text). A banned owner's links are 404. Test: `pnpm run test:share-chat`.
 - Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
   chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
   previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview
@@ -333,7 +335,7 @@ Read this first before deep code exploration.
   Both pages offer "Continue as a guest" (`/chat`). Sign-out goes to
   `/sign-in?signed_out=1`. `/` has no page; `next.config.ts` redirects it to `/chat`.
 - `/account`: name, change or set the password (through an emailed code), sign out the
-  other devices, the open links of shared chats (`SharedLinks.tsx`: title, date, open, delete), link to account deletion.
+  other devices, the open links of shared chats (`SharedLinks.tsx`: title, whole chat or up to which answer, date, open, delete), link to account deletion.
 - The sidebar account row always shows the confirmed subscription tier beside
   the account avatar: a gold Pro badge or a neutral, explicit Free badge. The
   account, plan, language, memory, and billing controls remain on one line
@@ -621,8 +623,10 @@ Read this first before deep code exploration.
   - Signed-in owner only: guests `401`, impersonated sessions `403`, anyone else's or a malformed id `404`.
   - Read, share (or refresh), refresh only if still shared, close. Every one answers
     `{ title, shared: { url, title, updatedAt } | null }`; `409` while an answer is being written or if there is none.
+  - `?upTo=<answer id>`: the link that stops at that answer, `404` if it isn't an answer of this chat. Without it, the whole chat's.
+  - `POST` and `PUT` body, optional: `{ versions: { [answer id]: index } }`, the versions to publish; the latest for the others.
 - `GET /api/conversations/shared`
-  - Same access. The user's open links: `{ items: [{ conversationId, title, url, updatedAt }] }`, newest copy first.
+  - Same access. The user's open links: `{ items: [{ conversationId, upToMessageId, lastQuestion, title, url, updatedAt }] }`, newest copy first.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
@@ -697,9 +701,10 @@ Read this first before deep code exploration.
     `withoutNotifyToken()`; the admin reader has no grant on it.
 - `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027: the 2026 Old Testament Christmas week, then the 2027 New Testament; apply before deploying)
   - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
-- `rag_shared_chats` (migration `0023_shared_chats.sql`; apply before deploying)
-  - The public copy of a shared chat, one per conversation: `token` (primary key, 128 random bits, the code in the link),
-    `conversation_id` (unique, deleted with the conversation, and so with the account), `title`, `messages` (jsonb
+- `rag_shared_chats` (migrations `0023_shared_chats.sql` and `0024_shared_chats_up_to_answer.sql`; apply before deploying)
+  - The public copies of shared chats, one for the whole chat and one for each answer it was shared up to: `token` (primary key, 128 random bits, the code in the link),
+    `conversation_id` (deleted with the conversation, and so with the account), `up_to_message_id` (unique; the answer the copy
+    ends with, deleted with it; null for the whole chat, one per conversation by a partial index), `title`, `messages` (jsonb
     `SharedMessage[]`: role, text, cited sources), `updated_at`. No row: not shared. `admin_reader` has no grant on it.
 - `guardrails` (migration `0022_guardrails.sql`; before or after deploying: without it the rules in the code hold)
   - What the owner changed or added in the admin app: `id` (primary key, of a rule in the code or of an added one), `title`

@@ -15,12 +15,13 @@ interface Props {
   params: Promise<{ token: string }>;
 }
 
-const sharedChat = cache(async ({ params }: Props) => (await getSharedChat((await params).token)) ?? notFound());
+// By token: the title and the page ask in the same request, and it is read once.
+const sharedChat = cache(async (token: string) => (await getSharedChat(token)) ?? notFound());
 
 // Never indexed, and robots.txt must not block it: a crawler has to read this tag, and the bots
 // that make link previews have to read the title.
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { title } = await sharedChat(props);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { title } = await sharedChat((await params).token);
   const { description } = UI_TEXT[await deviceLanguage()].share.page;
   return {
     title,
@@ -31,12 +32,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 // The public, read-only copy of a chat. It knows only what the copy holds (toSharedMessages).
-export default async function SharedChatPage(props: Props) {
-  const { title, messages } = await sharedChat(props);
+export default async function SharedChatPage({ params }: Props) {
+  const { title, messages } = await sharedChat((await params).token);
   const language = await deviceLanguage();
   const { app, chat, share } = UI_TEXT[language];
+  // No prefetch: /chat gives its visitors the guest cookie, and a reader must not get one.
   const tryIt = (
-    <Button size="lg" className="px-4" render={<Link href="/chat" />} nativeButton={false}>
+    <Button size="lg" className="px-4" render={<Link href="/chat" prefetch={false} />} nativeButton={false}>
       {share.page.tryIt}
     </Button>
   );
@@ -46,7 +48,7 @@ export default async function SharedChatPage(props: Props) {
     <div className="h-dvh overflow-y-auto">
       <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
-          <Link href="/chat" className="flex items-center gap-2 rounded-lg">
+          <Link href="/chat" prefetch={false} className="flex items-center gap-2 rounded-lg">
             <Image src="/icons/logo-mark-white.png" alt="" width={28} height={28} unoptimized />
             <span className="font-brand text-lg font-semibold tracking-[-0.025em]">ChatLDS</span>
           </Link>

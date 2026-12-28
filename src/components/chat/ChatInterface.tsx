@@ -26,6 +26,7 @@ import { VoiceChat } from "./VoiceChat";
 import { REALTIME_VOICE_ENABLED } from "@/lib/realtime/config";
 import { EmptyGreeting, EmptySuggestions } from "./EmptyState";
 import { ChatMessage } from "./ChatMessage";
+import { ShareChat } from "./ShareChat";
 import {
   AssistantActivityIndicator,
   getPlainText,
@@ -642,7 +643,7 @@ export function ChatInterface({
       setPersistedGenerationStatus("streaming");
       setChatProgress({ phase: "queued", conversationId: convId });
 
-      beginRegeneration({ text: currentText, sources: fixedChunks }, messages);
+      beginRegeneration(messageId, { text: currentText, sources: fixedChunks }, messages);
 
       await regenerate({
         messageId,
@@ -809,6 +810,15 @@ export function ChatInterface({
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {resolvedConversationId && (
+        <ShareChat
+          conversationId={resolvedConversationId}
+          versions={Object.fromEntries(
+            messages.filter((m) => m.role === "assistant").map((m) => [m.id, activeVersionIndexFor(m.id)])
+          )}
+          language={language}
+        />
+      )}
       {shouldShowUsageWarning && chatUsage && (
         <ChatUsageBanner chatUsage={chatUsage} isGuest={isGuest} text={text} />
       )}
@@ -834,6 +844,7 @@ export function ChatInterface({
                     messageIndex === shownMessages.length - 1 && message.role === "assistant"
                   }
                   language={language}
+                  isGuest={isGuest}
                   isStreaming={isStreaming}
                   status={status}
                   chatProgress={chatProgress}

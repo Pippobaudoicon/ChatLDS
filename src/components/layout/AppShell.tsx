@@ -1,11 +1,11 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { LoaderCircleIcon, PanelLeftIcon, SquarePenIcon } from "lucide-react";
+import { LoaderCircleIcon, PanelLeftIcon, ShareIcon, SquarePenIcon } from "lucide-react";
 import { useUser } from "@/lib/auth/client";
 import { usePathname, useRouter } from "next/navigation";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
-import { ShareChat } from "@/components/chat/ShareChat";
+import { ShareTrigger } from "@/components/chat/ShareChat";
 import { LanguageProvider } from "@/components/chat/language-context";
 import { LanguageToggle } from "@/components/chat/LanguageToggle";
 import { useLanguage } from "@/components/chat/language-context";
@@ -257,12 +257,19 @@ function AppShellContent({ children }: AppShellProps) {
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {conversationId && (
-              <ShareChat
-                key={conversationId}
-                conversationId={conversationId}
-                isGuest={isSignedOut}
-                language={language}
-              />
+              // On a phone it would push "Log in" off the screen: guests have the one under each answer.
+              <div className={isSignedOut ? "max-md:hidden" : undefined}>
+                <ShareTrigger isGuest={isSignedOut} language={language}>
+                  <button
+                    type="button"
+                    aria-label={text.share.button}
+                    className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:px-2.5"
+                  >
+                    <ShareIcon className="h-[18px] w-[18px]" />
+                    <span className="hidden md:inline">{text.share.short}</span>
+                  </button>
+                </ShareTrigger>
+              </div>
             )}
             <LanguageToggle />
             {/* Sign up lives in the chat guest banner; the top bar keeps only

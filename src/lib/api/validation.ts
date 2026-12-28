@@ -89,6 +89,12 @@ export const createConversationSchema = z.object({
   initialMessage: z.string().trim().min(1).max(MAX_QUESTION_CHARS).optional(),
 });
 
+// POST and PUT /api/conversations/[id]/share — which version of each answer is on the owner's screen,
+// by message id (or stream id). The text always comes from the database.
+export const shareRequestSchema = z.object({
+  versions: z.record(z.string(), z.number().int().min(0)).default({}),
+});
+
 // PATCH /api/conversations/[id] — rename and/or change the per-conversation
 // response-style override. At least one field must be present.
 export const updateConversationSchema = z

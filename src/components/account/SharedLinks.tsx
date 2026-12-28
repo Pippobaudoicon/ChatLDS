@@ -7,7 +7,15 @@ import { useLanguage } from "@/components/chat/language-context";
 import { Button } from "@/components/ui/button";
 import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 
-type SharedLink = { conversationId: string; title: string; url: string; updatedAt: string };
+type SharedLink = {
+  conversationId: string;
+  /** The answer it stops at; null for the whole chat. */
+  upToMessageId: number | null;
+  lastQuestion: string | null;
+  title: string;
+  url: string;
+  updatedAt: string;
+};
 
 /** The user's open links: title, date, open, delete. */
 export function SharedLinks({ className }: { className: string }) {
@@ -30,13 +38,14 @@ export function SharedLinks({ className }: { className: string }) {
       });
   }, [t]);
 
-  async function remove(id: string) {
+  async function remove({ conversationId, upToMessageId, url }: SharedLink) {
     setBusy(true);
-    const response = await fetch(`/api/conversations/${id}/share`, { method: "DELETE" }).catch(() => null);
+    const upTo = upToMessageId === null ? "" : `?upTo=${upToMessageId}`;
+    const response = await fetch(`/api/conversations/${conversationId}/share${upTo}`, { method: "DELETE" }).catch(() => null);
     setBusy(false);
     // Not found: the chat was deleted meanwhile, and its link with it.
     const gone = response?.ok || response?.status === 404;
-    if (gone) setLinks((current) => current!.filter((link) => link.conversationId !== id));
+    if (gone) setLinks((current) => current!.filter((link) => link.url !== url));
     setMessage(gone ? t.stopped : t.error);
   }
 
@@ -48,33 +57,41 @@ export function SharedLinks({ className }: { className: string }) {
       </p>
       {!!links?.length && (
         <ul className="divide-y divide-border/60">
-          {links.map(({ conversationId, title, url, updatedAt }) => (
-            <li key={conversationId} className="flex items-center gap-3 py-2 text-sm">
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener"
-                className="flex min-w-0 flex-1 items-center gap-2 py-1 underline-offset-4 hover:underline"
-              >
-                <Link2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">{title}</span>
-              </a>
-              <time dateTime={updatedAt} className="shrink-0 text-xs text-muted-foreground">
-                {new Date(updatedAt).toLocaleDateString(UI_LANGUAGE_BCP47[language], { dateStyle: "medium" })}
-              </time>
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                disabled={busy}
-                focusableWhenDisabled
-                aria-label={formatText(t.remove, { title })}
-                title={formatText(t.remove, { title })}
-                onClick={() => void remove(conversationId)}
-              >
-                <Trash2Icon />
-              </Button>
-            </li>
-          ))}
+          {links.map((link) => {
+            const { upToMessageId, lastQuestion, title, url, updatedAt } = link;
+            const part = upToMessageId === null ? t.wholeChat : formatText(t.upToAnswer, { question: lastQuestion ?? "" });
+            const removeLabel = `${formatText(t.remove, { title })}: ${part}`;
+            return (
+              <li key={url} className="flex items-center gap-3 py-2 text-sm">
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener"
+                  className="flex min-w-0 flex-1 items-center gap-2 py-1 underline-offset-4 hover:underline"
+                >
+                  <Link2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block truncate">{title}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{part}</span>
+                  </span>
+                </a>
+                <time dateTime={updatedAt} className="shrink-0 text-xs text-muted-foreground">
+                  {new Date(updatedAt).toLocaleDateString(UI_LANGUAGE_BCP47[language], { dateStyle: "medium" })}
+                </time>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  disabled={busy}
+                  focusableWhenDisabled
+                  aria-label={removeLabel}
+                  title={removeLabel}
+                  onClick={() => void remove(link)}
+                >
+                  <Trash2Icon />
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       )}
       <p role="status" className="text-sm text-muted-foreground">
