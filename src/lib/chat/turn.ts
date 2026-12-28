@@ -2,7 +2,7 @@ import type { ChatProgressData, MessageDetails, RetrievalToolEvent } from "@/lib
 
 // Pure helpers for one POST /api/chat turn. Tested by `test:chat-turn`.
 
-type StoredTurnMessage = { id: number; role: string; content: string };
+type StoredTurnMessage = { id: number; role: string; content: string; streamId?: string | null };
 
 /** Distinct tool names called across the model steps, in first-call order. */
 export function getToolNames(
@@ -22,23 +22,18 @@ export function getToolNames(
 }
 
 /**
- * The assistant message a regenerate request targets: `messageId` when it names
- * a stored assistant message, else the latest assistant message.
+ * The assistant message a regenerate request targets, by its id or its stream's. Null if it
+ * was regenerated or deleted meanwhile: never another answer in its place.
  */
 export function findRegenerateTarget<T extends StoredTurnMessage>(
   storedMessages: T[],
-  messageId: string | number | undefined
+  messageId: string | number
 ): T | null {
-  if (messageId) {
-    const numericMessageId = Number(messageId);
-    if (!Number.isNaN(numericMessageId)) {
-      const target = storedMessages.find(
-        (msg) => msg.id === numericMessageId && msg.role === "assistant"
-      );
-      if (target) return target;
-    }
-  }
-  return [...storedMessages].reverse().find((msg) => msg.role === "assistant") ?? null;
+  return (
+    storedMessages.find(
+      (msg) => msg.role === "assistant" && (String(msg.id) === String(messageId) || msg.streamId === messageId)
+    ) ?? null
+  );
 }
 
 /** Index of the user message that the stored message `targetId` answers, or -1. */

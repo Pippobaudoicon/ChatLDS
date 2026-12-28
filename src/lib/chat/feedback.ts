@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { conversations, messageFeedback, messages } from "@/lib/db/schema";
@@ -6,8 +6,13 @@ import type { feedbackRequestSchema } from "@/lib/api/validation";
 import { recordFeedbackMemory } from "@/lib/memory/conversation-memory";
 import { safeError } from "@/lib/safe-error";
 
+/** The answer the browser knows by its stream's id. */
 const hasStreamId = (streamMessageId: string) =>
   sql`${messages.detailsJson}->>'streamMessageId' = ${streamMessageId}`;
+
+/** The answer with this id: the stored one or, for an answer of this session, its stream's. */
+export const isAnswer = (id: string) =>
+  and(eq(messages.role, "assistant"), or(sql`${messages.id}::text = ${id}`, hasStreamId(id)));
 
 /** The stored answer's id, as a subquery: at most one row, so it never fails the statement around it. */
 const storedAnswerId = (conversationId: string, streamMessageId: string) =>

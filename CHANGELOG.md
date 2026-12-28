@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.12.183
+
+- **Share chat.** The owner of a chat can create a public, read-only link to it from the top bar: a window says that
+  anyone with the link can read it, shows the title of the preview and asks to check for personal things; nothing is
+  published before "Create link". The link (`/share/<random code>`) shows a copy of the chat as it was: later or
+  regenerated messages wait for "Update". "Stop sharing" closes the link at once, a new one is always different, and
+  deleting the chat or the account deletes it. The account page lists the open links (title, date, open, delete).
+- **Share up to an answer.** The share button under each answer makes another link, from the start of the chat through
+  that answer. One link for each point of a chat, all independent: "Update" never goes past the answer, and the account
+  page says which link is the whole chat and which stops at an answer. A regenerated answer keeps its link.
+- The version of each answer on the owner's screen is the one published. The browser sends only its number. If the chat has
+  an answer that isn't on that screen (regenerated in another tab, or hidden after regenerating an earlier one), nothing is
+  published: `409 answer_not_on_screen`, and the browser reloads the chat and says so.
+- The public page holds only the title, questions, answers and cited sources, linked only to
+  `https://www.churchofjesuschrist.org`. Its preview shows the chat's title; it
+  is `noindex`, and has no session, analytics, service worker copy or model call. Normal chat links keep the generic preview.
+- Signed-in owners only: guests are asked to sign up, and "enter as user" sessions get 403. A banned owner's links are
+  404 until the ban ends.
+- Long chats no longer freeze the page when the Markdown plugins arrive (50 long answers on the shared page: from 11.7 s
+  to under 0.1 s). `message.tsx`, so the chat too.
+- Fixed: regenerating twice in one session lost count of the versions (2/2 instead of 3/3), and regenerating an earlier
+  answer of the same session overwrote the last one.
+- Fixed: a tab left behind regenerated the last answer instead of its own, or lost count of the versions. Now `POST /api/chat`
+  answers `409 answer_changed` before counting the request, and the browser reloads the chat and says so. The apps send the
+  stored id: nothing changes for them.
+- Fixed: after regenerating an earlier answer, a new question could show an old answer's text, and an answer with more
+  versions showed its old text until the new one was complete. Versions go by message id only, no longer by position.
+- Fixed: "Log in" was cut off for guests on screens under 360 px.
+- `GET/POST/PUT/DELETE /api/conversations/[id]/share` and `GET /api/conversations/shared`, for the apps too (`docs/MOBILE.md`).
+- **Migrations `0023_shared_chats.sql` and `0024_shared_chats_up_to_answer.sql` (only the new `rag_shared_chats`): apply before deploying.** Privacy policy dated December 28, 2026.
+
 ## 0.12.182
 
 - `GET /api/conversations/[id]`: an answer the user voted on now has `feedback` (`up`|`down`, their own latest vote),

@@ -138,6 +138,15 @@ export interface SourceChunk {
   citedInTalks?: Record<string, string[]>;
 }
 
+/** A message of a shared chat (/share/<token>): everything in it is public. */
+export interface SharedMessage {
+  role: "user" | "assistant";
+  /** Markdown, with the citations already turned into links. */
+  text: string;
+  /** Only the sources the answer cites. `n` is the number in the text. */
+  sources: { n: number; source: SourceType; title: string; detail: string; url?: string }[];
+}
+
 export interface AssistantVersion {
   text: string;
   sources: SourceChunk[];

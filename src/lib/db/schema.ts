@@ -1,3 +1,4 @@
+import { isNull } from "drizzle-orm";
 import { date, index, pgTable, primaryKey, serial, text, integer, timestamp, jsonb, uuid, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 import type { StudyWeek } from "@/lib/study-weeks";
 import type {
@@ -5,6 +6,7 @@ import type {
   ChatGenerationStatus,
   LessonLanguage,
   MessageDetails,
+  SharedMessage,
   SourceChunk,
   SourceType,
 } from "@/lib/types";
@@ -74,6 +76,27 @@ export const messages = pgTable("rag_messages", {
     table.createdAt
   ),
 ]);
+
+// A chat its owner made public at /share/<token>: a copy of what the page shows, so later messages
+// and edits stay private until the owner updates it. One for the whole chat (`up_to_message_id` null)
+// and one for each answer it was shared up to; deleting the row, the answer or the chat closes the link.
+export const sharedChats = pgTable(
+  "rag_shared_chats",
+  {
+    token: text("token").primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    // Never "set null": the link would become the whole chat's.
+    upToMessageId: integer("up_to_message_id")
+      .unique()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    messages: jsonb("messages").$type<SharedMessage[]>().notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("rag_shared_chats_whole_chat_unique").on(t.conversationId).where(isNull(t.upToMessageId))]
+);
 
 // User feedback events for assistant answers (thumbs up/down)
 export const messageFeedback = pgTable("rag_message_feedback", {

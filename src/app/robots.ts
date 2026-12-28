@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // "/" redirects to /chat, which stays crawlable; a conversation (/chat/<id>) is private.
+      // A shared chat (/share/<token>) stays crawlable too: its page says noindex, and preview bots read its title.
       disallow: ["/api/", "/chat/", "/search", "/memory", "/billing", "/account", "/two-factor"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

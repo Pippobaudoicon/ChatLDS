@@ -86,7 +86,7 @@ export function mergeRefreshedConversationFirstPage<T extends { id: string }>(
   ];
 }
 
-export type ChatErrorKind = "quota" | "busy" | "network" | "generic";
+export type ChatErrorKind = "quota" | "busy" | "changed" | "network" | "generic";
 
 /**
  * What a failed turn's error card says. HTTP errors carry the response body as
@@ -96,30 +96,10 @@ export type ChatErrorKind = "quota" | "busy" | "network" | "generic";
 export function chatErrorKind(error: Error | undefined, online: boolean): ChatErrorKind {
   const errorText = error?.message ?? "";
   if (/rate limit/i.test(errorText)) return "quota";
+  if (/answer_changed/.test(errorText)) return "changed";
   if (/already being generated/i.test(errorText)) return "busy";
   if (error && (!online || /failed to fetch|network/i.test(errorText))) return "network";
   return "generic";
-}
-
-/**
- * Stored versions for each assistant message, matched by position (the Nth
- * assistant message gets the Nth stored list). Covers assistant messages whose
- * client id differs from the stored row id, e.g. after a resumed stream.
- * Messages without stored versions are left out.
- */
-export function assistantVersionsByPosition(
-  messages: readonly { id: string; role: string }[],
-  storedAssistantVersions: readonly AssistantVersion[][]
-): Record<string, AssistantVersion[]> {
-  const versionsById: Record<string, AssistantVersion[]> = {};
-  let assistantIndex = 0;
-  for (const message of messages) {
-    if (message.role !== "assistant") continue;
-    const versions = storedAssistantVersions[assistantIndex] ?? [];
-    if (versions.length > 0) versionsById[message.id] = versions;
-    assistantIndex += 1;
-  }
-  return versionsById;
 }
 
 /**

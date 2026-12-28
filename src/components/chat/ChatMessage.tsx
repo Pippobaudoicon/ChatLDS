@@ -9,6 +9,7 @@ import {
   CopyIcon,
   InfoIcon,
   RefreshCwIcon,
+  ShareIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SourcesPanel } from "./SourcesPanel";
 import { DetailRows } from "./DetailsPanel";
+import { ShareTrigger } from "./ShareChat";
 import { linkifyInlineCitations } from "@/lib/rag/citation-links";
 import { parseScriptureSelection } from "@/lib/rag/scripture-reference";
 import { uiText } from "./i18n";
@@ -51,6 +53,7 @@ interface ChatMessageProps {
   previousUserQuery: string | null;
   isActiveAssistantMessage: boolean;
   language: UiLanguage;
+  isGuest: boolean;
   isStreaming: boolean;
   status: ChatStatus;
   chatProgress: ChatProgressData | null;
@@ -79,6 +82,7 @@ export function ChatMessage({
   previousUserQuery,
   isActiveAssistantMessage,
   language,
+  isGuest,
   isStreaming,
   status,
   chatProgress,
@@ -294,6 +298,16 @@ export function ChatMessage({
                 <CopyIcon size={14} />
               )}
             </MessageAction>
+            <ShareTrigger isGuest={isGuest} language={language} upTo={message.id}>
+              <MessageAction
+                tooltip={text.share.upTo.button}
+                size="sm"
+                disabled={isStreaming || !hasConversation}
+                className="h-9 min-w-9 md:h-7 md:min-w-0 cursor-pointer gap-1.5 px-2 text-xs text-muted-foreground"
+              >
+                <ShareIcon size={14} />
+              </MessageAction>
+            </ShareTrigger>
             <MessageAction
               tooltip={text.chat.regenerate}
               size="sm"

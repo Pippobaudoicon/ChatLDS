@@ -30,7 +30,7 @@ Read this first before deep code exploration.
 - LLM runtime: Vercel AI SDK 7 (`ai@7`, `@ai-sdk/react@4`, explicit `@ai-sdk/gateway@4`; `streamText`) through gateway. The mobile app stays on ai@6 and parses the same UI Message Stream protocol (`v1`). `toUIMessageStream` is called with `redactToolErrors: true`: a failed tool's error text is not sent to clients. `streamdown`'s control classes are listed in `@source inline(...)` in `globals.css`, because Tailwind does not scan `node_modules`.
 - Cache and resumable stream transport: Upstash Redis REST plus
   `resumable-stream/generic` (status-polling fallback when Redis is absent).
-- Observability: Vercel Analytics + Speed Insights.
+- Observability: Vercel Analytics + Speed Insights (`src/components/SiteAnalytics.tsx`; not on `/share/`, whose address is the secret).
 
 ## 3) User-facing capabilities
 
@@ -45,7 +45,7 @@ Read this first before deep code exploration.
 - Language selector: UI-only language preference. Users can pick only the languages with UI copy: English, Italian, Spanish (`SELECTABLE_UI_LANGUAGES` in `src/components/chat/i18n.ts`, derived from `UI_TEXT`). French, Portuguese, and German remain valid `UiLanguage` values in the types and API schemas (unchanged for clients such as the mobile app) but are hidden from the selector until they have copy; a stored pick of one of them is ignored in favor of the device language. Adding a `locales/<lang>.ts` file and its `UI_TEXT` entry makes a language selectable.
 - Installable PWA: web manifest (`src/app/manifest.ts`), service worker
   (`public/sw.js` — network-first navigation with an offline `/chat` fallback,
-  stale-while-revalidate for static assets; `BrowserDataCleanup`
+  stale-while-revalidate for static assets, nothing for `/share/`; `BrowserDataCleanup`
   (`src/components/auth/`, root layout, `useAuth()`) empties every Cache
   Storage cache and removes the `chat:conversations:*` sidebar caches from
   localStorage when the signed-in user goes away or changes (sign-out and
@@ -57,6 +57,17 @@ Read this first before deep code exploration.
   and safe-area-aware layout.
 - Overscroll is locked on the vertical axis only (`overscroll-behavior-y`, `globals.css` and `AppShell.tsx`): no
   pull-to-refresh or bounce, and the browser keeps horizontal overscroll for the trackpad back/forward swipe.
+- Share chat (0.12.183): the top bar of an open chat has "Share", and each answer a share button for the chat up to there: both open
+  the one window mounted by `ChatInterface` (`src/components/chat/ShareChat.tsx`, a Base UI Drawer with a handle:
+  bottom sheet on phones, centered window from `md`), laid out like ChatGPT's. Nothing is published before "Create link". The
+  link opens `/share/[token]` (`src/app/share/[token]/page.tsx`), a read-only page outside the app shell with a copy of
+  the chat as it was: a stored copy, not a live view, so later, edited or regenerated messages show only after "Update". Server
+  logic and the list of public fields: `src/lib/chat/share.ts`. Guests can't share (whoever loses the cookie could never close
+  the link) and an impersonated session gets 403. The page is `noindex` but not in `robots.ts`' disallow list: crawlers must be able to
+  read the tag, and preview bots the title. Unknown, closed and malformed codes get the same 404. `src/proxy.ts`
+  skips `/share/`, so the code never goes through Clerk's redirects. A link up to an answer is separate from the whole chat's and
+  its copy always ends there, "Update" included; a regenerated answer is the same row, so the link follows it. The browser says
+  which version of each answer is on screen (its number, never its text). A banned owner's links are 404. Test: `pnpm run test:share-chat`.
 - Link previews and crawlers: `metadataBase` comes from `SITE_URL` (`src/lib/site.ts`:
   chatlds.it on production, dev.chatlds.it on the `development` deployment, the Vercel URL on
   previews, localhost otherwise). `src/app/opengraph-image.tsx` renders one 1200x630 preview
@@ -324,7 +335,7 @@ Read this first before deep code exploration.
   Both pages offer "Continue as a guest" (`/chat`). Sign-out goes to
   `/sign-in?signed_out=1`. `/` has no page; `next.config.ts` redirects it to `/chat`.
 - `/account`: name, change or set the password (through an emailed code), sign out the
-  other devices, link to account deletion.
+  other devices, the open links of shared chats (`SharedLinks.tsx`: title, whole chat or up to which answer, date, open, delete), link to account deletion.
 - The sidebar account row always shows the confirmed subscription tier beside
   the account avatar: a gold Pro badge or a neutral, explicit Free badge. The
   account, plan, language, memory, and billing controls remain on one line
@@ -476,7 +487,9 @@ Read this first before deep code exploration.
     any array.
   - Only `trigger: "regenerate-message"` marks a regenerate (with `messageId`
     naming the answer). A `messageId` on a plain submit, as sent by "Try again",
-    is ignored (0.12.75).
+    is ignored (0.12.75). A `messageId` that names no answer of the chat (any more), or a `versionCount` (optional,
+    sent by the website) other than the stored number of versions, gets `409 answer_changed` before the rate limit;
+    the website then reloads the chat (0.12.183).
   - Claims persisted generation ownership before streaming, returns `409` while
     another non-stale turn is active, and commits only for the owning turn.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
@@ -498,7 +511,7 @@ Read this first before deep code exploration.
 - Hourly caps on the other write routes (`limitRoute`, `src/lib/chat/rate-limit.ts`;
   sliding window, fixed numbers, not counted against the chat quota): `POST /api/feedback`
   120 (guests 30), `POST /api/conversations` 400 (guests 30), follow-up model calls 400,
-  `POST /api/memory` 10. Guests are also counted per IP (IPv6: per /64) at 4× their number. Over it:
+  `POST /api/memory` 10, sharing or updating a shared chat 60 (closing a link has no cap). Guests are also counted per IP (IPv6: per /64) at 4× their number. Over it:
   `429 { error, reset }` with `Retry-After`. Like the chat limit, off without Redis and a
   Redis error fails the request.
 - Errors raised next to conversation text are logged and rethrown by name, code, HTTP status,
@@ -608,6 +621,15 @@ Read this first before deep code exploration.
     field required).
 - `DELETE /api/conversations/[id]`
   - Delete conversation and cascading messages.
+- `GET` / `POST` / `PUT` / `DELETE /api/conversations/[id]/share` (0.12.183; contract in `docs/MOBILE.md`)
+  - Signed-in owner only: guests `401`, impersonated sessions `403`, anyone else's or a malformed id `404`.
+  - Read, share (or refresh), refresh only if still shared, close. Every one answers
+    `{ title, shared: { url, title, updatedAt } | null }`; `409 answer_not_ready` while an answer is being written or if there is none.
+  - `?upTo=<answer id>`: the link that stops at that answer, `404` if it isn't an answer of this chat. Without it, the whole chat's.
+  - `POST` and `PUT` body, optional: `{ versions: { [answer id]: index } }`, the versions on screen. If it's there, every answer to
+    publish must be in it, else `409 answer_not_on_screen` and nothing changes; the website then reloads the chat. Without it, the latest.
+- `GET /api/conversations/shared`
+  - Same access. The user's open links: `{ items: [{ conversationId, upToMessageId, lastQuestion, title, url, updatedAt }] }`, newest copy first.
 - `POST /api/conversations/[id]/follow-ups`
   - Auth or guest cookie required, conversation ownership checked.
   - Returns `{ messageId, followUps }` for the latest assistant message; `409`
@@ -682,6 +704,11 @@ Read this first before deep code exploration.
     `withoutNotifyToken()`; the admin reader has no grant on it.
 - `study_weeks` (migration `0020_study_weeks.sql`, which also fills it to the end of 2027: the 2026 Old Testament Christmas week, then the 2027 New Testament; apply before deploying)
   - `start_date` (primary key, a Monday) and `content` (passage and questions per language) for the app's study reminder.
+- `rag_shared_chats` (migrations `0023_shared_chats.sql` and `0024_shared_chats_up_to_answer.sql`; apply before deploying)
+  - The public copies of shared chats, one for the whole chat and one for each answer it was shared up to: `token` (primary key, 128 random bits, the code in the link),
+    `conversation_id` (deleted with the conversation, and so with the account), `up_to_message_id` (unique; the answer the copy
+    ends with, deleted with it; null for the whole chat, one per conversation by a partial index), `title`, `messages` (jsonb
+    `SharedMessage[]`: role, text, cited sources), `updated_at`. No row: not shared. `admin_reader` has no grant on it.
 - `guardrails` (migration `0022_guardrails.sql`; before or after deploying: without it the rules in the code hold)
   - What the owner changed or added in the admin app: `id` (primary key, of a rule in the code or of an added one), `title`
     and `prompt` (null: the ones in the code, e.g. a rule only turned off), `enabled`, `updated_at`. No row: the rule in the code.
@@ -1217,6 +1244,7 @@ Reference template: `.env.example`.
   - `src/app/api/billing/subscription/route.ts`
   - `src/app/api/conversations/route.ts`
   - `src/app/api/conversations/[id]/route.ts`
+  - `src/app/api/conversations/[id]/share/route.ts` + `src/app/api/conversations/shared/route.ts` + `src/lib/chat/share.ts`
   - `src/app/api/settings/route.ts` (per-user prefs: response style + onboarding state)
   - `src/app/api/account/route.ts` + `src/lib/auth/delete-account.ts` (account deletion)
   - `src/app/api/billing/handoff/route.ts` + `src/lib/auth/billing-handoff.ts` +

@@ -21,6 +21,7 @@ import {
   createContext,
   lazy,
   memo,
+  startTransition,
   Suspense,
   useCallback,
   useContext,
@@ -338,7 +339,8 @@ function useLazyPlugins(): StreamdownPlugins {
       import("@streamdown/math").then((m) => m.math),
       import("@streamdown/mermaid").then((m) => m.mermaid),
     ]).then(([code, math, mermaid]) => {
-      if (!cancelled) setPlugins({ cjk, code, math, mermaid: withoutImageShapes(mermaid) });
+      // A transition: this redraws every answer of the page, and must not block it.
+      if (!cancelled) startTransition(() => setPlugins({ cjk, code, math, mermaid: withoutImageShapes(mermaid) }));
     });
     return () => { cancelled = true; };
   }, []);
