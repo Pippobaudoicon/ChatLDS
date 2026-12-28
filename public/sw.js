@@ -10,7 +10,7 @@
  *  - Stable static assets: stale-while-revalidate
  */
 
-const CACHE_NAME = "lds-rag-v2";
+const CACHE_NAME = "lds-rag-v3";
 
 /** Paths to pre-cache on install. Avoid authenticated pages and Next chunks. */
 const PRECACHE_URLS = ["/manifest.webmanifest"];
@@ -68,6 +68,9 @@ self.addEventListener("fetch", (event) => {
   ) {
     return;
   }
+
+  // A shared chat must be gone as soon as its owner closes the link: no copy here.
+  if (url.pathname.startsWith("/share/")) return;
 
   // For navigation requests → network-first with offline fallback to /chat
   if (request.mode === "navigate") {

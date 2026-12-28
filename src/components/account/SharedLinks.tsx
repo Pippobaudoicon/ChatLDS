@@ -1,0 +1,85 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Link2Icon, Trash2Icon } from "lucide-react";
+import { formatText, uiText } from "@/components/chat/i18n";
+import { useLanguage } from "@/components/chat/language-context";
+import { Button } from "@/components/ui/button";
+import { UI_LANGUAGE_BCP47 } from "@/lib/types";
+
+type SharedLink = { conversationId: string; title: string; url: string; updatedAt: string };
+
+/** The user's open links: title, date, open, delete. */
+export function SharedLinks({ className }: { className: string }) {
+  const { language } = useLanguage();
+  const text = uiText(language);
+  const t = text.share;
+  const [links, setLinks] = useState<SharedLink[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    fetch("/api/conversations/shared")
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Shared links failed with status ${response.status}`);
+        setLinks((await response.json()).items);
+      })
+      .catch((error) => {
+        console.error("Failed to load shared links", error);
+        setMessage(t.error);
+      });
+  }, [t]);
+
+  async function remove(id: string) {
+    setBusy(true);
+    const response = await fetch(`/api/conversations/${id}/share`, { method: "DELETE" }).catch(() => null);
+    setBusy(false);
+    // Not found: the chat was deleted meanwhile, and its link with it.
+    const gone = response?.ok || response?.status === 404;
+    if (gone) setLinks((current) => current!.filter((link) => link.conversationId !== id));
+    setMessage(gone ? t.stopped : t.error);
+  }
+
+  return (
+    <section className={className}>
+      <h2 className="text-sm font-medium">{t.listTitle}</h2>
+      <p className="text-sm text-muted-foreground">
+        {links ? (links.length ? t.listInfo : t.listEmpty) : !message && text.sidebar.loadingPage}
+      </p>
+      {!!links?.length && (
+        <ul className="divide-y divide-border/60">
+          {links.map(({ conversationId, title, url, updatedAt }) => (
+            <li key={conversationId} className="flex items-center gap-3 py-2 text-sm">
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener"
+                className="flex min-w-0 flex-1 items-center gap-2 py-1 underline-offset-4 hover:underline"
+              >
+                <Link2Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate">{title}</span>
+              </a>
+              <time dateTime={updatedAt} className="shrink-0 text-xs text-muted-foreground">
+                {new Date(updatedAt).toLocaleDateString(UI_LANGUAGE_BCP47[language], { dateStyle: "medium" })}
+              </time>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                disabled={busy}
+                focusableWhenDisabled
+                aria-label={formatText(t.remove, { title })}
+                title={formatText(t.remove, { title })}
+                onClick={() => void remove(conversationId)}
+              >
+                <Trash2Icon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="status" className="text-sm text-muted-foreground">
+        {message}
+      </p>
+    </section>
+  );
+}

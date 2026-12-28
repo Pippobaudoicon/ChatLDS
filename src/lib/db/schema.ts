@@ -5,6 +5,7 @@ import type {
   ChatGenerationStatus,
   LessonLanguage,
   MessageDetails,
+  SharedMessage,
   SourceChunk,
   SourceType,
 } from "@/lib/types";
@@ -74,6 +75,19 @@ export const messages = pgTable("rag_messages", {
     table.createdAt
   ),
 ]);
+
+// A chat its owner made public at /share/<token>: a copy of what the page shows, so later messages
+// and edits stay private until the owner updates it. One per chat; deleting the row or the chat closes the link.
+export const sharedChats = pgTable("rag_shared_chats", {
+  token: text("token").primaryKey(),
+  conversationId: uuid("conversation_id")
+    .notNull()
+    .unique()
+    .references(() => conversations.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  messages: jsonb("messages").$type<SharedMessage[]>().notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
 
 // User feedback events for assistant answers (thumbs up/down)
 export const messageFeedback = pgTable("rag_message_feedback", {

@@ -3,8 +3,7 @@ import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import { deviceLanguage } from "@/components/auth/AuthShell";
 import { UI_LANGUAGE_BCP47 } from "@/lib/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { BrowserDataCleanup } from "@/components/auth/BrowserDataCleanup";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
@@ -86,8 +85,7 @@ export default async function RootLayout({
         <InstallPrompt />
         <ServiceWorkerRegistration />
         <BrowserDataCleanup />
-        <Analytics />
-        <SpeedInsights />
+        <SiteAnalytics />
       </body>
     </html>
   );

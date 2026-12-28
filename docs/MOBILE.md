@@ -89,6 +89,21 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   returns `{ messageId, followUps: string[] }` (suggested next questions for the
   latest answer), also stored as `details.followUps` on that message in
   GET `/api/conversations/[id]`. Both are additive; ignoring them is fine.
+- **Share chat** (0.12.183) — not used by the apps yet. Bearer auth, no body; guests get `401` (offer sign-up), someone
+  else's chat `404`. Every method of `/api/conversations/[id]/share` answers with the state it leaves:
+  `{ "title": "…", "shared": { "url", "title", "updatedAt" } | null }`. The outer `title` is the chat's title now, the one that
+  would be published; the inner one is the published one.
+  - **GET** reads it; call it when the window opens. It publishes nothing.
+  - **POST** creates the link, only after the user confirms a window that says anyone with the link can read the chat
+    without an account, shows `title` and asks to check for personal things. If already shared, it refreshes the copy.
+  - **PUT** is "Update": publishes the chat as it is now, same `url`. `shared: null` means it was closed elsewhere, and stays closed.
+  - **DELETE** closes the link at once. A later POST gives a different `url`.
+  - POST and PUT: `409` while an answer is being written or if there is none yet, `429` over 60 an hour.
+  - **GET `/api/conversations/shared`** lists the open links, newest copy first:
+    `{ "items": [{ "conversationId", "title", "url", "updatedAt" }] }`. Delete one with DELETE on its conversation.
+  - Send `url` through the system share sheet, as it is. The apps' share icon under an answer is another thing: it
+    sends that answer's text. Name this one "Share chat" and keep it with the chat's own actions.
+  - `/share/…` pages are for the browser: don't add the path to the app links.
 - **GET `/api/sources`** (0.12.102) — public, no auth, cached 5 min:
   `{ "standard": [...ALL_SOURCES], "super": [...SUPER_SOURCES] }` (ids only, display
   order, straight from `types.ts`). Apps read the source lists from here instead of
@@ -247,7 +262,7 @@ delete confirmation must say "An active Google Play subscription will be cancell
 - In `fixedChunks`, `id` and `verse` are at most 500 characters. The server's own sources are far shorter.
 - `POST /api/feedback` ignores `sources`. `comment`, `question` and `answerText` keep their limits.
 - Hourly caps answer `429 { "error": "Rate limit exceeded", "reset": <epoch ms> }` with `Retry-After`: feedback 120
-  (guests 30), new conversations 400 (guests 30), follow-ups 400. Normal use doesn't reach them.
+  (guests 30), new conversations 400 (guests 30), follow-ups 400, sharing a chat 60. Normal use doesn't reach them.
 - Answers load no images, on the website (since 0.12.171) and in the apps' Markdown renderers. Keep it so.
 
 ## Copied types

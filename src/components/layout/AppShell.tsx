@@ -5,6 +5,7 @@ import { LoaderCircleIcon, PanelLeftIcon, SquarePenIcon } from "lucide-react";
 import { useUser } from "@/lib/auth/client";
 import { usePathname, useRouter } from "next/navigation";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
+import { ShareChat } from "@/components/chat/ShareChat";
 import { LanguageProvider } from "@/components/chat/language-context";
 import { LanguageToggle } from "@/components/chat/LanguageToggle";
 import { useLanguage } from "@/components/chat/language-context";
@@ -57,6 +58,7 @@ function AppShellContent({ children }: AppShellProps) {
   const [navigationPending, setNavigationPending] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const conversationId = pathname.match(/^\/chat\/([^/]+)$/)?.[1];
   const { language } = useLanguage();
   const { billingOverview } = useBillingOverview();
   const text = uiText(language);
@@ -254,6 +256,14 @@ function AppShellContent({ children }: AppShellProps) {
             ChatLDS
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {conversationId && (
+              <ShareChat
+                key={conversationId}
+                conversationId={conversationId}
+                isGuest={isSignedOut}
+                language={language}
+              />
+            )}
             <LanguageToggle />
             {/* Sign up lives in the chat guest banner; the top bar keeps only
                 Log in so returning users can reach it on every viewport. */}

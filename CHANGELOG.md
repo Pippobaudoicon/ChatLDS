@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.183
+
+- **Share chat.** The owner of a chat can create a public, read-only link to it from the top bar: a window says that
+  anyone with the link can read it, shows the title of the preview and asks to check for personal things; nothing is
+  published before "Create link". The link (`/share/<random code>`) shows a copy of the chat as it was: later or
+  regenerated messages wait for "Update". "Stop sharing" closes the link at once, a new one is always different, and
+  deleting the chat or the account deletes it. The account page lists the open links (title, date, open, delete).
+- The public page holds only the title, questions, answers and cited sources. Its preview shows the chat's title; it
+  is `noindex`, and has no session, analytics, service worker copy or model call. Normal chat links keep the generic preview.
+- Signed-in owners only: guests are asked to sign up, and "enter as user" sessions get 403.
+- `GET/POST/PUT/DELETE /api/conversations/[id]/share` and `GET /api/conversations/shared`, for the apps too (`docs/MOBILE.md`).
+- **Migration `0023_shared_chats.sql` (new table only): apply before deploying.** Privacy policy dated December 28, 2026.
+
 ## 0.12.182
 
 - `GET /api/conversations/[id]`: an answer the user voted on now has `feedback` (`up`|`down`, their own latest vote),

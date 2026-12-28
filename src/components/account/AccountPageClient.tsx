@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SharedLinks } from "@/components/account/SharedLinks";
 import { uiText } from "@/components/chat/i18n";
 import { useLanguage } from "@/components/chat/language-context";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -68,6 +69,8 @@ export function AccountPageClient() {
             {t.changePassword}
           </Link>
         </section>
+
+        <SharedLinks className={CARD} />
 
         <section className={CARD}>
           <h2 className="text-sm font-medium">{t.devices}</h2>
