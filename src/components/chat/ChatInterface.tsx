@@ -125,6 +125,7 @@ export function ChatInterface({
     initialOnboardingStatus === "pending"
   );
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const greetingRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const shouldFocusExistingDesktopChat =
       !isEmptyNewChat && window.matchMedia("(pointer: fine)").matches;
@@ -861,7 +862,7 @@ export function ChatInterface({
           While the study panel is open the rest of the home fades, and on desktop
           the composer moves down if the panel needs the room. */}
       {isEmptyChat ? (
-        <div className={`flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-6 md:justify-end md:pb-14 md:group-has-data-[study=open]/chat:min-h-[min(26rem,calc(100dvh-16rem))] ${FADES_FOR_STUDY}`}>
+        <div ref={greetingRef} className={`flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-6 md:justify-end md:pb-14 md:group-has-data-[study=open]/chat:min-h-[min(26rem,calc(100dvh-16rem))] ${FADES_FOR_STUDY}`}>
           <EmptyGreeting language={language} userName={userDisplayName} />
         </div>
       ) : (
@@ -949,7 +950,7 @@ export function ChatInterface({
             </p>
           )}
           <div className="relative">
-            {isEmptyChat && <StudyTab language={language} hidden={hasDraft} onSelect={handleSubmit} />}
+            {isEmptyChat && <StudyTab language={language} hidden={hasDraft} aboveRef={greetingRef} onSelect={handleSubmit} />}
             {composer}
           </div>
           <p className="mt-1.5 text-balance text-center text-[11px] text-muted-foreground/60">
