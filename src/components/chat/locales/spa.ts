@@ -196,7 +196,7 @@ export const spa = {
     errorBusy: "Todavía estoy respondiendo en este chat. Espera un momento e inténtalo de nuevo.",
     errorChanged: "Esta respuesta ya había cambiado en otra pestaña o en otro dispositivo, así que no la regeneré. Vuelve a leer el chat e inténtalo de nuevo.",
     errorQuotaGuest: "Has usado los mensajes disponibles sin cuenta. Regístrate gratis para seguir con límites mucho más amplios.",
-    errorQuota: "Has alcanzado tu límite de mensajes de 30 días. Los mensajes vuelven poco a poco, así que puede tardar días. Pásate a Pro o inténtalo más tarde.",
+    errorQuota: "Has alcanzado tu límite de mensajes de 30 días. Los mensajes vuelven poco a poco, así que puede tardar días. Inténtalo más tarde.",
     errorRetry: "Reintentar",
     followUps: {
       label: "Sugerencias",
@@ -223,7 +223,7 @@ export const spa = {
     usageUnavailable: "El uso detallado requiere Redis. Los límites se siguen aplicando cuando Redis está configurado.",
     billingDisabled: "En este momento no se puede comprar un plan en el sitio web.",
     closeToLimitTitle: "Te estás acercando al límite",
-    closeToLimitDescription: "Cambia a Pro para obtener más solicitudes y una ventana de recuperación mayor.",
+    closeToLimitDescription: "Cambia a Pro para obtener más solicitudes y más fuentes por respuesta.",
     freePlan: "Gratis",
     proPlan: "Pro",
     active: "Activo",

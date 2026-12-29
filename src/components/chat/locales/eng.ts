@@ -197,7 +197,7 @@ export const eng = {
     errorBusy: "I'm still answering in this chat. Wait a moment, then try again.",
     errorChanged: "This answer had already changed in another tab or on another device, so I didn't regenerate it. Read the chat again, then try again.",
     errorQuotaGuest: "You've used the messages available without an account. Sign up free to keep chatting with much higher limits.",
-    errorQuota: "You've reached your 30-day message limit. Messages come back gradually, so it can take days. Upgrade to Pro or try again later.",
+    errorQuota: "You've reached your 30-day message limit. Messages come back gradually, so it can take days. Try again later.",
     errorRetry: "Try again",
     followUps: {
       label: "Suggestions",
@@ -224,7 +224,7 @@ export const eng = {
     usageUnavailable: "Detailed usage requires Redis. Limits are still enforced when Redis is configured.",
     billingDisabled: "Plans cannot be bought on the website right now.",
     closeToLimitTitle: "You are getting close",
-    closeToLimitDescription: "Upgrade to Pro for more requests and a larger retrieval window.",
+    closeToLimitDescription: "Upgrade to Pro for more requests and more sources per answer.",
     freePlan: "Free",
     proPlan: "Pro",
     active: "Active",

@@ -12,12 +12,14 @@ type UiText = ReturnType<typeof uiText>;
 export function ChatErrorCard({
   errorKind,
   isGuest,
+  isPro,
   failedQuestion,
   text,
   onRetry,
 }: {
   errorKind: ChatErrorKind;
   isGuest: boolean;
+  isPro: boolean;
   /** The unanswered question; without it there is nothing to retry. */
   failedQuestion: string | null;
   text: UiText;
@@ -46,7 +48,7 @@ export function ChatErrorCard({
         </p>
       </div>
       {errorKind === "quota" ? (
-        <a
+        !isPro && <a
           href={isGuest ? "/sign-up" : "/billing"}
           className="shrink-0 self-center rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-85"
         >

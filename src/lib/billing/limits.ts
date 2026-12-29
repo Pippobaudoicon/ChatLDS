@@ -21,20 +21,17 @@ import {
   type BillingUsageSummary,
 } from "./usage";
 
+/** "monthly": counters of their own, apart from those of the shorter window before 0.12.189. */
+export const limiterName = (kind: BillingUsageKind, { plan }: BillingEntitlements) => `${kind}:monthly:${plan}`;
+
 /** The plan's limiter for chat or search (voice search counts as search). Null without Redis. */
-export function planLimiter(kind: BillingUsageKind, { plan, limits }: BillingEntitlements) {
+export function planLimiter(kind: BillingUsageKind, entitlements: BillingEntitlements) {
+  const { limits } = entitlements;
   const limit = kind === "chat" ? limits.chatRequests : limits.searchRequests;
-  // "monthly": counters of their own, apart from those of the shorter window before 0.12.189.
-  return getSlidingWindowRateLimit(`${kind}:monthly:${plan}`, limit, limits.window);
+  return getSlidingWindowRateLimit(limiterName(kind, entitlements), limit, limits.window);
 }
 export const planKey = (kind: BillingUsageKind, { plan }: BillingEntitlements, userId: string) =>
   `${kind}:${plan}:${userId}`;
-
-/**
- * The reset time sent to clients, null when more than a day away: the apps show only its clock
- * time, and without one say "try again later". Retry-After and the headers always carry it.
- */
-export const clientReset = (reset: number) => (reset - Date.now() <= 86_400_000 ? reset : null);
 
 /** One counter as the billing page and the apps show it, read from the limiter that enforces it. */
 async function usageSnapshot(
@@ -50,7 +47,7 @@ async function usageSnapshot(
     if (now) {
       const used = limit - now.remaining;
       const percentUsed = Math.round((used / limit) * 100);
-      return { ...base, used, remaining: now.remaining, percentUsed, resetAt: clientReset(now.reset), available: true };
+      return { ...base, used, remaining: now.remaining, percentUsed, resetAt: null, available: true };
     }
   } catch (error) {
     console.error("Failed to load billing usage", error);

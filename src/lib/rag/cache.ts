@@ -86,7 +86,6 @@ export function getSlidingWindowRateLimit(
   const rateLimit = new Ratelimit({
     redis: getRedis(),
     limiter: Ratelimit.slidingWindow(normalizedLimit, normalizedWindow),
-    analytics: true,
     prefix: `rag:ratelimit:${name}`,
     // A refusal is otherwise remembered until `reset`: with a window of days, requests that
     // come back before then would still be refused by this server instance.
@@ -94,6 +93,15 @@ export function getSlidingWindowRateLimit(
   });
   _rateLimits.set(cacheKey, rateLimit);
   return rateLimit;
+}
+
+/**
+ * Takes one request back from the counter it was counted in. Not `limit(key, { rate: -1 })`:
+ * that writes in the block of the moment, which may no longer be the one of `reset`.
+ */
+export async function giveBackRateLimit(name: string, identifier: string, reset: number, windowMs: number) {
+  // 0 when Redis did not answer in time: nothing known to take back.
+  if (reset) await getRedis().incrby(`rag:ratelimit:${name}:${identifier}:${reset / windowMs - 1}`, -1);
 }
 
 function getRateLimitWindow(value: string | undefined, fallback: Duration): Duration {

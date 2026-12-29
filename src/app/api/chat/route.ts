@@ -106,6 +106,20 @@ const MAX_OUTPUT_TOKENS = getPositiveInt(
 );
 
 export async function POST(req: Request) {
+  // A counted request that ends with no answer gives its message back. Failures while
+  // streaming do it in `answerChat`.
+  let giveBack = async () => {};
+  try {
+    const response = await answerChat(req, (counted) => (giveBack = counted));
+    if (!response.ok) await giveBack();
+    return response;
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
+}
+
+async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void>) => void) {
   const startTime = Date.now();
   // High-resolution clock for the latency trace (independent phase durations +
   // milestones). `startTime` (wall clock) is kept for the legacy latencyMs field.
@@ -171,6 +185,7 @@ export async function POST(req: Request) {
     }
   }
 
+  let giveBack = async () => {};
   const limitChatRequest = getChatRateLimiter(entitlements);
   if (limitChatRequest) {
     const rateLimitResult = await latency
@@ -183,6 +198,8 @@ export async function POST(req: Request) {
       await releasePendingInitialTurn();
       return rateLimitedResponse(rateLimitResult, entitlements);
     }
+    giveBack = rateLimitResult.giveBack;
+    onCounted(giveBack);
   }
 
   // Extract latest user question from UIMessage parts (AI SDK v6 format)
@@ -552,6 +569,8 @@ export async function POST(req: Request) {
   // where after() throws. A promise, not a callback: the response may already be closed.
   const keepAlive = AsyncResource.bind((task: Promise<void>) => after(task));
 
+  let wroteText = false;
+
   const result = streamText({
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
@@ -571,6 +590,16 @@ export async function POST(req: Request) {
         delayInMs: 20,
         chunking: "word",
       }),
+      // A failure with no text written yet gives the message back. Not in `onError`: it runs
+      // before the text has come through the transforms above.
+      () =>
+        new TransformStream({
+          async transform(part, controller) {
+            if (part.type === "text-delta" && part.text.trim()) wroteText = true;
+            if (part.type === "error" && !wroteText) await giveBack();
+            controller.enqueue(part);
+          },
+        }),
     ],
 
     onChunk: ({ chunk }) => {
@@ -647,6 +676,7 @@ export async function POST(req: Request) {
       // A blank answer is a failed turn: nothing is saved, and a regenerate keeps the old answer.
       if (!text.trim()) {
         await markGenerationErrorSafely();
+        await giveBack();
         return;
       }
 
@@ -745,6 +775,7 @@ export async function POST(req: Request) {
       if (notifyToken) keepAlive(sendAnswerReady(notifyToken, conversation.id));
       } catch (error) {
         await markGenerationErrorSafely();
+        if (!text.trim()) await giveBack();
         throw safeError("chat answer save", error);
       }
     },
@@ -808,6 +839,11 @@ export async function POST(req: Request) {
       );
     },
     generateId,
+    // A dropped model connection breaks the stream: no error part, only this.
+    onError: () => {
+      if (!wroteText) keepAlive(giveBack());
+      return "An error occurred."; // The default text.
+    },
     onFinish: () => {
       writeProgress = null;
     },

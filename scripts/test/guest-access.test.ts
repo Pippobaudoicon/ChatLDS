@@ -79,15 +79,15 @@ void (async () => {
     free.limits.chatRequests === 40 && free.limits.searchRequests === 60 && free.limits.window === "30d"
   );
 
-  // The app shows only the clock time of `reset`, so one more than a day away is not sent.
-  const refused = async (inMs: number) => {
-    const reset = Date.now() + inMs;
-    const res = rateLimitedResponse({ success: false, limit: 40, remaining: 0, reset, pending: Promise.resolve() }, free);
-    return { reset, body: await res.json(), retryAfter: Number(res.headers.get("Retry-After")) };
-  };
-  const [soon, far] = await Promise.all([refused(3_600_000), refused(5 * 86_400_000)]);
-  check("a reset within a day is sent", soon.body.reset === soon.reset);
-  check("a reset days away is null, Retry-After still says it", far.body.reset === null && far.retryAfter > 4 * 86_400);
+  // The app shows only the clock time of `reset`, wrong for a 30-day limit: none is sent.
+  const reset = Date.now() + 3_600_000;
+  const refused = rateLimitedResponse({ success: false, limit: 40, remaining: 0, reset, pending: Promise.resolve() }, free);
+  check(
+    "no reset in the body, the headers still say it",
+    (await refused.json()).reset === null &&
+      Number(refused.headers.get("Retry-After")) > 3_500 &&
+      refused.headers.get("X-RateLimit-Reset") === String(reset)
+  );
 
   // GET /api/auth/handoff with a guest cookie: the proxy moves guest chats only while it is there.
   const stub = (path: string, exports: object) => {
