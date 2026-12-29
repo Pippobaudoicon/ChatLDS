@@ -64,7 +64,7 @@ stub("next/server", { after: () => {} });
 stub("@/lib/chat/rate-limit", {
   getChatRateLimiter: () => async () => {
     counted += 1;
-    return { success: true, limit: 9, remaining: 8, reset: 0 };
+    return { success: true, limit: 9, remaining: 8, reset: 0, giveBack: async () => {} };
   },
 });
 stub("@/lib/chat/resumable-stream", { getChatStreamContext: () => null });

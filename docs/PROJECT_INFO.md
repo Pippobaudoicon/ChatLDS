@@ -226,7 +226,15 @@ Read this first before deep code exploration.
     resetAt}` (`used`, `percentUsed` and `resetAt` are null without Redis). `GET
     users-near-limit?percent=80` gives `{users: [the same]}` for chat or search, the closest first,
     among the 100 who chatted last. They read the Upstash counters that enforce the limits
-    (`getRemaining()`), not the copies in `usage.ts`. Routes take their limiter from that file.
+    (`getRemaining()`), as the billing page and `GET /api/billing/subscription` do. Routes take their limiter
+    from that file.
+  - Our own, for the plans' numbers (`src/lib/billing/plan-limits.ts`): `GET plan-limits` → `{limits: {guest, free, pro: {chatRequests,
+    searchRequests, maxSources}}, ranges: {chatRequests, searchRequests, maxSources: {min, max}}}` (guest `maxSources` is Free's);
+    `POST save-plan-limits {plan, chatRequests?, searchRequests?, maxSources?}`, one plan at a time, only what changes (whole
+    numbers, requests 1 to 5000, sources 1 to 50 and not for `guest`) → `{plan, before, after}`; a wrong one is `400`.
+    `POST reset-usage {userId, kind: "chat" | "search" | "both"}` (`limits.ts`) clears that user's 30-day counters, the Free and the
+    Pro one → `{userId, cleared: {chat?, search?}}`, the usage there was; `404 USER_NOT_FOUND`, `503 REDIS_NOT_CONFIGURED`. The log
+    has what changed in `path`: `…/save-plan-limits?plan=free&chatRequests=40>50` (old>new), `…/reset-usage?chat=12&search=3`.
   - Our own (`src/lib/chat/voted-answers.ts`): `GET voted-answers?userId=` → `{answers: [{id, feedback, createdAt,
     comment, question, answer, sources: [{label, url}]}]}`, the newest 50 votes of that user cast from
     `READABLE_FROM` (2026-12-26 12:00 UTC, on the vote's `created_at`, which voting again moves; never earlier than the
@@ -258,8 +266,8 @@ Read this first before deep code exploration.
   `actor_type` `mcp`, `actor_label` `MCP (AI)`, no `user_id`, and in `on_behalf_of` whatever
   `x-admin-on-behalf-of` says (optional, plain text, 200 characters; the old `x-admin-actor` is read
   the same way): never verified, never used to decide. No TOTP: the token stands in for it. Only `POST` `ban-user`, `unban-user`,
-  `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session` and `GET` `user-limits`,
-  `users-near-limit`: same input and answers as the admin endpoints. Nothing there may lead
+  `revoke-user-sessions`, `set-role`, `delete-user`, `revoke-session`, `save-plan-limits`, `reset-usage` and `GET` `user-limits`,
+  `users-near-limit`, `plan-limits`: same input and answers as the admin endpoints. Nothing there may lead
   to a session, a password or the admin role (an admin can impersonate): `set-role` takes only
   `user`, and not for an admin (`400 CANNOT_DEMOTE_ADMIN`): giving or taking that role is for the admin app,
   with a code. An admin can't be banned, signed out or deleted there either (`400 CANNOT_BAN_ADMIN`,
@@ -389,7 +397,7 @@ Read this first before deep code exploration.
 3. The chat route verifies auth (signed-in user or guest cookie), extracts the latest user question, derives
    the plan (`getSessionEntitlements`: one query on `rag_stripe_subscriptions` and one
    on `rag_play_subscriptions`, in parallel), and
-   applies plan-aware chat rate limits plus a `topK` cap. These auth/ratelimit gates
+   applies plan-aware chat rate limits plus the plan's sources per answer. These auth/ratelimit gates
    resolve first so a rejected request never pays for model/retrieval work; a rejected
    pending first turn is moved to `error` instead of remaining active.
 4. The conversation **ownership gate** is a single indexed lookup (404 on a
@@ -478,7 +486,7 @@ Read this first before deep code exploration.
 - `POST /api/chat`
   - Auth or guest cookie required.
   - Retrieval + generation + streaming.
-  - Per-user, plan-aware Upstash Redis rate limiting.
+  - Per-user, plan-aware Upstash Redis rate limiting (see "Plan limits" below).
   - The question may be at most `MAX_QUESTION_CHARS` (12,000, `src/lib/types.ts`):
     `400` otherwise. The web composer shows a message and holds the send. `regenerateQuestion`
     has the same cap. In `fixedChunks`, `id` and `verse` are at most 500 characters.
@@ -496,6 +504,27 @@ Read this first before deep code exploration.
     the website then reloads the chat (0.12.183).
   - Claims persisted generation ownership before streaming, returns `409` while
     another non-stale turn is active, and commits only for the owning turn.
+- Plan limits (0.12.190; `src/lib/billing/plan-limits.ts`): the owner changes them in the admin app, table `plan_limits`; without
+  a row or the database, the numbers in the code, which are also where the table starts. Per 30 days: guest 5 chat / 60
+  search, free 40 / 60, Pro 200 / 300. Sources one answer may use at most, over all its retrievals: free 10 (guests the
+  same), Pro 30; one topic search still brings at most the `topK` the client asks (20), and free has one per answer.
+  Read at most once a minute per server instance (`planLimits()`), so a change is in force everywhere within a minute.
+  Results per search on `/search` are apart (`maxTopK`, env vars, 10 and 20) and not in the admin app.
+- The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`,
+  and `rag:ratelimit:dev:…` unless `VERCEL_ENV` is `production` (`limiterName`, `src/lib/billing/limits.ts`): production and
+  previews share one Redis, and all other keys in it. There is no hourly or per-minute limit on
+  chat or search. It approximates sliding with fixed 30-day blocks: requests come back a few at a
+  time, and `reset` / `resetAt` is the latest moment by which at least one is back, not the moment
+  all are (after lowering a limit below what someone used it can take longer). These limiters keep no in-memory cache of refusals and record no Upstash analytics. The
+  `reset` of the chat, search and voice `429` bodies and `usage.*.resetAt` are always `null`: the apps
+  show only the clock time. `Retry-After`, the headers and admin `user-limits` carry the real value.
+  Guests are also capped per IP (four times their limit, `rag:ratelimit:chat:monthly:guest-ip`).
+- A `POST /api/chat` that ends with no answer (non-2xx, throw, model or stream error before any text,
+  empty answer) gives its message back, once (`giveBack` of `getChatRateLimiter`), to the 30-day block
+  it was counted in. A stopped answer (the server goes on and saves it) and one that fails after some
+  text stay counted. A failed refund is only logged. The stream sends no reasoning
+  (`sendReasoning: false`), and a dropped model connection marks the turn as `error`. Not covered: voice session starts, and a
+  generation cut off by the function time limit. Test: `test:chat-refund`.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
   0.12.86; both `404` unless `NEXT_PUBLIC_REALTIME_VOICE=1`; signed-in only: `401`
   without a user, `403` for guests)
@@ -541,7 +570,7 @@ Read this first before deep code exploration.
 - `GET /api/billing/subscription`
   - Auth required.
   - Returns normalized Free/Pro entitlements from Stripe **or** Google Play
-    plus Redis-backed usage snapshots; `source` (`web|play|both|null`) and `play`
+    plus `usage`, read from the limiters' own counters; `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
     absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
     offers no purchase `verify` could not check. Refetches from Google the user's Play
@@ -720,6 +749,9 @@ Read this first before deep code exploration.
   - What the owner changed or added in the admin app: `id` (primary key, of a rule in the code or of an added one), `title`
     and `prompt` (null: the ones in the code, e.g. a rule only turned off), `enabled`, `updated_at`. No row: the rule in the code.
     `admin_reader` has no grant on it.
+- `plan_limits` (migration `0025_plan_limits.sql`, which also fills it; before or after deploying: without it the numbers in the code hold)
+  - One row per plan: `plan` (primary key: `guest`, `free`, `pro`), `chat_requests` and `search_requests` per 30 days, `max_sources` per
+    answer (null for guests, who follow Free). `admin_reader` has no grant on it.
 - `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
   - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
     `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
@@ -1001,7 +1033,7 @@ Notes:
     its chunk-id prefix (`conference:<lang>:<year>:<session>:<slug>`) and fetches
     the COMPLETE talk in reading order via prefix listing (`fetchConferenceTalkChunks`),
     so the model sees the whole talk rather than whichever chunks semantic search
-    surfaced (`matchType` exact/confirmed, `completedTalk: true`).
+    surfaced (`matchType` exact/confirmed, `completedTalk: true`; `false` when the source cap left some of its parts out).
   - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
     `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
     source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
@@ -1188,9 +1220,6 @@ Notes:
 - `CHAT_MEMORY_ENABLED` (optional; set to `false` to disable chat personalization memory)
 - `CHAT_MEMORY_BRIEF_CHARS` (optional; defaults to 700; caps the compact memory brief injected into each chat request)
 - `CHAT_MEMORY_CONTEXT_CHARS` (optional; defaults to 3500; caps full memory context available through the memory read tool)
-- `CHAT_MAX_RESPONSE_SOURCES` (optional; defaults to 50) — per-turn cap on unique chunks exposed to the model and persisted/returned with the response
-- `CHAT_RATE_LIMIT_MAX_REQUESTS` (optional; defaults to 30)
-- `CHAT_RATE_LIMIT_WINDOW` (optional; defaults to `1h`)
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (the service-account key file contents; used through
   `src/lib/google/service-account.ts` by `src/lib/billing/play.ts`, which throws `not_configured`
   without it. Server only)
@@ -1202,13 +1231,8 @@ Notes:
   except production. Server only)
 - `STRIPE_WEBHOOK_SECRET` (signing secret of that environment's webhook endpoint;
   unset answers 503. Server only)
-- `SUBSCRIPTION_RATE_LIMIT_WINDOW` (optional; defaults to `CHAT_RATE_LIMIT_WINDOW` or `1h`)
-- `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT` (optional; defaults to 300)
-- `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT` (optional; defaults to 60)
-- `SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT` (optional; defaults to 600)
-- `SUBSCRIPTION_FREE_MAX_TOP_K` (optional; defaults to 10)
+- `SUBSCRIPTION_FREE_MAX_TOP_K` (optional; defaults to 10) — results of one search on `/search`; the sources of an answer are in `plan_limits`
 - `SUBSCRIPTION_PRO_MAX_TOP_K` (optional; defaults to 20)
-- `SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES` (optional; defaults to 10) — total sources per answer for free and guest users, across all retrievals in the turn (Pro uses `CHAT_MAX_RESPONSE_SOURCES`)
 
 Reference template: `.env.example`.
 
@@ -1321,6 +1345,7 @@ Reference template: `.env.example`.
 - Billing:
   - `src/components/billing/BillingContext.tsx`
   - `src/lib/billing/entitlements.ts`
+  - `src/lib/billing/plan-limits.ts` (the plans' numbers, changed in the admin app)
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
   - `src/lib/google/service-account.ts` (Google access tokens, one cached per scope)
@@ -1394,7 +1419,7 @@ Reference template: `.env.example`.
   (`getSessionEntitlements`, latency phase `entitlements` in chat), never Stripe or
   Google; `/api/billing/subscription`, `/billing` and `/memory` add the details and the
   Play refetch.
-- Chat and search usage display uses Redis sorted-set counters keyed per user and rolling window. If Redis is unavailable, enforcement and usage display gracefully degrade.
+- Chat and search usage display reads the limiters' own counters (`getBillingUsageSummary`, `src/lib/billing/limits.ts`). If Redis is unavailable, enforcement and usage display gracefully degrade.
 - Chat generation and stream-resume routes have a 180-second execution limit.
   Navigation or closing the browser does not by itself cancel an active producer,
   but this is not a durable queue: a server process crash or deployment can still
@@ -1495,6 +1520,7 @@ Reference template: `.env.example`.
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
+- Plan limits: `pnpm run test:plan-limits` (fallback to the code, validation, a change in force, one user's usage reset, previews' counters apart from production's, who is refused); `NODE_ENV=test` as for the auth tests below
 - Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish; the owner's changes win, and a database failure falls back). Their endpoints are in `test:admin`.
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes

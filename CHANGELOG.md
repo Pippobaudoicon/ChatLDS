@@ -5,6 +5,43 @@
 - Opening a chat no longer downloads and runs the code, formula and diagram tools (about 315 KB compressed) unless an answer may
   need them, and no longer formats every answer twice. Answers look the same.
 
+## 0.12.190
+
+- **The owner can change the plans' limits from the admin app, without a release**: chat messages and searches per 30 days for
+  guests, Free and Pro, and the most sources one answer may use for Free and Pro. In force everywhere within a minute.
+  Migration `0025_plan_limits.sql`, before or after deploying: without it the numbers in the code hold (`src/lib/billing/plan-limits.ts`).
+- **Pro answers use up to 30 sources instead of 50.** Free stays at 10. `CHAT_MAX_RESPONSE_SOURCES` and
+  `SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES` are no longer read and can be removed.
+- A conference talk cut by the source limit is no longer described to the model as complete.
+- The owner can give one user their used chat messages, searches or both back.
+- Previews (dev.chatlds.it) count chat messages and searches apart from production, in the same Redis (`rag:ratelimit:dev:…`).
+  Production's counters are unchanged; those of the previews start from zero.
+- Admin endpoints, also in the admin service (MCP): `plan-limits`, `save-plan-limits`, `reset-usage`. The log has the old and new
+  numbers, or the usage that was cleared.
+- The plan page says "up to N sources per answer" (it showed the results of one search). Fixed: its Free card showed the
+  signed-in user's own chat limit, so Pro users read 200 there.
+- `limits.maxSources` is new in `GET /api/billing/subscription`; nothing else changed there.
+
+## 0.12.189
+
+- Chat and search limits are now per 30 days (sliding) instead of per hour: free 40 messages and 60 searches, Pro 200 and
+  300, guests unchanged at 5 messages. There is no hourly limit any more. Everyone starts from zero (new counters).
+- The numbers and the window are in code (`src/lib/billing/entitlements.ts`). These env vars are no longer read and can be
+  removed: `CHAT_RATE_LIMIT_MAX_REQUESTS`, `CHAT_RATE_LIMIT_WINDOW`, `SUBSCRIPTION_RATE_LIMIT_WINDOW`,
+  `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT`, `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT`, `SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT`.
+- The billing page, the limit messages (English, Italian, Spanish) and the privacy policy say that used messages come back
+  gradually.
+- Chat and search send no reset time (`reset` of the 429 body and `usage.*.resetAt` are `null`): the Android app
+  shows only a clock time, so it now says to try again later. `Retry-After` and the headers still carry it.
+- A chat message that gets no answer is given back: a refused request (400, 404, 409), a server or model error, or an
+  empty answer. A stopped answer, and one that fails after it began, stay counted. The guests' per-IP counter is
+  given back too, and also when it is the one that refuses; it starts from zero like the others.
+- The model's reasoning is no longer sent to clients (none showed it). A dropped model connection marks the turn as
+  failed, so the chat no longer stays "generating".
+- The rate limiters no longer record Upstash analytics, which were kept without expiry.
+- A Pro user at the limit is no longer offered Pro. The plan card says "more sources per answer".
+- The usage shown by the billing page and the apps is read from the counter that enforces the limit, not from a second one.
+
 ## 0.12.188
 
 - "Stop sharing" in the share window and the delete button in the list of shared links ask for confirmation before closing a link.

@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
       sidebar={
         <div className="mt-8 rounded-lg border border-white/10 bg-white/4 p-5 shadow-sm">
           <p className="text-sm font-semibold text-white">Last updated</p>
-          <p className="mt-1 text-sm text-zinc-400">December 28, 2026</p>
+          <p className="mt-1 text-sm text-zinc-400">December 29, 2026</p>
         </div>
       }
     >
@@ -235,12 +235,10 @@ export default function PrivacyPolicyPage() {
             <h3 className={H3}>Usage limits</h3>
             <p className={P}>
               Each plan has a limit on how many chat and search requests you can
-              make in a period of time. To enforce it we keep counters of your
-              recent requests, linked to your account or guest identifier (and,
-              for guests, also to your IP address). The counters expire
-              automatically when the limit period ends (for guests the period
-              is 30 days), and a saved copy of your latest usage numbers
-              expires after one day.
+              make in 30 days. To enforce it we keep counters of your requests,
+              linked to your account or guest identifier (and, for guests, also
+              to your IP address). The counters expire automatically, about 60
+              days after you use them at the latest.
             </p>
 
             <h3 className={H3}>Payments</h3>

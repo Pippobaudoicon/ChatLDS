@@ -910,6 +910,7 @@ export function ChatInterface({
                 <ChatErrorCard
                   errorKind={errorKind}
                   isGuest={isGuest}
+                  isPro={billingOverview?.plan === "pro"}
                   failedQuestion={failedQuestion}
                   text={text}
                   onRetry={() => void handleRetry()}

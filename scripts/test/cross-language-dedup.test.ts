@@ -12,11 +12,12 @@
  * other sources pass through, and the first tool's language choice locks every
  * later tool. Translated documents (Teachings, Topics) keep only their Italian copy.
  */
-import { filterScripturesByLanguage, preferTranslation } from "@/lib/rag/retriever";
+import * as retriever from "@/lib/rag/retriever";
 import { createSourceCodes } from "@/lib/rag/source-codes";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import type { SourceChunk } from "@/lib/types";
 
+const { filterScripturesByLanguage, preferTranslation } = retriever;
 let failures = 0;
 const check = (label: string, ok: boolean, detail = "") => {
   if (!ok) failures += 1;
@@ -113,8 +114,30 @@ async function priorityCheck() {
   );
 }
 
-priorityCheck().then(() => {
-  const total = 6;
+// A talk asked for by title comes whole, unless the source cap leaves some of its parts out.
+async function cutTalkCheck() {
+  for (const name of ["UPSTASH_REDIS_REST_URL", "UPSTASH_KV_REST_API_URL"]) delete process.env[name]; // no cache
+  const talk = ["c1", "c2", "c3"].map((c) => ({ ...conference, id: `conference:eng:2019:04:agency:${c}:v1`, title: "Agency" }));
+  const path = require.resolve("@/lib/rag/retriever");
+  const exports = { ...retriever, retrieveConferenceCandidates: async () => talk.slice(0, 1), fetchConferenceTalkChunks: async () => talk };
+  require.cache[path] = { id: path, filename: path, loaded: true, exports } as unknown as NodeJS.Module;
+  const { createSearchConferenceTalksTool } = await import("@/lib/rag/tools/search-conference-talks/tool");
+  const ask = async (maxChunks: number, initialChunks: SourceChunk[] = []) => {
+    const context = createRagToolContext({ codeOf: createSourceCodes(), maxChunks, initialChunks });
+    const input = { query: "Agency", title: "Agency", topK: 10 };
+    const out = await createSearchConferenceTalksTool({ language: "eng", context }).execute!(input, { toolCallId: "t", messages: [], context: {} });
+    return out as { total: number; completedTalk: boolean; note: string };
+  };
+  const [whole, partlyGiven, cut] = [await ask(3), await ask(3, talk.slice(0, 1)), await ask(2)];
+  check(
+    "a talk cut by the source cap is not called complete",
+    whole.completedTalk && partlyGiven.completedTalk && cut.total === 2 && !cut.completedTalk && !cut.note.includes("complete"),
+    JSON.stringify(cut)
+  );
+}
+
+priorityCheck().then(cutTalkCheck).then(() => {
+  const total = 7;
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);
 });

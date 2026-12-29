@@ -23,7 +23,7 @@ export async function POST(req: Request) {
         {
           error: "Rate limit exceeded",
           plan: entitlements.plan,
-          reset: result.reset,
+          reset: null,
           upgradeUrl: entitlements.isPro ? null : "/billing",
         },
         {
