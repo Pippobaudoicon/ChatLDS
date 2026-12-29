@@ -9,6 +9,8 @@
   `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT`, `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT`, `SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT`.
 - The billing page, the limit messages (English, Italian, Spanish) and the privacy policy say that used messages come back
   gradually.
+- A reset more than 24 hours away is sent as `null` (429 body and `usage.*.resetAt`): the Android app shows only a
+  clock time, so it now says to try again later. `Retry-After` and the headers are unchanged.
 - The usage shown by the billing page and the apps is read from the counter that enforces the limit, not from a second one.
 
 ## 0.12.188

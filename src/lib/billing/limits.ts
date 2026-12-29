@@ -30,6 +30,12 @@ export function planLimiter(kind: BillingUsageKind, { plan, limits }: BillingEnt
 export const planKey = (kind: BillingUsageKind, { plan }: BillingEntitlements, userId: string) =>
   `${kind}:${plan}:${userId}`;
 
+/**
+ * The reset time sent to clients, null when more than a day away: the apps show only its clock
+ * time, and without one say "try again later". Retry-After and the headers always carry it.
+ */
+export const clientReset = (reset: number) => (reset - Date.now() <= 86_400_000 ? reset : null);
+
 /** One counter as the billing page and the apps show it, read from the limiter that enforces it. */
 async function usageSnapshot(
   kind: BillingUsageKind,
@@ -44,13 +50,12 @@ async function usageSnapshot(
     if (now) {
       const used = limit - now.remaining;
       const percentUsed = Math.round((used / limit) * 100);
-      return { ...base, used, remaining: now.remaining, percentUsed, resetAt: now.reset, available: true };
+      return { ...base, used, remaining: now.remaining, percentUsed, resetAt: clientReset(now.reset), available: true };
     }
   } catch (error) {
     console.error("Failed to load billing usage", error);
   }
-  const resetAt = Date.now() + getWindowMs(window);
-  return { ...base, used: 0, remaining: limit, percentUsed: 0, resetAt, available: false };
+  return { ...base, used: 0, remaining: limit, percentUsed: 0, resetAt: null, available: false };
 }
 
 export async function getBillingUsageSummary(

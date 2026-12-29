@@ -7,7 +7,7 @@ export type BillingUsageSnapshot = {
   remaining: number;
   percentUsed: number;
   window: string;
-  resetAt: number;
+  resetAt: number | null;
   available: boolean;
 };
 

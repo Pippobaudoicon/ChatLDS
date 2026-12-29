@@ -2,7 +2,7 @@ import { CLIENT_IP_HEADER, network } from "@/lib/auth/client-ip";
 import { isGuestId } from "@/lib/auth/guest";
 import type { Ratelimit } from "@upstash/ratelimit";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
-import { planKey, planLimiter } from "@/lib/billing/limits";
+import { clientReset, planKey, planLimiter } from "@/lib/billing/limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 
 // Plan-aware chat rate limit for POST /api/chat, and hourly caps for the other write routes.
@@ -73,7 +73,7 @@ export function rateLimitedResponse(
     {
       error: "Rate limit exceeded",
       plan: entitlements.plan,
-      reset: result.reset,
+      reset: clientReset(result.reset),
       upgradeUrl:
         entitlements.plan === "guest" ? "/sign-up" : entitlements.isPro ? null : "/billing",
     },

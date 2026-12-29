@@ -502,7 +502,9 @@ Read this first before deep code exploration.
   counters `rag:ratelimit:{chat,search}:monthly:<plan>`. There is no hourly or per-minute limit on
   chat or search. It approximates sliding with fixed 30-day blocks: requests come back a few at a
   time, and `reset` / `resetAt` is the latest moment by which at least one is back, not the moment
-  all are. These limiters keep no in-memory cache of refusals.
+  all are. These limiters keep no in-memory cache of refusals. The `reset` of the chat, search and
+  voice `429` bodies and `usage.*.resetAt` are `null` when more than 24 hours away (`clientReset`,
+  `limits.ts`): the apps show only the clock time. Headers and admin `user-limits` are unchanged.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
   0.12.86; both `404` unless `NEXT_PUBLIC_REALTIME_VOICE=1`; signed-in only: `401`
   without a user, `403` for guests)

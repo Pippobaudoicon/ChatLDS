@@ -10,7 +10,7 @@ import {
   searchParamsSchema,
 } from "@/lib/api/validation";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
-import { planKey, planLimiter } from "@/lib/billing/limits";
+import { clientReset, planKey, planLimiter } from "@/lib/billing/limits";
 
 export const runtime = "nodejs";
 
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
         {
           error: "Rate limit exceeded",
           plan: entitlements.plan,
-          reset: rateLimitResult.reset,
+          reset: clientReset(rateLimitResult.reset),
           upgradeUrl: entitlements.isPro ? null : "/billing",
         },
         {

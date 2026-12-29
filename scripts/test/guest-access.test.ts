@@ -7,7 +7,7 @@ import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
 import { guestIdFromCookie, isGuestId } from "@/lib/auth/guest";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import { chatRequestSchema, feedbackRequestSchema, userSettingsSchema } from "@/lib/api/validation";
-import { limitRoute } from "@/lib/chat/rate-limit";
+import { limitRoute, rateLimitedResponse } from "@/lib/chat/rate-limit";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -78,6 +78,16 @@ void (async () => {
     "free: 40 chat and 60 searches in 30 days",
     free.limits.chatRequests === 40 && free.limits.searchRequests === 60 && free.limits.window === "30d"
   );
+
+  // The app shows only the clock time of `reset`, so one more than a day away is not sent.
+  const refused = async (inMs: number) => {
+    const reset = Date.now() + inMs;
+    const res = rateLimitedResponse({ success: false, limit: 40, remaining: 0, reset, pending: Promise.resolve() }, free);
+    return { reset, body: await res.json(), retryAfter: Number(res.headers.get("Retry-After")) };
+  };
+  const [soon, far] = await Promise.all([refused(3_600_000), refused(5 * 86_400_000)]);
+  check("a reset within a day is sent", soon.body.reset === soon.reset);
+  check("a reset days away is null, Retry-After still says it", far.body.reset === null && far.retryAfter > 4 * 86_400);
 
   // GET /api/auth/handoff with a guest cookie: the proxy moves guest chats only while it is there.
   const stub = (path: string, exports: object) => {
