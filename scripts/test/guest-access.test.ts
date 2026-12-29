@@ -70,6 +70,15 @@ void (async () => {
   check("guest quota is small", entitlements.limits.chatRequests === 5);
   check("guest window is 30d", entitlements.limits.window === "30d");
 
+  // The numbers live in code: the env vars that set them before 0.12.189 change nothing.
+  process.env.CHAT_RATE_LIMIT_MAX_REQUESTS = process.env.SUBSCRIPTION_PRO_CHAT_RATE_LIMIT = "7";
+  process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW = process.env.CHAT_RATE_LIMIT_WINDOW = "1h";
+  const free = await getBillingEntitlements("someone", { findByUser: async () => [] } as never, async () => []);
+  check(
+    "free: 40 chat and 60 searches in 30 days",
+    free.limits.chatRequests === 40 && free.limits.searchRequests === 60 && free.limits.window === "30d"
+  );
+
   // GET /api/auth/handoff with a guest cookie: the proxy moves guest chats only while it is there.
   const stub = (path: string, exports: object) => {
     const id = require.resolve(path);

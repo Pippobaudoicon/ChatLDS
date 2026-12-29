@@ -11,18 +11,58 @@ import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import {
   getSessionEntitlements,
   maxResponseSources,
-  rateLimitWindow,
+  RATE_LIMIT_WINDOW,
   type BillingEntitlements,
 } from "./entitlements";
-import { getWindowMs, type BillingUsageKind } from "./usage";
+import {
+  getWindowMs,
+  type BillingUsageKind,
+  type BillingUsageSnapshot,
+  type BillingUsageSummary,
+} from "./usage";
 
 /** The plan's limiter for chat or search (voice search counts as search). Null without Redis. */
 export function planLimiter(kind: BillingUsageKind, { plan, limits }: BillingEntitlements) {
   const limit = kind === "chat" ? limits.chatRequests : limits.searchRequests;
-  return getSlidingWindowRateLimit(`${kind}:${plan}`, limit, limits.window);
+  // "monthly": counters of their own, apart from those of the shorter window before 0.12.189.
+  return getSlidingWindowRateLimit(`${kind}:monthly:${plan}`, limit, limits.window);
 }
 export const planKey = (kind: BillingUsageKind, { plan }: BillingEntitlements, userId: string) =>
   `${kind}:${plan}:${userId}`;
+
+/** One counter as the billing page and the apps show it, read from the limiter that enforces it. */
+async function usageSnapshot(
+  kind: BillingUsageKind,
+  userId: string,
+  entitlements: BillingEntitlements
+): Promise<BillingUsageSnapshot> {
+  const { window } = entitlements.limits;
+  const limit = entitlements.limits[kind === "chat" ? "chatRequests" : "searchRequests"];
+  const base = { kind, limit, window };
+  try {
+    const now = await planLimiter(kind, entitlements)?.getRemaining(planKey(kind, entitlements, userId));
+    if (now) {
+      const used = limit - now.remaining;
+      const percentUsed = Math.round((used / limit) * 100);
+      return { ...base, used, remaining: now.remaining, percentUsed, resetAt: now.reset, available: true };
+    }
+  } catch (error) {
+    console.error("Failed to load billing usage", error);
+  }
+  const resetAt = Date.now() + getWindowMs(window);
+  return { ...base, used: 0, remaining: limit, percentUsed: 0, resetAt, available: false };
+}
+
+export async function getBillingUsageSummary(
+  userId: string,
+  entitlements: BillingEntitlements
+): Promise<BillingUsageSummary> {
+  const [chat, search] = await Promise.all([
+    usageSnapshot("chat", userId, entitlements),
+    usageSnapshot("search", userId, entitlements),
+  ]);
+  return { chat, search };
+}
 
 const PLAY_VERIFY = { limit: 120, window: "1 h" };
 export const playVerifyLimiter = () =>
@@ -74,7 +114,7 @@ export async function userLimits(
  * who is near a limit; someone who only searches is missed. Keep a sorted set if that matters.
  */
 export async function usersNearLimit(percent: number, db = getDb()) {
-  const since = new Date(Date.now() - 2 * getWindowMs(rateLimitWindow()));
+  const since = new Date(Date.now() - 2 * getWindowMs(RATE_LIMIT_WINDOW));
   const active = await db
     .select({ id: authUsers.id, email: authUsers.email })
     .from(conversations)

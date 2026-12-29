@@ -1,6 +1,6 @@
 import { requireUserId } from "@/lib/auth/user";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
-import { getBillingUsageSummary } from "@/lib/billing/usage";
+import { getBillingUsageSummary } from "@/lib/billing/limits";
 import { BillingPageClient } from "@/components/billing/BillingPageClient";
 
 export default async function BillingPage() {

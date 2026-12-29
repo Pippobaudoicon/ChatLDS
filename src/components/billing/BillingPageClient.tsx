@@ -229,7 +229,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
               </div>
               <div className="rounded-md bg-background p-3">
                 <p className="text-muted-foreground">{text.window}</p>
-                <p className="mt-1 text-xl font-semibold">{entitlements.limits.window}</p>
+                <p className="mt-1 text-xl font-semibold">{text.windowValue}</p>
               </div>
             </div>
           </div>

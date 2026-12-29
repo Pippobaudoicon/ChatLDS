@@ -52,15 +52,17 @@ type PlayStore = ReturnType<typeof playStore>;
 /** What the API calls the one paid plan. */
 export const PRO_PLAN = "pro_user";
 
-const DEFAULT_FREE_CHAT_LIMIT = 30;
-const DEFAULT_PRO_CHAT_LIMIT = 300;
-const DEFAULT_FREE_SEARCH_LIMIT = 60;
-const DEFAULT_PRO_SEARCH_LIMIT = 600;
-const DEFAULT_RATE_LIMIT_WINDOW = "1h";
+/**
+ * Chat and search requests each plan gets per RATE_LIMIT_WINDOW: change the numbers here.
+ */
+const PLAN_REQUESTS = {
+  guest: { chatRequests: 5, searchRequests: 60 },
+  free: { chatRequests: 40, searchRequests: 60 },
+  pro: { chatRequests: 200, searchRequests: 300 },
+};
+/** Sliding, for every plan: used requests come back gradually, not all on one date. */
+export const RATE_LIMIT_WINDOW = "30d";
 const DEFAULT_FREE_MAX_TOP_K = 10;
-// ponytail: rolling 30-day window ~= "lifetime" for a guest; env knobs when tuning is needed.
-const GUEST_CHAT_LIMIT = 5;
-const GUEST_RATE_LIMIT_WINDOW = "30d";
 const DEFAULT_PRO_MAX_TOP_K = 20;
 const DEFAULT_MAX_RESPONSE_SOURCES = 50;
 const DEFAULT_FREE_MAX_RESPONSE_SOURCES = 10;
@@ -69,12 +71,6 @@ function getPositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
-
-/** The window of the chat and search limits (guests have their own). */
-export const rateLimitWindow = () =>
-  process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW ??
-  process.env.CHAT_RATE_LIMIT_WINDOW ??
-  DEFAULT_RATE_LIMIT_WINDOW;
 
 /** Sources one answer may show in total, across every retrieval in the turn. */
 export function maxResponseSources(isPro: boolean): number {
@@ -92,19 +88,8 @@ export function maxResponseSources(isPro: boolean): number {
 function getLimits(plan: SubscriptionPlan): BillingEntitlements["limits"] {
   const isPro = plan === "pro";
   return {
-    chatRequests: getPositiveInt(
-      isPro
-        ? process.env.SUBSCRIPTION_PRO_CHAT_RATE_LIMIT
-        : process.env.CHAT_RATE_LIMIT_MAX_REQUESTS,
-      isPro ? DEFAULT_PRO_CHAT_LIMIT : DEFAULT_FREE_CHAT_LIMIT
-    ),
-    searchRequests: getPositiveInt(
-      isPro
-        ? process.env.SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT
-        : process.env.SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT,
-      isPro ? DEFAULT_PRO_SEARCH_LIMIT : DEFAULT_FREE_SEARCH_LIMIT
-    ),
-    window: rateLimitWindow(),
+    ...PLAN_REQUESTS[plan],
+    window: RATE_LIMIT_WINDOW,
     maxTopK: getPositiveInt(
       isPro ? process.env.SUBSCRIPTION_PRO_MAX_TOP_K : process.env.SUBSCRIPTION_FREE_MAX_TOP_K,
       isPro ? DEFAULT_PRO_MAX_TOP_K : DEFAULT_FREE_MAX_TOP_K
@@ -155,15 +140,7 @@ export async function getSessionEntitlements(
 ): Promise<BillingEntitlements> {
   const free = freeEntitlements();
   if (isGuestId(userId)) {
-    return {
-      ...free,
-      plan: "guest",
-      limits: {
-        ...free.limits,
-        chatRequests: GUEST_CHAT_LIMIT,
-        window: GUEST_RATE_LIMIT_WINDOW,
-      },
-    };
+    return { ...free, plan: "guest", limits: getLimits("guest") };
   }
   const [web, play] = await Promise.all([
     findWebRow(webRows(userId)),

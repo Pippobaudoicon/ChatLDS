@@ -33,7 +33,6 @@ function stableSerialize(value: unknown): string {
 }
 
 let _redis: Redis | null = null;
-let _chatRateLimit: Ratelimit | null = null;
 const _rateLimits = new Map<string, Ratelimit>();
 
 type RedisConfig = {
@@ -70,25 +69,6 @@ export function getRedis(): Redis {
   return _redis;
 }
 
-export function getChatRateLimit(): Ratelimit | null {
-  if (!hasRedisConfig()) return null;
-  if (!_chatRateLimit) {
-    const limit = getPositiveInt(process.env.CHAT_RATE_LIMIT_MAX_REQUESTS, 30);
-    const windowValue = getRateLimitWindow(
-      process.env.CHAT_RATE_LIMIT_WINDOW,
-      DEFAULT_RATE_LIMIT_WINDOW
-    );
-
-    _chatRateLimit = new Ratelimit({
-      redis: getRedis(),
-      limiter: Ratelimit.slidingWindow(limit, windowValue),
-      analytics: true,
-      prefix: "rag:ratelimit:chat",
-    });
-  }
-  return _chatRateLimit;
-}
-
 export function getSlidingWindowRateLimit(
   name: string,
   limit: number,
@@ -108,14 +88,12 @@ export function getSlidingWindowRateLimit(
     limiter: Ratelimit.slidingWindow(normalizedLimit, normalizedWindow),
     analytics: true,
     prefix: `rag:ratelimit:${name}`,
+    // A refusal is otherwise remembered until `reset`: with a window of days, requests that
+    // come back before then would still be refused by this server instance.
+    ...(normalizedWindow.endsWith("d") && { ephemeralCache: false }),
   });
   _rateLimits.set(cacheKey, rateLimit);
   return rateLimit;
-}
-
-function getPositiveInt(value: string | undefined, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function getRateLimitWindow(value: string | undefined, fallback: Duration): Duration {

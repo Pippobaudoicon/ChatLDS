@@ -1,5 +1,4 @@
 import { getUserId } from "@/lib/auth/user";
-import { after } from "next/server";
 import { retrieve } from "@/lib/rag/retriever";
 import {
   getIndexLanguage,
@@ -11,10 +10,6 @@ import {
   searchParamsSchema,
 } from "@/lib/api/validation";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
-import {
-  recordBillingUsage,
-  setBillingUsageSnapshot,
-} from "@/lib/billing/usage";
 import { planKey, planLimiter } from "@/lib/billing/limits";
 
 export const runtime = "nodejs";
@@ -64,26 +59,7 @@ export async function GET(req: Request) {
         }
       );
     }
-
-    after(() =>
-      setBillingUsageSnapshot(userId, "search", {
-        used: Math.max(0, rateLimitResult.limit - rateLimitResult.remaining),
-        limit: rateLimitResult.limit,
-        remaining: rateLimitResult.remaining,
-        window: entitlements.limits.window,
-        resetAt: rateLimitResult.reset,
-      })
-    );
   }
-
-  after(() =>
-    recordBillingUsage(
-      userId,
-      "search",
-      entitlements.limits.searchRequests,
-      entitlements.limits.window
-    )
-  );
 
   const languageRouting = await routeQueryLanguage(query, {
     indexLanguage: getIndexLanguage(),

@@ -37,10 +37,6 @@ import {
   getUserMemoryBrief,
 } from "@/lib/memory/conversation-memory";
 import { getSessionEntitlements, maxResponseSources } from "@/lib/billing/entitlements";
-import {
-  recordBillingUsage,
-  setBillingUsageSnapshot,
-} from "@/lib/billing/usage";
 import { buildChatHistory, createAnswerSources, fitFixedChunks } from "@/lib/chat/history";
 import {
   isChatGenerationActive,
@@ -187,26 +183,7 @@ export async function POST(req: Request) {
       await releasePendingInitialTurn();
       return rateLimitedResponse(rateLimitResult, entitlements);
     }
-
-    after(() =>
-      setBillingUsageSnapshot(userId, "chat", {
-        used: Math.max(0, rateLimitResult.limit - rateLimitResult.remaining),
-        limit: rateLimitResult.limit,
-        remaining: rateLimitResult.remaining,
-        window: entitlements.limits.window,
-        resetAt: rateLimitResult.reset,
-      })
-    );
   }
-
-  after(() =>
-    recordBillingUsage(
-      userId,
-      "chat",
-      entitlements.limits.chatRequests,
-      entitlements.limits.window
-    )
-  );
 
   // Extract latest user question from UIMessage parts (AI SDK v6 format)
   const lastMessage = uiMessages.at(-1);

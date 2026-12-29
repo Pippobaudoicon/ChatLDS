@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.189
+
+- Chat and search limits are now per 30 days (sliding) instead of per hour: free 40 messages and 60 searches, Pro 200 and
+  300, guests unchanged at 5 messages. There is no hourly limit any more. Everyone starts from zero (new counters).
+- The numbers and the window are in code (`src/lib/billing/entitlements.ts`). These env vars are no longer read and can be
+  removed: `CHAT_RATE_LIMIT_MAX_REQUESTS`, `CHAT_RATE_LIMIT_WINDOW`, `SUBSCRIPTION_RATE_LIMIT_WINDOW`,
+  `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT`, `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT`, `SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT`.
+- The billing page, the limit messages (English, Italian, Spanish) and the privacy policy say that used messages come back
+  gradually.
+- The usage shown by the billing page and the apps is read from the counter that enforces the limit, not from a second one.
+
 ## 0.12.188
 
 - "Stop sharing" in the share window and the delete button in the list of shared links ask for confirmation before closing a link.
