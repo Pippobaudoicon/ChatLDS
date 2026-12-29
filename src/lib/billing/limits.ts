@@ -14,6 +14,7 @@ import {
   getSessionEntitlements,
   RATE_LIMIT_WINDOW,
   type BillingEntitlements,
+  type SubscriptionPlan,
 } from "./entitlements";
 import {
   getWindowMs,
@@ -22,15 +23,18 @@ import {
   type BillingUsageSummary,
 } from "./usage";
 
-/** "monthly": counters of their own, apart from those of the shorter window before 0.12.189. */
-export const limiterName = (kind: BillingUsageKind, { plan }: Pick<BillingEntitlements, "plan">) =>
-  `${kind}:monthly:${plan}`;
+/**
+ * The name of every chat and search counter. "monthly": apart from those of the shorter window
+ * before 0.12.189. "dev:": the previews have the same Redis as production, and must not touch its counters.
+ */
+export const limiterName = (kind: BillingUsageKind, plan: SubscriptionPlan | "guest-ip") =>
+  `${process.env.VERCEL_ENV === "production" ? "" : "dev:"}${kind}:monthly:${plan}`;
 
 /** The plan's limiter for chat or search (voice search counts as search). Null without Redis. */
 export function planLimiter(kind: BillingUsageKind, entitlements: BillingEntitlements) {
   const { limits } = entitlements;
   const limit = kind === "chat" ? limits.chatRequests : limits.searchRequests;
-  return getSlidingWindowRateLimit(limiterName(kind, entitlements), limit, limits.window);
+  return getSlidingWindowRateLimit(limiterName(kind, entitlements.plan), limit, limits.window);
 }
 export const planKey = (kind: BillingUsageKind, { plan }: Pick<BillingEntitlements, "plan">, userId: string) =>
   `${kind}:${plan}:${userId}`;
@@ -126,7 +130,7 @@ export async function resetUsage({ userId, kind }: z.infer<typeof resetUsageInpu
   for (const one of kind === "both" ? (["chat", "search"] as const) : [kind]) {
     const used = await Promise.all(
       (["free", "pro"] as const).map(async (plan) => {
-        const limiter = getSlidingWindowRateLimit(limiterName(one, { plan }), NO_LIMIT, RATE_LIMIT_WINDOW);
+        const limiter = getSlidingWindowRateLimit(limiterName(one, plan), NO_LIMIT, RATE_LIMIT_WINDOW);
         if (!limiter) throw new APIError("SERVICE_UNAVAILABLE", { code: "REDIS_NOT_CONFIGURED", message: "No counters on this deployment" });
         const key = planKey(one, { plan }, userId);
         const { remaining } = await limiter.getRemaining(key);

@@ -8,6 +8,8 @@
 - **Pro answers use up to 30 sources instead of 50.** Free stays at 10. `CHAT_MAX_RESPONSE_SOURCES` and
   `SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES` are no longer read and can be removed.
 - The owner can give one user their used chat messages, searches or both back.
+- Previews (dev.chatlds.it) count chat messages and searches apart from production, in the same Redis (`rag:ratelimit:dev:…`).
+  Production's counters are unchanged; those of the previews start from zero.
 - Admin endpoints, also in the admin service (MCP): `plan-limits`, `save-plan-limits`, `reset-usage`. The log has the old and new
   numbers, or the usage that was cleared.
 - The plan page says "up to N sources per answer" (it showed the results of one search). Fixed: its Free card showed the

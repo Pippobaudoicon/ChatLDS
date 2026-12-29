@@ -510,7 +510,9 @@ Read this first before deep code exploration.
   same), Pro 30; one topic search still brings at most the `topK` the client asks (20), and free has one per answer.
   Read at most once a minute per server instance (`planLimits()`), so a change is in force everywhere within a minute.
   Results per search on `/search` are apart (`maxTopK`, env vars, 10 and 20) and not in the admin app.
-- The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`. There is no hourly or per-minute limit on
+- The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`,
+  and `rag:ratelimit:dev:…` unless `VERCEL_ENV` is `production` (`limiterName`, `src/lib/billing/limits.ts`): production and
+  previews share one Redis, and all other keys in it. There is no hourly or per-minute limit on
   chat or search. It approximates sliding with fixed 30-day blocks: requests come back a few at a
   time, and `reset` / `resetAt` is the latest moment by which at least one is back, not the moment
   all are (after lowering a limit below what someone used it can take longer). These limiters keep no in-memory cache of refusals and record no Upstash analytics. The

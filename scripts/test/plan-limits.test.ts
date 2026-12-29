@@ -13,6 +13,7 @@ import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { getBillingUsageSummary, planKey, planLimiter, userLimits } from "@/lib/billing/limits";
 import { planLimits, planLimitsInput } from "@/lib/billing/plan-limits";
 import { getChatRateLimiter } from "@/lib/chat/rate-limit";
+import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
 import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
 
@@ -253,13 +254,13 @@ void (async () => {
   );
 
   // Usage back to zero.
-  const use = async (id: string, kind: "chat" | "search", times: number, as: Awaited<ReturnType<typeof plan>>) => {
+  const count = async (id: string, kind: "chat" | "search", times: number, as: Awaited<ReturnType<typeof plan>>) => {
     for (let i = 0; i < times; i++) await planLimiter(kind, as)!.limit(planKey(kind, as, id));
   };
-  await use("anna", "search", 3, lowered);
-  await use("bob", "chat", 2, pro);
-  await use("bob", "search", 6, pro);
-  await use("bob", "chat", 1, lowered); // from before bob was Pro
+  await count("anna", "search", 3, lowered);
+  await count("bob", "chat", 2, pro);
+  await count("bob", "search", 6, pro);
+  await count("bob", "chat", 1, lowered); // from before bob was Pro
   const usedBy = async (id: string, isPro = false) => {
     const { limits } = await userLimits({ id, email: `${id}@example.com` }, plan(id, isPro));
     return [limits.chat.used, limits.search.used].join();
@@ -295,6 +296,43 @@ void (async () => {
   const unknown = [await call(boss, "reset-usage", { userId: "nobody", kind: "chat" }), await service("reset-usage", { userId: "nobody", kind: "chat" })];
   check("an unknown user → 404", unknown.every((r) => r.status === 404 && r.json.code === "USER_NOT_FOUND"));
   check("an unknown kind → 400", (await call(boss, "reset-usage", { userId: "anna", kind: "all" })).status === 400);
+
+  // One Redis for production and the previews.
+  const env = process.env.VERCEL_ENV;
+  const useAll = async () => {
+    const as = await plan("anna");
+    await count("anna", "chat", 2, as);
+    await count("anna", "search", 1, as);
+    const req = new Request("https://chatlds.it/api/chat", { headers: { [CLIENT_IP_HEADER]: "203.0.113.7" } });
+    return getChatRateLimiter(await plan("guest:1"))!(req, "guest:1");
+  };
+  const names = () => [...counters.keys()].map((key) => key.replace(/:\d+$/, "")).sort().join(" ");
+  counters.clear();
+  process.env.VERCEL_ENV = "production";
+  await useAll();
+  const inProduction = JSON.stringify([...counters]);
+  check(
+    "production keeps its keys",
+    names() ===
+      "rag:ratelimit:chat:monthly:free:chat:free:anna rag:ratelimit:chat:monthly:guest-ip:203.0.113.7 " +
+        "rag:ratelimit:chat:monthly:guest:chat:guest:guest:1 rag:ratelimit:search:monthly:free:search:free:anna"
+  );
+  process.env.VERCEL_ENV = "preview";
+  const unused = await usedBy("anna");
+  await (await useAll()).giveBack();
+  const usedInDev = await usedBy("anna");
+  const cleared = (await service("reset-usage", { userId: "anna", kind: "both" })).json.cleared;
+  for (const key of counters.keys()) if (key.startsWith("rag:ratelimit:dev:") && !counters.get(key)) counters.delete(key);
+  check(
+    "a preview counts, shows, gives back and clears its own, and leaves production's alone",
+    unused === "0,0" &&
+      usedInDev === "2,1" &&
+      same(cleared, { chat: 2, search: 1 }) &&
+      JSON.stringify([...counters].filter(([key]) => key.includes(":monthly:"))) === inProduction
+  );
+  if (env) process.env.VERCEL_ENV = env;
+  else delete process.env.VERCEL_ENV;
+
   delete process.env.UPSTASH_REDIS_REST_URL;
   const noRedis = await call(boss, "reset-usage", { userId: "anna", kind: "chat" });
   check("without counters it does not say it did", noRedis.status === 503 && noRedis.json.code === "REDIS_NOT_CONFIGURED");

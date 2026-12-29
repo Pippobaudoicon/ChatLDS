@@ -605,7 +605,7 @@ void (async () => {
     "reading the limits counts nothing",
     commands.length === 4 &&
       commands.every(([name, hash]) => /^evalsha$/i.test(name) && hash.startsWith("ee3a3265")) &&
-      commands.some((c) => c[3].startsWith("rag:ratelimit:chat:monthly:free:chat:free:anna:"))
+      commands.some((c) => c[3].includes("chat:monthly:free:chat:free:anna:"))
   );
 
   if (failures > 0) {
