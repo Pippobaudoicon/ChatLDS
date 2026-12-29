@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.191
+
+- Opening a chat no longer downloads and runs the code, formula and diagram tools (about 315 KB compressed) unless an answer may
+  need them, and no longer formats every answer twice. Answers look the same.
+
 ## 0.12.188
 
 - "Stop sharing" in the share window and the delete button in the list of shared links ask for confirmation before closing a link.
