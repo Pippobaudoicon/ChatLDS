@@ -7,6 +7,7 @@
 import { lt } from "drizzle-orm";
 import type { BetterAuthPlugin, HookEndpointContext } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { pathWithChange } from "@/lib/billing/plan-limits";
 import { getDb } from "@/lib/db";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { CLIENT_IP_HEADER, network } from "./client-ip";
@@ -116,6 +117,8 @@ const TYPES: Record<string, string> = {
   "/admin/revoke-user-sessions": "admin-revoke-sessions",
   "/admin/revoke-session": "admin-revoke-sessions",
   "/admin/delete-user": "admin-delete-user",
+  "/admin/save-plan-limits": "admin-save-plan-limits",
+  "/admin/reset-usage": "admin-reset-usage",
   "/admin/save-study-week": "admin-save-study-week",
   "/admin/send-news": "admin-send-news",
   "/admin/save-guardrail": "admin-save-guardrail",
@@ -183,7 +186,12 @@ async function eventOf(ctx: HookEndpointContext) {
         : endedSessionOf.get(ctx.context);
   // Which rule: a new one has its id only in the answer.
   const rule = path.endsWith("-guardrail") ? (body.id ?? answer?.id) : undefined;
-  const where = typeof rule === "string" ? `${path}?id=${encodeURIComponent(rule.slice(0, 60))}` : path;
+  const where =
+    typeof rule === "string"
+      ? `${path}?id=${encodeURIComponent(rule.slice(0, 60))}`
+      : !error && (path === "/admin/save-plan-limits" || path === "/admin/reset-usage")
+        ? pathWithChange(path, returned)
+        : path;
   return { type, outcome, reason, userId, targetUserId, path: path === NO_PATH ? null : where };
 }
 

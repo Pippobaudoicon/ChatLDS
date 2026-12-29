@@ -9,7 +9,8 @@ import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, 
 import { admin, twoFactor } from "better-auth/plugins";
 import { createAccessControl } from "better-auth/plugins/access";
 import { z } from "zod";
-import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { resetUsage, resetUsageInput, userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { listPlanLimits, planLimitsInput, savePlanLimits } from "@/lib/billing/plan-limits";
 import { votedAnswers } from "@/lib/chat/voted-answers";
 import {
   dropGuardrail,
@@ -103,6 +104,23 @@ const adminGuard = (save?: SaveEvent) =>
         "/admin/users-near-limit",
         { method: "GET", query: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }) },
         async (ctx) => ctx.json({ users: await usersNearLimit(ctx.query.percent) })
+      ),
+      adminPlanLimits: createAuthEndpoint("/admin/plan-limits", { method: "GET" }, async (ctx) =>
+        ctx.json(await listPlanLimits())
+      ),
+      adminSavePlanLimits: createAuthEndpoint(
+        "/admin/save-plan-limits",
+        { method: "POST", body: planLimitsInput },
+        async (ctx) => ctx.json(await savePlanLimits(ctx.body))
+      ),
+      adminResetUsage: createAuthEndpoint(
+        "/admin/reset-usage",
+        { method: "POST", body: resetUsageInput },
+        async (ctx) => {
+          const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
+          if (!user) throw new APIError("NOT_FOUND", { code: "USER_NOT_FOUND", message: "User not found" });
+          return ctx.json(await resetUsage(ctx.body));
+        }
       ),
       // What people wrote: only here, behind the guard. Not for the admin service (MCP).
       adminVotedAnswers: createAuthEndpoint(

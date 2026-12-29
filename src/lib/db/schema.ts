@@ -339,6 +339,14 @@ export const guardrails = pgTable("guardrails", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// The numbers of each plan, changed in the admin app (src/lib/billing/plan-limits.ts).
+export const planLimits = pgTable("plan_limits", {
+  plan: text("plan").primaryKey(), // guest, free, pro
+  chatRequests: integer("chat_requests").notNull(), // per 30 days, as the searches
+  searchRequests: integer("search_requests").notNull(),
+  maxSources: integer("max_sources"), // the most one answer may use; null for guests, who follow Free
+});
+
 // The "Come, Follow Me" lessons as the official manual prints them (src/lib/study-lessons-import.ts).
 // Apart from study_weeks, which the admin app rewrites.
 export const studyLessons = pgTable(

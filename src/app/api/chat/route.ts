@@ -36,7 +36,7 @@ import {
   createMemoryTools,
   getUserMemoryBrief,
 } from "@/lib/memory/conversation-memory";
-import { getSessionEntitlements, maxResponseSources } from "@/lib/billing/entitlements";
+import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { buildChatHistory, createAnswerSources, fitFixedChunks } from "@/lib/chat/history";
 import {
   isChatGenerationActive,
@@ -144,8 +144,8 @@ export async function POST(req: Request) {
   const entitlements = await latency.phase("entitlements", () =>
     getSessionEntitlements(userId)
   );
-  const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
-  const maxSources = maxResponseSources(entitlements.isPro);
+  const { maxSources } = entitlements.limits;
+  const effectiveTopK = Math.min(topK, maxSources);
   // "Super" (every namespace) is a signed-in feature; guests stay on the standard set.
   const sources =
     entitlements.plan === "guest"

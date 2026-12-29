@@ -2,7 +2,9 @@
  * The limits counted per person, and how an admin reads them. The routes that enforce a limit
  * take its limiter from here, so both look at the same counter.
  */
+import { APIError } from "better-auth/api";
 import { desc, eq, gt, max } from "drizzle-orm";
+import { z } from "zod";
 import { authUsers } from "@/lib/auth/schema";
 import { emailLimiter } from "@/lib/auth/email";
 import { getDb } from "@/lib/db";
@@ -10,9 +12,9 @@ import { conversations } from "@/lib/db/schema";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import {
   getSessionEntitlements,
-  maxResponseSources,
   RATE_LIMIT_WINDOW,
   type BillingEntitlements,
+  type SubscriptionPlan,
 } from "./entitlements";
 import {
   getWindowMs,
@@ -23,11 +25,12 @@ import {
 
 /** The plan's limiter for chat or search (voice search counts as search). Null without Redis. */
 export function planLimiter(kind: BillingUsageKind, { plan, limits }: BillingEntitlements) {
-  const limit = kind === "chat" ? limits.chatRequests : limits.searchRequests;
-  // "monthly": counters of their own, apart from those of the shorter window before 0.12.189.
-  return getSlidingWindowRateLimit(`${kind}:monthly:${plan}`, limit, limits.window);
+  return monthlyLimiter(kind, plan, kind === "chat" ? limits.chatRequests : limits.searchRequests);
 }
-export const planKey = (kind: BillingUsageKind, { plan }: BillingEntitlements, userId: string) =>
+// "monthly": counters of their own, apart from those of the shorter window before 0.12.189.
+const monthlyLimiter = (kind: BillingUsageKind, plan: SubscriptionPlan, limit: number) =>
+  getSlidingWindowRateLimit(`${kind}:monthly:${plan}`, limit, RATE_LIMIT_WINDOW);
+export const planKey = (kind: BillingUsageKind, { plan }: Pick<BillingEntitlements, "plan">, userId: string) =>
   `${kind}:${plan}:${userId}`;
 
 /**
@@ -109,8 +112,35 @@ export async function userLimits(
     plan: plan.plan,
     source: plan.source,
     limits: { chat, search, signInEmails, playVerify },
-    perRequest: { maxTopK: limits.maxTopK, maxResponseSources: maxResponseSources(plan.isPro) },
+    perRequest: { maxTopK: limits.maxTopK, maxResponseSources: limits.maxSources },
   };
+}
+
+export const resetUsageInput = z.object({ userId: z.string(), kind: z.enum(["chat", "search", "both"]) });
+
+// Above any limit: a counter is read against one, which would hide what was used beyond it.
+const NO_LIMIT = 1_000_000;
+
+/**
+ * Gives one signed-in user their chat messages, searches or both back, and says how many were used.
+ * Both the Free and the Pro counter: after a change of plan the other one still counts.
+ */
+export async function resetUsage({ userId, kind }: z.infer<typeof resetUsageInput>) {
+  const cleared: Partial<Record<BillingUsageKind, number>> = {};
+  for (const one of kind === "both" ? (["chat", "search"] as const) : [kind]) {
+    const used = await Promise.all(
+      (["free", "pro"] as const).map(async (plan) => {
+        const limiter = monthlyLimiter(one, plan, NO_LIMIT);
+        if (!limiter) throw new APIError("SERVICE_UNAVAILABLE", { code: "REDIS_NOT_CONFIGURED", message: "No counters on this deployment" });
+        const key = planKey(one, { plan }, userId);
+        const { remaining } = await limiter.getRemaining(key);
+        await limiter.resetUsedTokens(key);
+        return NO_LIMIT - remaining;
+      })
+    );
+    cleared[one] = used[0] + used[1];
+  }
+  return { userId, cleared };
 }
 
 /**

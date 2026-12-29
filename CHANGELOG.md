@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.190
+
+- **The owner can change the plans' limits from the admin app, without a release**: chat messages and searches per 30 days for
+  guests, Free and Pro, and the most sources one answer may use for Free and Pro. In force everywhere within a minute.
+  Migration `0025_plan_limits.sql`, before or after deploying: without it the numbers in the code hold (`src/lib/billing/plan-limits.ts`).
+- **Pro answers use up to 30 sources instead of 50.** Free stays at 10. `CHAT_MAX_RESPONSE_SOURCES` and
+  `SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES` are no longer read and can be removed.
+- The owner can give one user their used chat messages, searches or both back.
+- Admin endpoints, also in the admin service (MCP): `plan-limits`, `save-plan-limits`, `reset-usage`. The log has the old and new
+  numbers, or the usage that was cleared.
+- The plan page says "up to N sources per answer" (it showed the results of one search). Fixed: its Free card showed the
+  signed-in user's own chat limit, so Pro users read 200 there.
+- `limits.maxSources` is new in `GET /api/billing/subscription`; nothing else changed there.
+
 ## 0.12.189
 
 - Chat and search limits are now per 30 days (sliding) instead of per hour: free 40 messages and 60 searches, Pro 200 and

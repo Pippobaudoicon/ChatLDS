@@ -41,13 +41,13 @@ const meta = (s: { providerMetadata?: unknown }) =>
 
 async function runTurn(q: Q) {
   const history = buildChatHistory([]);
-  const answerSources = createAnswerSources(history, 50);
+  const answerSources = createAnswerSources(history, 30);
   const tools: ToolSet = createRagTools({
     language: getIndexLanguage(),
     sources: SCOPE === "super" ? SUPER_SOURCES : ALL_SOURCES,
     topK: 20, // Pro cap (SUBSCRIPTION_PRO_MAX_TOP_K)
     initialChunks: [],
-    maxChunks: 50, // Pro cap (CHAT_MAX_RESPONSE_SOURCES)
+    maxChunks: 30, // Pro cap (src/lib/billing/plan-limits.ts)
     maxRetrievalCalls: 2,
     onSources: answerSources.add,
     codeOf: history.codeOf,
