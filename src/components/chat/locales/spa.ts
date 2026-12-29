@@ -106,7 +106,7 @@ export const spa = {
     slider: "Semana de estudio",
     // The sentence under the ruler: a link, and the question it sends.
     choices: [
-      { before: "Estúdiala ", label: "por tu cuenta", question: "Estudiemos juntos la lección de Ven, sígueme ({dates}, {passage})." },
+      { before: "Estúdiala ", label: "por tu cuenta", question: "Estudiemos juntos la lección de Ven, sígueme ({dates}, {passage}), empezando por la lectura. Indícame los versículos que conviene leer con calma y, con las Ayudas para las Escrituras, los detalles que suelen pasar desapercibidos: palabras, contexto, relación con otros pasajes. Después hazme algunas preguntas abiertas que surjan de esos detalles." },
       { before: ", ", label: "en familia", question: "Preparemos una noche de hogar en familia sobre la lección de Ven, sígueme ({dates}, {passage})." },
       { before: " o ", label: "con algunas preguntas", question: "Hazme preguntas para meditar sobre la lección de Ven, sígueme ({dates}, {passage})." },
       { before: ", o bien ", label: "prepara la lección", question: "Enseño la lección de Ven, sígueme ({dates}, {passage}). Ayúdame a prepararme: explícame los temas principales, búscame pasajes y discursos y dame preguntas para la clase." },

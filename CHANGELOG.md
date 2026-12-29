@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.195
+
+- **"Come, Follow Me", study it on your own**: the question it sends now asks for what makes a study interesting. It starts with the
+  reading, then asks for the verses to read slowly, the details people usually miss (words, context, links to other passages) from the
+  Scripture Helps, and open questions that come from those details. Before, it only said "let's study the lesson together", and the answer
+  tended to follow the prompt's five fixed points. In the three languages; the other three ways to go on are unchanged.
+
 ## 0.12.194
 
 - **"Come, Follow Me" in the empty chat**: a thin tab behind the top edge of the message box shows this week's passage. It opens
