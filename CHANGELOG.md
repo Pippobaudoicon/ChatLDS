@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.193
+
+- To study a "Come, Follow Me" week ("let's study this week's lesson together"), the chat also reads the Church's **Scripture
+  Helps** for its passage (historical and doctrinal background) and cites them as a second source. The answer goes through a key
+  verse, its background, how it leads to Christ, a conference talk and a question to ponder, and invites to seek personal revelation. "What do we study
+  on Sunday?" is answered as before, and lessons for a class are still not written.
+- `study_lessons` has a new column, `helps`. Migration `0026_study_lessons_helps.sql`: apply it **before** deploying, then run
+  `pnpm run db:load-lessons` to fill it for the lessons already there.
+- The lesson import reads the Scripture Helps each lesson links to. A week without them (Easter and Christmas in 2027), or whose page fails, is
+  loaded anyway and named in the summary; loading again never replaces a text with nothing.
+- `pnpm run db:load-lessons -- --dry-run` reads the Church's pages and prints what it finds, without the database.
+
 ## 0.12.192
 
 - What each plan can do is now in one place in the code, `src/lib/billing/capabilities.ts`: collections in chat and search, topic

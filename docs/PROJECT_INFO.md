@@ -759,7 +759,10 @@ Read this first before deep code exploration.
     answer (null for guests, who follow Free). `admin_reader` has no grant on it.
 - `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
   - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
-    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
+    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual.
+    `helps` (migration `0026_study_lessons_helps.sql`; apply before deploying, then load the lessons again): jsonb `{ title, url, text }`,
+    the Church's "Scripture Helps" page on the passage, 5,700 to 16,800 characters in 2027 (English and Italian); null for a week without (Easter, Christmas)
+    or whose page could not be read. Lists of lessons leave out `content` and `helps`. The chat
     reads only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
@@ -1040,7 +1043,9 @@ Notes:
     so the model sees the whole talk rather than whichever chunks semantic search
     surfaced (`matchType` exact/confirmed, `completedTalk: true`; `false` when the source cap left some of its parts out).
   - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
-    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
+    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. `study: true` (0.12.193; to
+    understand or study a week) adds a second source, the week's Scripture Helps (`gospel_study:<lang>:scripture-helps:<start date>`,
+    about 2,500 tokens), or a note when it has none. Otherwise it returns one citable
     source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
     2,400) when a year is asked or words match nothing. A book or chapter out of the program gives no source, only the
     note "Not studied in 2026 or 2027" (the years in the table). Of several weeks that match, the next one from today; the others are in
@@ -1587,6 +1592,10 @@ Reference template: `.env.example`.
 - "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host, up to the first dot>` loads into `study_lessons` every manual listed on
   the Church's "Come, Follow Me" page, in three languages, and stops if `DATABASE_URL` is on another host. A manual is
   written only when all its pages were read and its weeks follow one another; running it again picks up corrections.
+  Each lesson also gets the Scripture Helps page it links to, when there is one: a week without is loaded with `helps` null and
+  named in the summary, and never replaces a text already there. After 200 s no more of them are read, so the cron ends in its 300 s; the cron
+  does not come back for them, running the command again does. `--dry-run` in place of the host reads the pages of every manual, prints
+  weeks, Scripture Helps and lengths, and does not open the database.
   Next year's manual comes by itself: `/api/cron/study-lessons`, Mondays 05:00 UTC from September to January, loads one
   missing manual and language per run. 500 means a page could not be read or a language has no lesson two weeks from
   now: see `errors` in the response and `[study-lessons]` in the log. The lessons we had stay, and the next Monday retries.

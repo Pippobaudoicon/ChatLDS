@@ -2,16 +2,16 @@ import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { studyLessons } from "@/lib/db/schema";
 import { foldText, parseReferences } from "@/lib/scripture/references";
-import type { LessonLanguage } from "@/lib/types";
+import type { LessonLanguage, ScriptureHelps } from "@/lib/types";
 
-const { content: _content, ...withoutContent } = getTableColumns(studyLessons);
+const { content: _content, helps: _helps, ...withoutTexts } = getTableColumns(studyLessons);
 
-/** A "Come, Follow Me" week, without the text of its lesson. */
-export type Lesson = Omit<typeof studyLessons.$inferSelect, "content">;
+/** A "Come, Follow Me" week, without the texts of its lesson and Scripture Helps. */
+export type Lesson = Omit<typeof studyLessons.$inferSelect, "content" | "helps">;
 
 /** Every week we have in these languages, oldest first. */
 export const listLessons = (languages: LessonLanguage[]): Promise<Lesson[]> =>
-  getDb().select(withoutContent).from(studyLessons).where(inArray(studyLessons.language, languages)).orderBy(asc(studyLessons.startDate));
+  getDb().select(withoutTexts).from(studyLessons).where(inArray(studyLessons.language, languages)).orderBy(asc(studyLessons.startDate));
 
 export async function getLessonText({ startDate, language }: Lesson): Promise<string> {
   const [row] = await getDb()
@@ -19,6 +19,15 @@ export async function getLessonText({ startDate, language }: Lesson): Promise<st
     .from(studyLessons)
     .where(and(eq(studyLessons.startDate, startDate), eq(studyLessons.language, language)));
   return row.content;
+}
+
+/** The Church's "Scripture Helps" page on the week's passage; null for the few weeks without one. */
+export async function getLessonHelps({ startDate, language }: Lesson): Promise<ScriptureHelps | null> {
+  const [row] = await getDb()
+    .select({ helps: studyLessons.helps })
+    .from(studyLessons)
+    .where(and(eq(studyLessons.startDate, startDate), eq(studyLessons.language, language)));
+  return row.helps;
 }
 
 /** The year of the lesson's manual, from its address: the 2027 manual starts on 28 December 2026. */
@@ -95,7 +104,7 @@ const CALENDAR_TIMEOUT_MS = 1500;
 export async function studyCalendar(today: string): Promise<string> {
   const monday = mondayOf(today);
   const load = getDb()
-    .select(withoutContent)
+    .select(withoutTexts)
     .from(studyLessons)
     .where(and(eq(studyLessons.language, "eng"), inArray(studyLessons.startDate, [monday, addDays(monday, 7)])))
     .catch((error): Lesson[] => {

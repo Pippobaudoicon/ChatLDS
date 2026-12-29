@@ -16,6 +16,12 @@ export type SourceType =
 export type CorpusLanguage = "ita" | "eng";
 /** "Come, Follow Me" lessons are also in Spanish; the rest of the corpus is not. */
 export type LessonLanguage = CorpusLanguage | "spa";
+/** The Church's "Scripture Helps" page on the passage of a "Come, Follow Me" week. */
+export interface ScriptureHelps {
+  title: string;
+  url: string;
+  text: string;
+}
 export type UiLanguage = "ita" | "eng" | "fra" | "spa" | "por" | "deu";
 export type Language = CorpusLanguage;
 export type ChatGenerationStatus = "idle" | "streaming" | "complete" | "error";

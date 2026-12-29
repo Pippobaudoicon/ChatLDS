@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { addDays, findLessons, getLessonText, listLessons, manualYear, mondayOf, passageIn, type Lesson } from "@/lib/study-lessons";
+import { addDays, findLessons, getLessonHelps, getLessonText, listLessons, manualYear, mondayOf, passageIn, type Lesson } from "@/lib/study-lessons";
 import type { ChatProgressData, SourceChunk } from "@/lib/types";
 import { toToolChunk } from "../shared/chunk-formatting";
 import type { RagToolContext } from "../shared/tool-context";
@@ -12,12 +12,17 @@ const inputSchema = z.object({
       'One of: a day of the week wanted, "YYYY-MM-DD", counted from today\'s date in the user message; a book and chapter or a holiday in English, to find its week ("Romans 8", "Easter 2027"; for an event or a parable, the chapter that tells it: "Matthew 5" for the Sermon on the Mount); a year, "2027", for its whole schedule'
     ),
   language: z.enum(["eng", "ita", "spa"]).describe("Language of the user's question; eng for any other language"),
+  study: z
+    .boolean()
+    .optional()
+    .describe('true to understand, explore or study a week: also gives the Church\'s "Scripture Helps" for its passage (historical and doctrinal background). Leave it out when the user only asks what is studied, or when'),
 });
 
-/** The two reads, replaced in tests. */
+/** The reads, replaced in tests. */
 export interface LessonStore {
   list: typeof listLessons;
   text: typeof getLessonText;
+  helps: typeof getLessonHelps;
 }
 
 export interface ComeFollowMeDeps {
@@ -43,14 +48,15 @@ const chunkOf = ({ language, manual, startDate, url }: Lesson, rest: { id?: stri
 
 /**
  * `come_follow_me`: the "Come, Follow Me" schedule and lessons, from `study_lessons`.
- * One citable source per call: a whole lesson, or a year's schedule.
+ * One citable source per call, a whole lesson or a year's schedule; with `study`, also the
+ * lesson's Scripture Helps.
  */
-export function createComeFollowMeTool({ context, today, onProgress, store = { list: listLessons, text: getLessonText } }: ComeFollowMeDeps) {
+export function createComeFollowMeTool({ context, today, onProgress, store = { list: listLessons, text: getLessonText, helps: getLessonHelps } }: ComeFollowMeDeps) {
   return tool({
     description:
       'The Church\'s "Come, Follow Me" (Italian "Vieni e seguimi", Spanish "Ven, sígueme") schedule and lessons from the official manual. Gives the whole lesson of one week (found by a day, a passage or a holiday), with ideas for home, church and children, or the schedule of a year. Weeks run Monday to Sunday: a Sunday class has the lesson of the week that ends that Sunday. Call it once per week or year you need, together with the other tools.',
     inputSchema,
-    execute: async ({ find, language }) => {
+    execute: async ({ find, language, study }) => {
       const startedAt = Date.now();
       onProgress?.({ phase: "sources", toolName: "come_follow_me" });
       try {
@@ -65,10 +71,16 @@ export function createComeFollowMeTool({ context, today, onProgress, store = { l
         const lesson = matches.find((match) => addDays(match.startDate, 6) >= today) ?? matches.at(-1);
 
         let chunk: SourceChunk | undefined;
+        let helpsChunk: SourceChunk | undefined;
         let note: string | undefined;
         if (lesson) {
-          chunk = chunkOf(lesson, { title: lessonTitle(lesson), text: await store.text(lesson) });
+          const [text, helps] = await Promise.all([store.text(lesson), study ? store.helps(lesson) : null]);
+          chunk = chunkOf(lesson, { title: lessonTitle(lesson), text });
           note = "This is the whole lesson.";
+          if (helps) {
+            helpsChunk = { ...chunkOf(lesson, { id: `gospel_study:${language}:scripture-helps:${lesson.startDate}`, title: helps.title, text: helps.text }), url: helps.url };
+            note = "These are the whole lesson and its Scripture Helps.";
+          } else if (study) note += " This week has no Scripture Helps.";
         } else if (passageIn(find).length && (!year || years.includes(year))) {
           note = `Not studied in ${year ?? years.join(" or ")}.`;
         } else {
@@ -87,11 +99,17 @@ export function createComeFollowMeTool({ context, today, onProgress, store = { l
           else if (!chunk) note = `Only these years are available: ${years.join(", ")}.`;
         }
 
-        const indexed = chunk ? await context.claimChunks([chunk], 0) : [];
+        const chunks = [chunk, helpsChunk].filter((found) => found !== undefined);
+        const indexed = chunks.length ? await context.claimChunks(chunks, 0) : [];
         onProgress?.({ phase: "tools", toolName: "come_follow_me", sourceCount: indexed.length, cacheHit: false, elapsedMs: Date.now() - startedAt });
-        if (chunk && !indexed.length) {
-          const already = context.codeIfGiven(chunk.id);
-          note = already ? `Already given as [${already}].` : `Found "${chunk.title}", but its text is not given: the sources are full.`;
+        const missing = chunks.filter(({ id }) => !indexed.some((given) => given.chunk.id === id));
+        if (missing.length) {
+          note = missing
+            .map(({ id, title }) => {
+              const already = context.codeIfGiven(id);
+              return already ? `Already given as [${already}].` : `Found "${title}", but its text is not given: the sources are full.`;
+            })
+            .join(" ");
         }
         return {
           find,

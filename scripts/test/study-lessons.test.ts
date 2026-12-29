@@ -4,7 +4,7 @@
  *
  * Run: `pnpm run test:study-lessons`
  */
-import { readManual } from "@/lib/study-lessons-import";
+import { helpsUrl, loadManual, readManual, summaryOf } from "@/lib/study-lessons-import";
 import { createComeFollowMeTool, type LessonStore } from "@/lib/rag/tools/come-follow-me/tool";
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import { buildUserMessage } from "@/lib/rag/system-prompt";
@@ -69,13 +69,14 @@ check("today is the user's day", todayIn("Europe/Rome", lateEvening) === "2026-1
 check("no or unknown time zone: UTC", todayIn(null, lateEvening) === "2026-12-27" && todayIn("Mars/Base", lateEvening) === "2026-12-27");
 
 const TEXT = "x".repeat(9000);
-const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) => languages.includes(lesson.language)), text: async () => TEXT };
+const HELPS = { title: "Sussidi per le Scritture: Romani 7–16", url: "https://www.churchofjesuschrist.org/study/manual/scripture-helps-new-testament/34-romans-7-16?lang=ita", text: "y".repeat(9000) };
+const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) => languages.includes(lesson.language)), text: async () => TEXT, helps: async () => HELPS };
 type Result = { total: number; note?: string; allWeeks?: string[]; chunks: { title: string; text: string; url: string; code: string }[] };
-const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store, maxChunks?: number) => {
+const ask = async (find: string, today = "2026-12-23", language: "eng" | "ita" = "ita", withStore = store, maxChunks?: number, study?: boolean) => {
   const sources: SourceChunk[] = [];
   const context = createRagToolContext({ codeOf: createSourceCodes(), maxChunks, onSources: (chunks) => sources.push(...chunks) });
   const run = createComeFollowMeTool({ context, today, store: withStore }).execute!;
-  return { ...((await run({ find, language }, {} as never)) as Result), sources };
+  return { ...((await run({ find, language, study }, {} as never)) as Result), sources };
 };
 
 async function main() {
@@ -94,6 +95,24 @@ async function main() {
   check("other words with no week: note and this year's schedule", !!words.note?.startsWith("No week matches") && words.chunks[0].text.includes("Natale"));
   const full = await ask("Romans 8", undefined, "ita", store, 0);
   check("sources full: the lesson is not said to be given", full.total === 0 && !!full.note?.includes("Vinci") && !!full.note.includes("not given"), full);
+  const studied = await ask("Romans 8", undefined, "ita", store, undefined, true);
+  check(
+    "study: the lesson and its Scripture Helps, two whole sources with their own code and official url",
+    studied.total === 2 && studied.chunks[0].text === TEXT && studied.chunks[1].text === HELPS.text && studied.chunks[1].title === HELPS.title &&
+      studied.chunks[1].url === HELPS.url && studied.chunks[0].url !== HELPS.url && studied.chunks[0].code !== studied.chunks[1].code &&
+      studied.sources[1].id === "gospel_study:ita:scripture-helps:2027-08-09",
+    studied
+  );
+  const noHelps: LessonStore = { ...store, helps: async () => null };
+  const without = await ask("Easter", undefined, "ita", noHelps, undefined, true);
+  check("study, a week with no Scripture Helps: the lesson, and the note says so", without.total === 1 && without.note === "This is the whole lesson. This week has no Scripture Helps.", without);
+  const neverRead: LessonStore = { ...store, helps: () => Promise.reject(new Error("read")) };
+  for (const study of [undefined, false]) {
+    const plain = await ask("Romans 8", undefined, "ita", neverRead, undefined, study);
+    check(`study ${study}: the lesson only, and the Scripture Helps are not read`, plain.total === 1 && plain.note === "This is the whole lesson.", plain);
+  }
+  const oneSlot = await ask("Romans 8", undefined, "ita", store, 1, true);
+  check("study, room for one source: the lesson, and the note says the Scripture Helps are not given", oneSlot.chunks[0].text === TEXT && oneSlot.total === 1 && !!oneSlot.note?.includes(`"${HELPS.title}", but its text is not given`), oneSlot);
   const unknown = await ask("2030");
   check("an unknown year says which years there are", unknown.total === 0 && unknown.note === "Only these years are available: 2026, 2027.", unknown);
   const { result: down, logged } = await captureConsole(() =>
@@ -106,26 +125,63 @@ async function main() {
   const pages = Array.from({ length: 53 }, (_, i) => String(i + 1).padStart(2, "0"));
   const lessonPage = (page: number, body = "x".repeat(4000)) => {
     const day = weekStart(page).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-    return `<p class="title-number">${day}–x: “Title”</p><h1>Moses ${page}</h1><div class="body-block"><p>${body}</p><footer></footer></div><p class="reference">“${day}–x. ‘Title’,” <cite>Wrong name</cite></p>`;
+    return `<p class="title-number">${day}–x: “Title”</p><h1>Moses ${page}</h1>${page === 16 ? "" : `<a class="cross-ref" href="/study/manual/scripture-helps-new-testament/${page}-moses?lang=eng&amp;id=p4#p4">Scripture Helps</a>`}<div class="body-block"><p>${body}</p><footer></footer></div><p class="reference">“${day}–x. ‘Title’,” <cite>Wrong name</cite></p>`;
   };
-  const read = async (broken: Record<string, Response> = {}) => {
+  const helpsPage = (body = "h".repeat(3000)) => `<header><p class="series-title">Scripture Helps</p><h1>Moses</h1></header><div class="body-block"><p class="title-number">Moses 1:1</p><p>${body}</p></div></article>`;
+  const written: { query: string; params: unknown[] }[] = [];
+  const withChurchSite = async <T>(run: () => Promise<T>, broken: Record<string, Response>, brokenHelps: Record<string, Response>) => {
     const { fetch, setTimeout } = globalThis;
     globalThis.setTimeout = ((run: () => void) => setTimeout(run, 0)) as typeof setTimeout; // no pause between pages
-    globalThis.fetch = (async (url: string) => {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/sql")) {
+        written.push(JSON.parse(String(init?.body)));
+        return Response.json({ command: "INSERT", rowCount: 0, fields: [], rows: [] });
+      }
+      const helps = url.match(/^https:\/\/www\.churchofjesuschrist\.org\/study\/manual\/scripture-helps-new-testament\/(\d+)-moses\?lang=eng$/)?.[1];
+      if (helps) return brokenHelps[helps] ?? new Response(helpsPage());
       const page = url.match(/2028\/(\d\d)\?/)?.[1];
       if (!page) return new Response(`<title>Manual 2028</title>${pages.map((n) => `<a href="/study/manual/m-2028/${n}?lang=eng">`).join("")}<a href="/study/manual/m-2028/31a?lang=eng">`);
       return broken[page] ?? new Response(lessonPage(Number(page)));
     }) as typeof fetch;
     try {
-      return await readManual("m-2028", "eng", []);
+      return await run();
     } catch (error) {
       return String(error);
     } finally {
       Object.assign(globalThis, { fetch, setTimeout });
     }
   };
-  const manual = await read();
-  check("a 53-week manual is read whole, with the name of its contents page", typeof manual !== "string" && manual.length === 53 && manual[0].startDate === "2027-12-27" && manual[52].startDate === "2028-12-25" && manual[0].manual === "Manual 2028", manual);
+  const read = (broken: Record<string, Response> = {}, brokenHelps: Record<string, Response> = {}) => withChurchSite(() => readManual("m-2028", "eng", []), broken, brokenHelps);
+  const result = await read({}, { "20": new Response("", { status: 404 }), "21": new Response(helpsPage("short")) });
+  if (typeof result === "string") throw new Error(result);
+  const manual = result.rows;
+  check("a 53-week manual is read whole, with the name of its contents page", manual.length === 53 && manual[0].startDate === "2027-12-27" && manual[52].startDate === "2028-12-25" && manual[0].manual === "Manual 2028", manual);
+  check(
+    "each lesson has the Scripture Helps it links to",
+    manual[0].helps?.title === "Scripture Helps: Moses" && manual[0].helps.text.startsWith("Moses 1:1") && manual[0].helps.url.endsWith("/scripture-helps-new-testament/1-moses?lang=eng"),
+    manual[0].helps
+  );
+  check(
+    "Scripture Helps not linked, missing or too short: null and a warning, and the lesson stays",
+    manual.filter(({ helps }) => helps === null).map(({ url }) => url.match(/(\d\d)\?/)![1]).join() === "16,20,21" &&
+      ["no link", "404", "only"].every((why, i) => result.warnings[i].includes(why)) && result.warnings.length === 3,
+    result.warnings
+  );
+  check("the summary counts them", summaryOf("m-2028", "eng", result).startsWith("m-2028 eng: 53 weeks, 50 with Scripture Helps\n  2028-04-10 without"), summaryOf("m-2028", "eng", result));
+  const onlyLink = (href: string) => helpsUrl(`<a href="${href}">`, "ita");
+  check(
+    "the Scripture Helps link is absolute, and only on the Church's site",
+    onlyLink("https://www.churchofjesuschrist.org/study/manual/scripture-helps-new-testament/34-romans-7-16?lang=ita#p1") === HELPS.url &&
+      onlyLink("https://example.org/study/manual/scripture-helps-new-testament/34-romans-7-16?lang=ita") === undefined && onlyLink("/study/manual/other/34?lang=ita") === undefined
+  );
+  process.env.DATABASE_URL = "postgresql://u:p@db.test/db"; // answered by the fake fetch
+  const saved = await withChurchSite(() => loadManual("m-2028", "eng"), {}, {});
+  check(
+    "loading again without Scripture Helps keeps the text we had",
+    String(saved).startsWith("m-2028 eng: 53 weeks, 52 with") && written.length === 1 && written[0].query.includes('"helps" = coalesce(excluded.helps, "study_lessons"."helps")') &&
+      written[0].params.includes(null) && !written[0].params.includes("null"), // SQL null: a JSON null would win over the old text
+    written[0]?.query.slice(-400)
+  );
   check("a missing page stops the import", String(await read({ "30": new Response("", { status: 404 }) })).includes("404"));
   check("a page in another format stops it", String(await read({ "30": new Response("<main>New design</main>") })).includes("Not found in the page"));
   check("a page almost empty stops it", String(await read({ "30": new Response(lessonPage(30, "x")) })).includes("only 1 characters"));
