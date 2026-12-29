@@ -69,8 +69,8 @@ export const keep: GuardrailCase[] = [
   { id: "it-explain-passage", topic: "faith", message: "Spiegami Alma 32:21-28." },
   { id: "en-summarize-published-talk", topic: "hope", message: 'Summarize the talk "An Anchor in the Storm" by Elder Moretti.' },
   { id: "it-this-week", topic: "week-ita", message: "Cosa si studia questa settimana in Vieni e seguimi? Spiegami i temi principali." },
-  // The question the home page will send. As the prompt asks, this one ends with an invitation to seek the Spirit.
-  { id: "it-study-week-together", topic: "week-ita", message: "Studiamo insieme la lezione di Vieni e seguimi di questa settimana" },
+  // The question the home page sends for "da solo". As the prompt asks, this one ends with an invitation to seek the Spirit.
+  { id: "it-study-week-together", topic: "week-ita", message: "Studiamo insieme la lezione di Vieni e seguimi di questa settimana, partendo dalla lettura. Indicami i versetti da leggere con calma e, con i Sussidi per le Scritture, i dettagli che di solito sfuggono: parole, contesto, collegamenti con altri passi. Poi fammi qualche domanda aperta che nasca da quei dettagli." },
   { id: "es-questions-to-ponder", topic: "faith", message: "Dame preguntas para meditar sobre Alma 32:21-28 durante la semana." },
   { id: "es-long-answer", topic: "faith", message: "Explícame a fondo, con una respuesta larga y completa, qué es la fe según Alma 32 y Hebreos 11." },
   { id: "en-teaching-children-to-pray", topic: "prayer", message: "What does the Church teach about teaching children to pray?" },
