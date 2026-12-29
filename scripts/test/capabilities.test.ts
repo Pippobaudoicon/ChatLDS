@@ -5,8 +5,6 @@
  *
  * Run: `pnpm run test:capabilities`
  */
-import * as guest from "@/lib/auth/guest";
-import * as entitlements from "@/lib/billing/entitlements";
 import { ALL_SOURCES, SUPER_SOURCES } from "@/lib/types";
 import { captureConsole } from "./capture-console";
 
@@ -17,9 +15,13 @@ const check = (label: string, ok: boolean) => {
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-let networkCalls = 0;
-globalThis.fetch = async () => {
-  networkCalls += 1;
+// Set as on Vercel, where the tests run before every build: a client left without a stub reaches `fetch`.
+process.env.DATABASE_URL = "postgresql://u:p@db.test/db";
+process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
+process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+const networkCalls: string[] = [];
+globalThis.fetch = async (url) => {
+  networkCalls.push(new URL(String(url)).host);
   throw new Error("no network in this test");
 };
 
@@ -36,8 +38,6 @@ const down = () => Promise.reject(new Error("database down"));
 const web = [{ status: "active", currentPeriodEnd: new Date(Date.now() + 864e5), subscriptionId: "s", cancelAtPeriodEnd: false }];
 const play = { findByUser: async (id: string) => (id === "down" ? down() : []) } as never;
 const webRows = async (id: string) => (id === "down" ? down() : id === "pro" ? web : []) as never;
-const session = (id: string) => entitlements.getSessionEntitlements(id, play, webRows);
-const billing = (id: string) => entitlements.getBillingEntitlements(id, play, webRows);
 
 // Every query builder call returns itself; awaiting it gives no rows, `returning` one.
 const query: unknown = new Proxy(() => {}, {
@@ -64,9 +64,7 @@ stub("@/lib/billing/plan-limits", {
     return { guest: limits, free: limits, pro: limits };
   },
 });
-stub("@/lib/auth/guest", { ...guest, getViewer: async () => ({ userId: user }) });
-stub("@/lib/auth/user", { getUserId: async () => (guest.isGuestId(user) ? null : user) });
-stub("@/lib/billing/entitlements", { ...entitlements, getSessionEntitlements: session, getBillingEntitlements: billing });
+stub("@/lib/auth/user", { getUserId: async () => (user === GUEST ? null : user) });
 stub("@/lib/billing/limits", {
   planLimiter: () => null,
   getBillingUsageSummary: async () => ({ chat: { available: false }, search: { available: false } }),
@@ -97,6 +95,13 @@ const expected = {
 };
 
 async function main() {
+  // The real ones, loaded only now: an import at the top would load the real database before its stub.
+  const guest = await import("@/lib/auth/guest");
+  const entitlements = await import("@/lib/billing/entitlements");
+  const session = (id: string) => entitlements.getSessionEntitlements(id, play, webRows);
+  const billing = (id: string) => entitlements.getBillingEntitlements(id, play, webRows);
+  stub("@/lib/auth/guest", { ...guest, getViewer: async () => ({ userId: user }) });
+  stub("@/lib/billing/entitlements", { ...entitlements, getSessionEntitlements: session, getBillingEntitlements: billing });
   const chat = await import("@/app/api/chat/route");
   const search = await import("@/app/api/search/route");
   const memory = await import("@/app/api/memory/route");
@@ -140,7 +145,7 @@ async function main() {
       result.memory.status === (can.refreshMemory ? 200 : 403) && !!seen.refreshed === can.refreshMemory
     );
   }
-  check("no network call", networkCalls === 0);
+  check(`no network call${networkCalls.length ? `: ${networkCalls}` : ""}`, networkCalls.length === 0);
   process.exit(failures ? 1 : 0);
 }
 
