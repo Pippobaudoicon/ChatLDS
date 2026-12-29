@@ -7,6 +7,7 @@
   Migration `0025_plan_limits.sql`, before or after deploying: without it the numbers in the code hold (`src/lib/billing/plan-limits.ts`).
 - **Pro answers use up to 30 sources instead of 50.** Free stays at 10. `CHAT_MAX_RESPONSE_SOURCES` and
   `SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES` are no longer read and can be removed.
+- A conference talk cut by the source limit is no longer described to the model as complete.
 - The owner can give one user their used chat messages, searches or both back.
 - Previews (dev.chatlds.it) count chat messages and searches apart from production, in the same Redis (`rag:ratelimit:dev:…`).
   Production's counters are unchanged; those of the previews start from zero.

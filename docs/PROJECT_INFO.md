@@ -1033,7 +1033,7 @@ Notes:
     its chunk-id prefix (`conference:<lang>:<year>:<session>:<slug>`) and fetches
     the COMPLETE talk in reading order via prefix listing (`fetchConferenceTalkChunks`),
     so the model sees the whole talk rather than whichever chunks semantic search
-    surfaced (`matchType` exact/confirmed, `completedTalk: true`).
+    surfaced (`matchType` exact/confirmed, `completedTalk: true`; `false` when the source cap left some of its parts out).
   - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
     `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
     source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about

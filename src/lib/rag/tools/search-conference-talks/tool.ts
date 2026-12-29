@@ -204,10 +204,10 @@ export function createSearchConferenceTalksTool({
           );
         }
       }
-      const completedTalk = fullTalk.length > 0;
-
-      const returned = completedTalk ? fullTalk : final.slice(0, topK);
+      const returned = fullTalk.length > 0 ? fullTalk : final.slice(0, topK);
       const indexedChunks = await context.claimChunks(returned, 1);
+      // Not complete when the source cap left some of its parts out.
+      const completedTalk = fullTalk.length > 0 && fullTalk.every((chunk) => context.codeIfGiven(chunk.id));
       onProgress?.({
         phase: "tools",
         toolName: "search_conference_talks",
