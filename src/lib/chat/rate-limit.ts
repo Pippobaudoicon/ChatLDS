@@ -38,13 +38,13 @@ export function getChatRateLimiter(entitlements: BillingEntitlements) {
 
     const key = planKey("chat", entitlements, userId);
     const result = await rateLimit.limit(key);
-    if (result.success) taken.push({ name: limiterName("chat", entitlements), key, reset: result.reset });
+    if (result.success) taken.push({ name: limiterName("chat", entitlements.plan), key, reset: result.reset });
     // Clearing the guest cookie mints a fresh quota, so guests are also
     // capped per IP (loose, to tolerate shared/NAT networks).
     const ip = req.headers.get(CLIENT_IP_HEADER)?.split(",")[0]?.trim();
     if (!result.success || entitlements.plan !== "guest" || !ip) return { ...result, giveBack };
 
-    const ipName = "chat:monthly:guest-ip";
+    const ipName = limiterName("chat", "guest-ip");
     const ipResult = await getSlidingWindowRateLimit(
       ipName,
       entitlements.limits.chatRequests * GUEST_IP_LIMIT_MULTIPLIER,

@@ -101,7 +101,10 @@ export function getSlidingWindowRateLimit(
  */
 export async function giveBackRateLimit(name: string, identifier: string, reset: number, windowMs: number) {
   // 0 when Redis did not answer in time: nothing known to take back.
-  if (reset) await getRedis().incrby(`rag:ratelimit:${name}:${identifier}:${reset / windowMs - 1}`, -1);
+  if (!reset) return;
+  const key = `rag:ratelimit:${name}:${identifier}:${reset / windowMs - 1}`;
+  // Below zero: an admin cleared the counter in the meantime.
+  if ((await getRedis().incrby(key, -1)) < 0) await getRedis().del(key);
 }
 
 function getRateLimitWindow(value: string | undefined, fallback: Duration): Duration {

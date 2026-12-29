@@ -309,7 +309,9 @@ delete confirmation must say "An active Google Play subscription will be cancell
 ## Chat and search limits (0.12.189)
 
 - Per 30 days, sliding: guest 5 chat / 60 search, free 40 / 60, Pro 200 / 300. Read the numbers from
-  `limits` and `usage`; don't hard-code them.
+  `limits` and `usage`; don't hard-code them: since 0.12.190 the owner can change them at any time.
+- New in 0.12.190: `limits.maxSources`, the most sources one answer may use (free 10, Pro 30). `limits.maxTopK`
+  stays, and is only the results of one search on `/api/search`.
 - Shapes unchanged: `429 { "error": "Rate limit exceeded", "plan", "reset", "upgradeUrl" }`,
   `limits.window` (now `"30d"`), `usage.chat|search.{used, limit, remaining, resetAt, …}`.
 - `reset` (429 body) and `usage.*.resetAt` are always `null` for chat and search, as a clock time

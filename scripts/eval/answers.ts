@@ -79,14 +79,14 @@ const gatewayMeta = (step: { providerMetadata?: unknown }) =>
 
 async function runTurn(question: string, variant: Variant) {
   const history = buildChatHistory([]);
-  const answerSources = createAnswerSources(history, 50);
+  const answerSources = createAnswerSources(history, 30);
   const retrievals: Array<{ tool: string; ms?: number; n?: number }> = [];
   const ragTools = createRagTools({
     language: getIndexLanguage(),
     sources: DEFAULT_SOURCES,
     topK: 20,
     initialChunks: [],
-    maxChunks: 50,
+    maxChunks: 30,
     maxRetrievalCalls: 2,
     onSources: answerSources.add,
     codeOf: history.codeOf,
