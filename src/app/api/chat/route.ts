@@ -812,6 +812,8 @@ async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void
           tools: chatTools,
           // Off by default since ai 7.0.17x: a failed tool's error text stays on the server.
           redactToolErrors: true,
+          // No client shows it, and with no answer text it would be an answer the refund makes free.
+          sendReasoning: false,
           generateMessageId: () => streamMessageId,
           messageMetadata: ({ part }) => {
             // Send the sources as soon as a tool step has retrieved them, or the
@@ -842,6 +844,8 @@ async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void
     // A dropped model connection breaks the stream: no error part, only this.
     onError: () => {
       if (!wroteText) keepAlive(giveBack());
+      // Else the chat stays "generating". Only a turn still streaming is marked.
+      keepAlive(markGenerationErrorSafely());
       return "An error occurred."; // The default text.
     },
     onFinish: () => {

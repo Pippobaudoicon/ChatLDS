@@ -65,6 +65,7 @@ let claimLost = false;
 let dbDown = false;
 let turnId = "";
 let failed = false;
+let body = "";
 
 // Every query builder call returns itself; awaiting it gives no rows.
 const query = (): unknown =>
@@ -149,7 +150,7 @@ async function post(extra: object = {}, question = "What is faith?", stop = fals
     status = res.status;
     // The user's stop button: the client stops reading, the server goes on.
     if (stop) await res.body?.cancel();
-    else await res.text();
+    else body = await res.text();
   } catch {
     status = "threw";
   }
@@ -208,6 +209,22 @@ async function main() {
     await post(inChat);
     check(`${who} answer that fails after some text: costs one`, count(`:${user}:`) === 3);
   }
+
+  redis.clear();
+  model = { broken: true };
+  await post(inChat);
+  check("a dropped model connection marks the turn as failed", failed);
+
+  redis.clear();
+  model = {
+    parts: [
+      { type: "reasoning-start", id: "r" },
+      { type: "reasoning-delta", id: "r", delta: "Faith is trust in Christ." },
+      { type: "reasoning-end", id: "r" },
+    ],
+  };
+  await post(inChat);
+  check("reasoning alone: not sent to the client, costs nothing", !body.includes("Christ") && !body.includes("reasoning-") && count(":user") + count("guest:") === 0);
 
   redis.clear();
   model = { parts: text };

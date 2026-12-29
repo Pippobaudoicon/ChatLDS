@@ -28,6 +28,8 @@
 - A chat message that gets no answer is given back: a refused request (400, 404, 409), a server or model error, or an
   empty answer. A stopped answer, and one that fails after it began, stay counted. The guests' per-IP counter is
   given back too, and also when it is the one that refuses; it starts from zero like the others.
+- The model's reasoning is no longer sent to clients (none showed it). A dropped model connection marks the turn as
+  failed, so the chat no longer stays "generating".
 - The rate limiters no longer record Upstash analytics, which were kept without expiry.
 - A Pro user at the limit is no longer offered Pro. The plan card says "more sources per answer".
 - The usage shown by the billing page and the apps is read from the counter that enforces the limit, not from a second one.

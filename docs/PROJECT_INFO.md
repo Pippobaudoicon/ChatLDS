@@ -520,7 +520,8 @@ Read this first before deep code exploration.
 - A `POST /api/chat` that ends with no answer (non-2xx, throw, model or stream error before any text,
   empty answer) gives its message back, once (`giveBack` of `getChatRateLimiter`), to the 30-day block
   it was counted in. A stopped answer (the server goes on and saves it) and one that fails after some
-  text stay counted. A failed refund is only logged. Not covered: voice session starts, and a
+  text stay counted. A failed refund is only logged. The stream sends no reasoning
+  (`sendReasoning: false`), and a dropped model connection marks the turn as `error`. Not covered: voice session starts, and a
   generation cut off by the function time limit. Test: `test:chat-refund`.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
   0.12.86; both `404` unless `NEXT_PUBLIC_REALTIME_VOICE=1`; signed-in only: `401`
