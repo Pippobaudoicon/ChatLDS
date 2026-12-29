@@ -100,6 +100,18 @@ export const eng = {
       "Being born of good parents",
     ],
   },
+  study: {
+    title: "Come, Follow Me",
+    thisWeek: "This week",
+    slider: "Week to study",
+    // The sentence under the ruler: a link, and the question it sends.
+    choices: [
+      { before: "Study it ", label: "on your own", question: "Let's study the Come, Follow Me lesson together ({dates}, {passage})." },
+      { before: ", ", label: "as a family", question: "Let's prepare a family evening at home on the Come, Follow Me lesson ({dates}, {passage})." },
+      { before: " or ", label: "with a few questions", question: "Give me questions to ponder on the Come, Follow Me lesson ({dates}, {passage})." },
+      { before: ", or ", label: "prepare the lesson", question: "I'm teaching the Come, Follow Me lesson ({dates}, {passage}). Help me prepare: explain the main themes, find me passages and talks, and give me questions for the class." },
+    ],
+  },
   empty: {
     title: "How can I help you today?",
     subtitle: "Ask a question to ChatLDS...",

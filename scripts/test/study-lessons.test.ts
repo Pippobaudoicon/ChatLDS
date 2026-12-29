@@ -1,6 +1,6 @@
 /**
  * "Come, Follow Me": finding the week of a day, a passage or a holiday, and the
- * `come_follow_me` tool on a fake store.
+ * `come_follow_me` tool on a fake store; the weeks of the home page's tab.
  *
  * Run: `pnpm run test:study-lessons`
  */
@@ -9,7 +9,8 @@ import { createComeFollowMeTool, type LessonStore } from "@/lib/rag/tools/come-f
 import { createRagToolContext } from "@/lib/rag/tools/shared/tool-context";
 import { buildUserMessage } from "@/lib/rag/system-prompt";
 import { createSourceCodes } from "@/lib/rag/source-codes";
-import { findLessons, mondayOf, todayIn, type Lesson } from "@/lib/study-lessons";
+import { findLessons, manualWeeks, mondayOf, todayIn, type Lesson } from "@/lib/study-lessons";
+import { passageLabels } from "@/lib/passage-label";
 import type { SourceChunk } from "@/lib/types";
 import { captureConsole } from "./capture-console";
 
@@ -68,6 +69,25 @@ const lateEvening = new Date("2026-12-27T23:30:00Z");
 check("today is the user's day", todayIn("Europe/Rome", lateEvening) === "2026-12-28" && todayIn("America/Denver", lateEvening) === "2026-12-27");
 check("no or unknown time zone: UTC", todayIn(null, lateEvening) === "2026-12-27" && todayIn("Mars/Base", lateEvening) === "2026-12-27");
 
+// The home page's tab: the weeks of the manual a day belongs to.
+const italian = LESSONS.filter(({ language }) => language === "ita");
+const weeks2027 = manualWeeks(italian, "2027-09-26")!;
+check("a day gives the weeks of its own manual only", weeks2027.length === 7 && weeks2027[0].startDate === "2026-12-28" && manualWeeks(italian, "2026-12-27")!.length === 2);
+check(
+  "a week has its dates and its title apart",
+  JSON.stringify(weeks2027[1]) === '{"startDate":"2027-03-15","dates":"15–21 marzo 2027","title":"Regno","passage":"Matteo 13; Luca 8; 13"}' && weeks2027[3].dates === "2–8 agosto 2027",
+  weeks2027
+);
+check("no manual for the day: undefined", manualWeeks(italian, "2030-01-01") === undefined);
+const spanish = (startDate: string, title: string) => manualWeeks([{ ...italian[0], startDate, language: "spa", title }], startDate)![0];
+check("the mistakes in the Spanish titles don't show", spanish("2027-08-09", "9 – 1 agosto: “Vence: el mal”,").dates === "9–15 de agosto de 2027" && spanish("2027-08-09", "9 – 1 agosto: “Vence: el mal”,").title === "“Vence: el mal”");
+check("a week over two years has both", spanish("2026-12-28", "x: y").dates === "28 de diciembre de 2026–3 de enero de 2027", spanish("2026-12-28", "x: y").dates);
+const labels = (passage: string) => [...new Set(passageLabels(passage))].join(" | ");
+check("a long passage is cut between books", labels("Matteo 21–23; Marco 11; Giovanni 12") === "Matteo 21–23; Marco 11; Giovanni 12 | Matteo 21–23; Marco 11 +1 | Matteo 21–23 +2", labels("Matteo 21–23; Marco 11; Giovanni 12"));
+check('"Luke 8; 13" is one book, "1 John" another', labels("Luke 8; 13; 1 John 2") === "Luke 8; 13; 1 John 2 | Luke 8; 13 +1", labels("Luke 8; 13; 1 John 2"));
+for (const [passage, short] of [["Joseph Smith – Matteo 1; Luca 21", "JS–Matteo 1 +1"], ["Joseph Smith—Matthew 1; Luke 21", "JS–Matthew 1 +1"], ["José Smith—Mateo 1; Lucas 21", "JS–Mateo 1 +1"]])
+  check(`last resort: ${short}`, passageLabels(passage).at(-1) === short, passageLabels(passage));
+
 const TEXT = "x".repeat(9000);
 const HELPS = { title: "Sussidi per le Scritture: Romani 7–16", url: "https://www.churchofjesuschrist.org/study/manual/scripture-helps-new-testament/34-romans-7-16?lang=ita", text: "y".repeat(9000) };
 const store: LessonStore = { list: async (languages) => LESSONS.filter((lesson) => languages.includes(lesson.language)), text: async () => TEXT, helps: async () => HELPS };
@@ -86,6 +106,11 @@ async function main() {
   const easter = await ask("Easter");
   check("of several weeks, the next one, with the others listed", easter.chunks[0].title.startsWith("22–28 marzo") && easter.allWeeks?.length === 2, easter);
   check("all in the past: the last one", (await ask("Easter", "2027-12-01")).chunks[0].title.startsWith("22–28 marzo"));
+  // The home page's questions name the week chosen, with its dates and passage: that week and not today's.
+  for (const [words, today] of [["2027-08-09", "2026-12-23"], ["2027-08-15", "2026-12-23"], ["Romans 7", "2026-12-23"], ["2027-08-09", "2027-11-24"], ["Romans 7", "2027-11-24"]]) {
+    const chosen = await ask(words, today, "ita", store, undefined, true);
+    check(`"${words}" asked on ${today}: the week of 9 August`, chosen.chunks[0].title === "9–15 agosto: Vinci l'alma (Romani 7–16)" && chosen.total === 2, chosen.chunks[0]);
+  }
   const year = await ask("2027");
   check("a year gives that manual's schedule and contents page", year.chunks[0].text.split("\n").length === 7 && !year.chunks[0].text.includes("Natale") && year.chunks[0].url.endsWith("/manual/new-testament-2027?lang=ita"), year.chunks[0]);
   const none = await ask("Ether");
