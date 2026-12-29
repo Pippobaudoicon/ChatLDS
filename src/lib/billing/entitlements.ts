@@ -1,4 +1,5 @@
 import { isGuestId } from "@/lib/auth/guest";
+import { CAPABILITIES, type Capabilities } from "@/lib/billing/capabilities";
 import {
   isEntitled,
   isPlayConfigured,
@@ -37,6 +38,8 @@ export type BillingEntitlements = {
     /** Results of one search on the search page. */
     maxTopK: number;
   };
+  /** What the plan can do. Check these, not `plan`. */
+  capabilities: Capabilities;
   /** Where Pro comes from: Stripe (web), Google Play, both, or null when not Pro. */
   source: "web" | "play" | "both" | null;
   /** The user's current Google Play subscription, entitled or not. */
@@ -95,6 +98,7 @@ function freeEntitlements(plans: Plans): BillingEntitlements {
       autoRenewing: false,
     },
     limits: getLimits("free", plans),
+    capabilities: CAPABILITIES.free,
     source: null,
     play: null,
   };
@@ -123,7 +127,12 @@ export async function getSessionEntitlements(
 ): Promise<BillingEntitlements> {
   if (isGuestId(userId)) {
     const plans = await planLimits();
-    return { ...freeEntitlements(plans), plan: "guest", limits: getLimits("guest", plans) };
+    return {
+      ...freeEntitlements(plans),
+      plan: "guest",
+      limits: getLimits("guest", plans),
+      capabilities: CAPABILITIES.guest,
+    };
   }
   const [plans, web, play] = await Promise.all([
     planLimits(),
@@ -193,6 +202,7 @@ function combine(
         }
       : free.subscription,
     limits: getLimits(plan, plans),
+    capabilities: CAPABILITIES[plan],
     source: web ? (entitled.length > 0 ? "both" : "web") : entitled.length > 0 ? "play" : null,
     play: current
       ? {
