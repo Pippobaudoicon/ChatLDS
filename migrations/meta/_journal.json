@@ -183,6 +183,13 @@
       "when": 1798537948017,
       "tag": "0025_plan_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798552449730,
+      "tag": "0026_study_lessons_helps",
+      "breakpoints": true
     }
   ]
 }

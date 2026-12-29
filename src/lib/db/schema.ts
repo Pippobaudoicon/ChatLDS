@@ -5,6 +5,7 @@ import type {
   AssistantVersion,
   ChatGenerationStatus,
   LessonLanguage,
+  ScriptureHelps,
   MessageDetails,
   SharedMessage,
   SourceChunk,
@@ -359,6 +360,7 @@ export const studyLessons = pgTable(
     passage: text("passage").notNull(), // "Matthew 2; Luke 2", or "Christmas"
     url: text("url").notNull(),
     content: text("content").notNull(),
+    helps: jsonb("helps").$type<ScriptureHelps>(), // null: the week has none (Easter, Christmas), or it could not be read
   },
   (table) => [primaryKey({ columns: [table.startDate, table.language] })]
 );
