@@ -320,6 +320,23 @@ delete confirmation must say "An active Google Play subscription will be cancell
 - A `/api/chat` request that gets no answer (400, 404, 409, error, empty answer) does not count. Don't
   decrement a local counter on send; read `usage` again.
 
+## What the plan can do (0.12.192)
+
+`GET /api/billing/subscription` and `POST /api/billing/play/verify` also return `capabilities`. Additive: released apps ignore
+it, and nothing has to change in the app now.
+
+```jsonc
+"capabilities": {
+  "chatSources": ["scriptures", "conference", "…"], // collections the user can choose; the server drops the others
+  "studySources": [],       // weekly study, not used yet
+  "maxStudyExcerpts": 0,    // weekly study, not used yet
+  "retrievalCalls": 1,      // topic searches per answer (Pro 2)
+  "refreshMemory": false    // POST /api/memory (Pro)
+}
+```
+
+To lock a feature in the app, prefer these to `plan`: they can change between plans without an app release.
+
 ## Limits (0.12.171)
 
 - A question over 12,000 characters gets `400`, on the first message (as before) and now on every later one in
