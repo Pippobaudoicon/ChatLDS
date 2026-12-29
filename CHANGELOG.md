@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.191
+
+- Opening a chat no longer downloads and runs the code, formula and diagram tools (about 315 KB compressed) unless an answer may
+  need them, and no longer formats every answer twice. Answers look the same.
+
 ## 0.12.190
 
 - **The owner can change the plans' limits from the admin app, without a release**: chat messages and searches per 30 days for

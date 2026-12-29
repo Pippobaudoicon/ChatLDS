@@ -329,28 +329,37 @@ type StreamdownPlugins = NonNullable<ComponentProps<typeof Streamdown>["plugins"
 
 const basePlugins: StreamdownPlugins = { cjk };
 
-function useLazyPlugins(): StreamdownPlugins {
+// Heavy, and almost no answer needs them: each loads only with a text that may use it.
+const CODE_BLOCK = /```|~~~| {4}|\t|<pre/i;
+const MATH = /\$\$|math/i;
+const DIAGRAM = /mermaid/i;
+
+function useLazyPlugins(text = ""): StreamdownPlugins {
   const [plugins, setPlugins] = useState<StreamdownPlugins>(basePlugins);
+  const hasCode = CODE_BLOCK.test(text);
+  const hasMath = MATH.test(text);
+  const hasDiagram = DIAGRAM.test(text);
 
   useEffect(() => {
+    if (!hasCode && !hasMath && !hasDiagram) return;
     let cancelled = false;
     Promise.all([
-      import("@streamdown/code").then((m) => m.code),
-      import("@streamdown/math").then((m) => m.math),
-      import("@streamdown/mermaid").then((m) => m.mermaid),
+      hasCode ? import("@streamdown/code").then((m) => m.code) : undefined,
+      hasMath ? import("@streamdown/math").then((m) => m.math) : undefined,
+      hasDiagram ? import("@streamdown/mermaid").then((m) => withoutImageShapes(m.mermaid)) : undefined,
     ]).then(([code, math, mermaid]) => {
-      // A transition: this redraws every answer of the page, and must not block it.
-      if (!cancelled) startTransition(() => setPlugins({ cjk, code, math, mermaid: withoutImageShapes(mermaid) }));
+      // A transition: this redraws the answer, and must not block the page.
+      if (!cancelled) startTransition(() => setPlugins({ cjk, code, math, mermaid }));
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [hasCode, hasMath, hasDiagram]);
 
   return plugins;
 }
 
 export const MessageResponse = memo(
   ({ className, ...props }: MessageResponseProps) => {
-    const plugins = useLazyPlugins();
+    const plugins = useLazyPlugins(props.children);
     return (
       <Suspense fallback={<div className="animate-pulse text-muted-foreground text-sm">Loading...</div>}>
         <Streamdown
