@@ -32,8 +32,10 @@ export async function GET(req: Request) {
     return badRequestFromZod(parsedParams.error);
   }
 
-  const { q: query, sources, language: uiLanguage, topK } = parsedParams.data;
+  const { q: query, sources: requestedSources, language: uiLanguage, topK } = parsedParams.data;
   const entitlements = await getSessionEntitlements(userId);
+  const { chatSources } = entitlements.capabilities;
+  const sources = requestedSources.filter((source) => chatSources.includes(source));
   const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
   const rateLimit = planLimiter("search", entitlements);
 

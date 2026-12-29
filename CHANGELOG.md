@@ -12,6 +12,13 @@
   loaded anyway and named in the summary; loading again never replaces a text with nothing.
 - `pnpm run db:load-lessons -- --dry-run` reads the Church's pages and prints what it finds, without the database.
 
+## 0.12.192
+
+- What each plan can do is now in one place in the code, `src/lib/billing/capabilities.ts`: collections in chat and search, topic
+  searches per answer, manual memory refresh. Nothing changes for users: Super stays open to Free, and guests keep the standard
+  collections. Two fields for the weekly study (`studySources`, `maxStudyExcerpts`) are there but not used yet.
+- `capabilities` is new in `GET /api/billing/subscription` and `POST /api/billing/play/verify`; nothing else changed there.
+
 ## 0.12.191
 
 - Opening a chat no longer downloads and runs the code, formula and diagram tools (about 315 KB compressed) unless an answer may

@@ -510,6 +510,11 @@ Read this first before deep code exploration.
   same), Pro 30; one topic search still brings at most the `topK` the client asks (20), and free has one per answer.
   Read at most once a minute per server instance (`planLimits()`), so a change is in force everywhere within a minute.
   Results per search on `/search` are apart (`maxTopK`, env vars, 10 and 20) and not in the admin app.
+- Plan capabilities (0.12.192; `src/lib/billing/capabilities.ts`): what guests, Free and Pro can do, in code only. The routes check
+  `entitlements.capabilities`, never `plan`: `chatSources` (chat and `/api/search` drop any other collection), `retrievalCalls`
+  (`semantic_search` calls per answer: 1, Pro 2), `refreshMemory` (`POST /api/memory`, Pro). `studySources` and `maxStudyExcerpts`
+  are for the weekly study and not read yet. Super is open to Free for now. A failed subscription lookup reads as Free. The web
+  controls (Super toggle, refresh button) still go by plan, and voice always uses `ALL_SOURCES`.
 - The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`,
   and `rag:ratelimit:dev:…` unless `VERCEL_ENV` is `production` (`limiterName`, `src/lib/billing/limits.ts`): production and
   previews share one Redis, and all other keys in it. There is no hourly or per-minute limit on
@@ -570,7 +575,7 @@ Read this first before deep code exploration.
 - `GET /api/billing/subscription`
   - Auth required.
   - Returns normalized Free/Pro entitlements from Stripe **or** Google Play
-    plus `usage`, read from the limiters' own counters; `source` (`web|play|both|null`) and `play`
+    plus `capabilities` (see plan capabilities above) and `usage` (read from the limiters' own counters); `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
     absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
     offers no purchase `verify` could not check. Refetches from Google the user's Play
@@ -1351,6 +1356,7 @@ Reference template: `.env.example`.
   - `src/components/billing/BillingContext.tsx`
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/plan-limits.ts` (the plans' numbers, changed in the admin app)
+  - `src/lib/billing/capabilities.ts` (what each plan can do, in code)
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
   - `src/lib/google/service-account.ts` (Google access tokens, one cached per scope)
@@ -1526,6 +1532,7 @@ Reference template: `.env.example`.
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
 - Plan limits: `pnpm run test:plan-limits` (fallback to the code, validation, a change in force, one user's usage reset, previews' counters apart from production's, who is refused); `NODE_ENV=test` as for the auth tests below
+- Plan capabilities: `pnpm run test:capabilities` (each plan and a failed lookup, through the real chat, search, memory and billing routes; no network)
 - Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish; the owner's changes win, and a database failure falls back). Their endpoints are in `test:admin`.
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
