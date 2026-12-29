@@ -28,6 +28,8 @@ process.env.DATABASE_URL = "postgresql://u:p@db.test/db";
 process.env.UPSTASH_REDIS_REST_URL = "https://redis.test";
 process.env.UPSTASH_REDIS_REST_TOKEN = "t";
 process.env.ADMIN_SERVICE_TOKEN = "service-token";
+// Set on Vercel, where the tests run before every build.
+for (const name of ["UPSTASH_KV_REST_API_URL", "SUBSCRIPTION_FREE_MAX_TOP_K", "SUBSCRIPTION_PRO_MAX_TOP_K"]) delete process.env[name];
 
 // ---------- the table ----------
 const COLUMNS = ["plan", "chat_requests", "search_requests", "max_sources"];
