@@ -306,6 +306,18 @@ delete confirmation must say "An active Google Play subscription will be cancell
 
 `POST /api/billing/play/rtdn` is for Google Pub/Sub only; the app never calls it.
 
+## Chat and search limits (0.12.189)
+
+- Per 30 days, sliding: guest 5 chat / 60 search, free 40 / 60, Pro 200 / 300. Read the numbers from
+  `limits` and `usage`; don't hard-code them.
+- Shapes unchanged: `429 { "error": "Rate limit exceeded", "plan", "reset", "upgradeUrl" }`,
+  `limits.window` (now `"30d"`), `usage.chat|search.{used, limit, remaining, resetAt, …}`.
+- `reset` (429 body) and `usage.*.resetAt` are always `null` for chat and search, as a clock time
+  alone would mislead: say "try again later". `Retry-After` and `X-RateLimit-Reset` carry the real
+  value: the latest moment by which at least one request is back (messages come back a few at a time).
+- A `/api/chat` request that gets no answer (400, 404, 409, error, empty answer) does not count. Don't
+  decrement a local counter on send; read `usage` again.
+
 ## Limits (0.12.171)
 
 - A question over 12,000 characters gets `400`, on the first message (as before) and now on every later one in

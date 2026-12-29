@@ -33,7 +33,6 @@ function stableSerialize(value: unknown): string {
 }
 
 let _redis: Redis | null = null;
-let _chatRateLimit: Ratelimit | null = null;
 const _rateLimits = new Map<string, Ratelimit>();
 
 type RedisConfig = {
@@ -70,25 +69,6 @@ export function getRedis(): Redis {
   return _redis;
 }
 
-export function getChatRateLimit(): Ratelimit | null {
-  if (!hasRedisConfig()) return null;
-  if (!_chatRateLimit) {
-    const limit = getPositiveInt(process.env.CHAT_RATE_LIMIT_MAX_REQUESTS, 30);
-    const windowValue = getRateLimitWindow(
-      process.env.CHAT_RATE_LIMIT_WINDOW,
-      DEFAULT_RATE_LIMIT_WINDOW
-    );
-
-    _chatRateLimit = new Ratelimit({
-      redis: getRedis(),
-      limiter: Ratelimit.slidingWindow(limit, windowValue),
-      analytics: true,
-      prefix: "rag:ratelimit:chat",
-    });
-  }
-  return _chatRateLimit;
-}
-
 export function getSlidingWindowRateLimit(
   name: string,
   limit: number,
@@ -106,16 +86,22 @@ export function getSlidingWindowRateLimit(
   const rateLimit = new Ratelimit({
     redis: getRedis(),
     limiter: Ratelimit.slidingWindow(normalizedLimit, normalizedWindow),
-    analytics: true,
     prefix: `rag:ratelimit:${name}`,
+    // A refusal is otherwise remembered until `reset`: with a window of days, requests that
+    // come back before then would still be refused by this server instance.
+    ...(normalizedWindow.endsWith("d") && { ephemeralCache: false }),
   });
   _rateLimits.set(cacheKey, rateLimit);
   return rateLimit;
 }
 
-function getPositiveInt(value: string | undefined, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+/**
+ * Takes one request back from the counter it was counted in. Not `limit(key, { rate: -1 })`:
+ * that writes in the block of the moment, which may no longer be the one of `reset`.
+ */
+export async function giveBackRateLimit(name: string, identifier: string, reset: number, windowMs: number) {
+  // 0 when Redis did not answer in time: nothing known to take back.
+  if (reset) await getRedis().incrby(`rag:ratelimit:${name}:${identifier}:${reset / windowMs - 1}`, -1);
 }
 
 function getRateLimitWindow(value: string | undefined, fallback: Duration): Duration {

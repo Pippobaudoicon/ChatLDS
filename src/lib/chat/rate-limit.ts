@@ -2,8 +2,10 @@ import { CLIENT_IP_HEADER, network } from "@/lib/auth/client-ip";
 import { isGuestId } from "@/lib/auth/guest";
 import type { Ratelimit } from "@upstash/ratelimit";
 import type { BillingEntitlements } from "@/lib/billing/entitlements";
-import { planKey, planLimiter } from "@/lib/billing/limits";
-import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
+import { limiterName, planKey, planLimiter } from "@/lib/billing/limits";
+import { getWindowMs } from "@/lib/billing/usage";
+import { getSlidingWindowRateLimit, giveBackRateLimit } from "@/lib/rag/cache";
+import { errorSummary } from "@/lib/safe-error";
 
 // Plan-aware chat rate limit for POST /api/chat, and hourly caps for the other write routes.
 
@@ -11,23 +13,54 @@ const GUEST_IP_LIMIT_MULTIPLIER = 4;
 
 export type ChatRateLimitResult = Awaited<ReturnType<Ratelimit["limit"]>>;
 
-/** The plan's chat limiter, or null when Redis is not configured. */
+/**
+ * The plan's chat limiter, or null when Redis is not configured. `giveBack` returns what this
+ * request was counted, once, for when no answer comes of it.
+ */
 export function getChatRateLimiter(entitlements: BillingEntitlements) {
   const rateLimit = planLimiter("chat", entitlements);
   if (!rateLimit) return null;
 
-  return async (req: Request, userId: string): Promise<ChatRateLimitResult> => {
-    const result = await rateLimit.limit(planKey("chat", entitlements, userId));
+  return async (
+    req: Request,
+    userId: string
+  ): Promise<ChatRateLimitResult & { giveBack: () => Promise<void> }> => {
+    const windowMs = getWindowMs(entitlements.limits.window);
+    const taken: { name: string; key: string; reset: number }[] = [];
+    const giveBack = async () => {
+      // splice empties the list, so a second call gives nothing back.
+      for (const { name, key, reset } of taken.splice(0)) {
+        await giveBackRateLimit(name, key, reset, windowMs).catch((error) =>
+          console.error("Failed to give back a chat request", errorSummary(error))
+        );
+      }
+    };
+
+    const key = planKey("chat", entitlements, userId);
+    const result = await rateLimit.limit(key);
+    if (result.success) taken.push({ name: limiterName("chat", entitlements), key, reset: result.reset });
     // Clearing the guest cookie mints a fresh quota, so guests are also
     // capped per IP (loose, to tolerate shared/NAT networks).
     const ip = req.headers.get(CLIENT_IP_HEADER)?.split(",")[0]?.trim();
-    if (!result.success || entitlements.plan !== "guest" || !ip) return result;
+    if (!result.success || entitlements.plan !== "guest" || !ip) return { ...result, giveBack };
+
+    const ipName = "chat:monthly:guest-ip";
     const ipResult = await getSlidingWindowRateLimit(
-      "chat:guest-ip",
+      ipName,
       entitlements.limits.chatRequests * GUEST_IP_LIMIT_MULTIPLIER,
       entitlements.limits.window
-    )!.limit(network(ip));
-    return ipResult.success ? result : ipResult;
+    )!
+      .limit(network(ip))
+      .catch(async (error) => {
+        await giveBack();
+        throw error;
+      });
+    if (!ipResult.success) {
+      await giveBack();
+      return { ...ipResult, giveBack };
+    }
+    taken.push({ name: ipName, key: network(ip), reset: ipResult.reset });
+    return { ...result, giveBack };
   };
 }
 
@@ -73,7 +106,8 @@ export function rateLimitedResponse(
     {
       error: "Rate limit exceeded",
       plan: entitlements.plan,
-      reset: result.reset,
+      // The reset time is in the headers: the apps show only a clock time, wrong for days.
+      reset: null,
       upgradeUrl:
         entitlements.plan === "guest" ? "/sign-up" : entitlements.isPro ? null : "/billing",
     },

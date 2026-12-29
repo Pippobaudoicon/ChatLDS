@@ -7,7 +7,7 @@ import { CLIENT_IP_HEADER } from "@/lib/auth/client-ip";
 import { guestIdFromCookie, isGuestId } from "@/lib/auth/guest";
 import { getBillingEntitlements } from "@/lib/billing/entitlements";
 import { chatRequestSchema, feedbackRequestSchema, userSettingsSchema } from "@/lib/api/validation";
-import { limitRoute } from "@/lib/chat/rate-limit";
+import { limitRoute, rateLimitedResponse } from "@/lib/chat/rate-limit";
 
 let failures = 0;
 const check = (label: string, ok: boolean) => {
@@ -69,6 +69,25 @@ void (async () => {
   check("guest plan", entitlements.plan === "guest" && !entitlements.isPro);
   check("guest quota is small", entitlements.limits.chatRequests === 5);
   check("guest window is 30d", entitlements.limits.window === "30d");
+
+  // The numbers live in code: the env vars that set them before 0.12.189 change nothing.
+  process.env.CHAT_RATE_LIMIT_MAX_REQUESTS = process.env.SUBSCRIPTION_PRO_CHAT_RATE_LIMIT = "7";
+  process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW = process.env.CHAT_RATE_LIMIT_WINDOW = "1h";
+  const free = await getBillingEntitlements("someone", { findByUser: async () => [] } as never, async () => []);
+  check(
+    "free: 40 chat and 60 searches in 30 days",
+    free.limits.chatRequests === 40 && free.limits.searchRequests === 60 && free.limits.window === "30d"
+  );
+
+  // The app shows only the clock time of `reset`, wrong for a 30-day limit: none is sent.
+  const reset = Date.now() + 3_600_000;
+  const refused = rateLimitedResponse({ success: false, limit: 40, remaining: 0, reset, pending: Promise.resolve() }, free);
+  check(
+    "no reset in the body, the headers still say it",
+    (await refused.json()).reset === null &&
+      Number(refused.headers.get("Retry-After")) > 3_500 &&
+      refused.headers.get("X-RateLimit-Reset") === String(reset)
+  );
 
   // GET /api/auth/handoff with a guest cookie: the proxy moves guest chats only while it is there.
   const stub = (path: string, exports: object) => {
