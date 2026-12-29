@@ -24,6 +24,7 @@ import type {
 type BillingPageClientProps = {
   entitlements: BillingEntitlements;
   usage: BillingUsageSummary;
+  plans: Record<"free" | "pro", { chatRequests: number; maxSources: number }>;
 };
 
 function formatDate(value: number | null, locale: string): string | null {
@@ -146,7 +147,7 @@ function PlayCard({ source, play }: {
   );
 }
 
-export function BillingPageClient({ entitlements, usage }: BillingPageClientProps) {
+export function BillingPageClient({ entitlements, usage, plans }: BillingPageClientProps) {
   const { language } = useLanguage();
   const text = uiText(language).billing;
   const locale = UI_LANGUAGE_BCP47[language];
@@ -225,11 +226,11 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-md bg-background p-3">
                 <p className="text-muted-foreground">{text.maxSources}</p>
-                <p className="mt-1 text-xl font-semibold">{entitlements.limits.maxTopK}</p>
+                <p className="mt-1 text-xl font-semibold">{text.maxSourcesValue.replace("{count}", String(entitlements.limits.maxSources))}</p>
               </div>
               <div className="rounded-md bg-background p-3">
                 <p className="text-muted-foreground">{text.window}</p>
-                <p className="mt-1 text-xl font-semibold">{entitlements.limits.window}</p>
+                <p className="mt-1 text-xl font-semibold">{text.windowValue}</p>
               </div>
             </div>
           </div>
@@ -263,7 +264,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             name={text.freePlan}
             active={entitlements.plan === "free"}
             features={[
-              text.freeChatLimit.replace("{count}", String(entitlements.limits.chatRequests)),
+              text.freeChatLimit.replace("{count}", String(plans.free.chatRequests)),
               text.coreChat,
               text.conversationHistory,
             ]}
@@ -273,7 +274,7 @@ export function BillingPageClient({ entitlements, usage }: BillingPageClientProp
             active={entitlements.plan === "pro"}
             features={[
               text.proHigherLimits,
-              text.proSources,
+              text.proSources.replace("{count}", String(plans.pro.maxSources)),
               text.proModels,
             ]}
           />

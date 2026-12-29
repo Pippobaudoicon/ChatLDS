@@ -11,7 +11,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
-import { userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { resetUsage, resetUsageInput, userLimits, usersNearLimit } from "@/lib/billing/limits";
+import { listPlanLimits, pathWithChange, planLimitsInput, savePlanLimits } from "@/lib/billing/plan-limits";
 import { getSlidingWindowRateLimit } from "@/lib/rag/cache";
 import { deleteUser, revokeSession } from "./admin";
 import { endClerkAccess, setClerkBan } from "./clerk-bridge";
@@ -27,6 +28,7 @@ type Action = {
   // `input` has passed `input` above.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   run: (ctx: Ctx, input: any) => Promise<unknown>;
+  logsChange?: boolean; // what it changed goes in the log too
 };
 
 const ACTOR = { actorType: "mcp", actorLabel: "MCP (AI)" };
@@ -123,6 +125,29 @@ const ACTIONS: Record<string, Action> = {
     input: z.object({ percent: z.coerce.number().int().min(1).max(100).default(80) }),
     run: async (_, { percent }: { percent: number }) => ({ users: await usersNearLimit(percent) }),
   },
+  "plan-limits": {
+    method: "GET",
+    type: "admin-read-limits",
+    input: z.object({}),
+    run: listPlanLimits,
+  },
+  "save-plan-limits": {
+    method: "POST",
+    type: "admin-save-plan-limits",
+    input: planLimitsInput,
+    run: (_, input: z.infer<typeof planLimitsInput>) => savePlanLimits(input),
+    logsChange: true,
+  },
+  "reset-usage": {
+    method: "POST",
+    type: "admin-reset-usage",
+    input: resetUsageInput,
+    run: async (ctx, input: z.infer<typeof resetUsageInput>) => {
+      await existing(ctx, input.userId);
+      return resetUsage(input);
+    },
+    logsChange: true,
+  },
 };
 
 const sha = (value: string) => createHash("sha256").update(value).digest();
@@ -145,7 +170,7 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
   if (limit && !limit.success) return refuse(429, "TOO_MANY_REQUESTS", "Try again in a minute");
 
   const ctx = await auth.$context;
-  const path = new URL(req.url).pathname;
+  let path = new URL(req.url).pathname;
   // x-admin-actor: its old name.
   const onBehalfOf = (req.headers.get("x-admin-on-behalf-of") ?? req.headers.get("x-admin-actor"))?.trim().slice(0, 200) || null;
   const raw = action.method === "GET" ? Object.fromEntries(new URL(req.url).searchParams) : await req.json().catch(() => null);
@@ -160,6 +185,7 @@ export async function adminService(req: Request, name: string, auth = getAuth(),
   }
   try {
     const result = await action.run(ctx, input.data);
+    if (action.logsChange) path = pathWithChange(path, result);
     await log("ok");
     return Response.json(result);
   } catch (err) {

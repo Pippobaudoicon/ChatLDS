@@ -394,7 +394,7 @@ void (async () => {
     const none = await getSessionEntitlements("user_b", store, noWeb);
     check(
       "session entitlements: Play",
-      play.isPro && play.source === "play" && play.limits.chatRequests === 300 && !none.isPro
+      play.isPro && play.source === "play" && play.limits.chatRequests === 200 && !none.isPro
     );
     const source = async (status: string, days: number, cancelled = false) =>
       (await getSessionEntitlements("user_a", noPlay, web(status, days, cancelled))).source;

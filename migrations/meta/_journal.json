@@ -176,6 +176,13 @@
       "when": 1798476613211,
       "tag": "0024_shared_chats_up_to_answer",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798537948017,
+      "tag": "0025_plan_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -159,7 +159,7 @@ void (async () => {
   ]);
   check(
     "and one user's limits; an unknown user → 404",
-    limits[0].status === 200 && limits[0].json.limits.chat.limit === 30 && limits[1].status === 404
+    limits[0].status === 200 && limits[0].json.limits.chat.limit === 40 && limits[1].status === 404
   );
   check(
     "never with a bearer token, though it is a good one",
@@ -589,10 +589,10 @@ void (async () => {
     "limits of a free user: maximum, used, window, reset",
     seen.plan === "free" &&
       seen.source === null &&
-      chat.limit === 30 &&
+      chat.limit === 40 &&
       chat.used === 6 &&
-      chat.percentUsed === 20 &&
-      chat.windowMs === 3_600_000 &&
+      chat.percentUsed === 15 &&
+      chat.windowMs === 30 * 86_400_000 &&
       chat.resetAt! > Date.now() &&
       search.limit === 60 &&
       signInEmails.limit === 5 &&
@@ -605,7 +605,7 @@ void (async () => {
     "reading the limits counts nothing",
     commands.length === 4 &&
       commands.every(([name, hash]) => /^evalsha$/i.test(name) && hash.startsWith("ee3a3265")) &&
-      commands.some((c) => c[3].startsWith("rag:ratelimit:chat:free:chat:free:anna:"))
+      commands.some((c) => c[3].startsWith("rag:ratelimit:chat:monthly:free:chat:free:anna:"))
   );
 
   if (failures > 0) {

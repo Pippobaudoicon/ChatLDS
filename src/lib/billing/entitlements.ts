@@ -6,6 +6,7 @@ import {
   playStore,
   refreshedPlayRows,
 } from "@/lib/billing/play";
+import { planLimits } from "@/lib/billing/plan-limits";
 import { isStripeConfigured, isStripeEntitled, stripeRows } from "@/lib/billing/stripe";
 import type { PlaySubscription, StripeSubscription } from "@/lib/db/schema";
 
@@ -31,6 +32,9 @@ export type BillingEntitlements = {
     chatRequests: number;
     searchRequests: number;
     window: string;
+    /** Sources one answer may use at most, across every retrieval in the turn. */
+    maxSources: number;
+    /** Results of one search on the search page. */
     maxTopK: number;
   };
   /** Where Pro comes from: Stripe (web), Google Play, both, or null when not Pro. */
@@ -52,59 +56,23 @@ type PlayStore = ReturnType<typeof playStore>;
 /** What the API calls the one paid plan. */
 export const PRO_PLAN = "pro_user";
 
-const DEFAULT_FREE_CHAT_LIMIT = 30;
-const DEFAULT_PRO_CHAT_LIMIT = 300;
-const DEFAULT_FREE_SEARCH_LIMIT = 60;
-const DEFAULT_PRO_SEARCH_LIMIT = 600;
-const DEFAULT_RATE_LIMIT_WINDOW = "1h";
+/** Sliding, for every plan: used requests come back gradually, not all on one date. */
+export const RATE_LIMIT_WINDOW = "30d";
 const DEFAULT_FREE_MAX_TOP_K = 10;
-// ponytail: rolling 30-day window ~= "lifetime" for a guest; env knobs when tuning is needed.
-const GUEST_CHAT_LIMIT = 5;
-const GUEST_RATE_LIMIT_WINDOW = "30d";
 const DEFAULT_PRO_MAX_TOP_K = 20;
-const DEFAULT_MAX_RESPONSE_SOURCES = 50;
-const DEFAULT_FREE_MAX_RESPONSE_SOURCES = 10;
 
 function getPositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-/** The window of the chat and search limits (guests have their own). */
-export const rateLimitWindow = () =>
-  process.env.SUBSCRIPTION_RATE_LIMIT_WINDOW ??
-  process.env.CHAT_RATE_LIMIT_WINDOW ??
-  DEFAULT_RATE_LIMIT_WINDOW;
+type Plans = Awaited<ReturnType<typeof planLimits>>;
 
-/** Sources one answer may show in total, across every retrieval in the turn. */
-export function maxResponseSources(isPro: boolean): number {
-  const most = getPositiveInt(process.env.CHAT_MAX_RESPONSE_SOURCES, DEFAULT_MAX_RESPONSE_SOURCES);
-  if (isPro) return most;
-  return Math.min(
-    most,
-    getPositiveInt(
-      process.env.SUBSCRIPTION_FREE_MAX_RESPONSE_SOURCES,
-      DEFAULT_FREE_MAX_RESPONSE_SOURCES
-    )
-  );
-}
-
-function getLimits(plan: SubscriptionPlan): BillingEntitlements["limits"] {
+function getLimits(plan: SubscriptionPlan, plans: Plans): BillingEntitlements["limits"] {
   const isPro = plan === "pro";
   return {
-    chatRequests: getPositiveInt(
-      isPro
-        ? process.env.SUBSCRIPTION_PRO_CHAT_RATE_LIMIT
-        : process.env.CHAT_RATE_LIMIT_MAX_REQUESTS,
-      isPro ? DEFAULT_PRO_CHAT_LIMIT : DEFAULT_FREE_CHAT_LIMIT
-    ),
-    searchRequests: getPositiveInt(
-      isPro
-        ? process.env.SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT
-        : process.env.SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT,
-      isPro ? DEFAULT_PRO_SEARCH_LIMIT : DEFAULT_FREE_SEARCH_LIMIT
-    ),
-    window: rateLimitWindow(),
+    ...plans[plan],
+    window: RATE_LIMIT_WINDOW,
     maxTopK: getPositiveInt(
       isPro ? process.env.SUBSCRIPTION_PRO_MAX_TOP_K : process.env.SUBSCRIPTION_FREE_MAX_TOP_K,
       isPro ? DEFAULT_PRO_MAX_TOP_K : DEFAULT_FREE_MAX_TOP_K
@@ -112,7 +80,7 @@ function getLimits(plan: SubscriptionPlan): BillingEntitlements["limits"] {
   };
 }
 
-function freeEntitlements(): BillingEntitlements {
+function freeEntitlements(plans: Plans): BillingEntitlements {
   return {
     plan: "free",
     isPro: false,
@@ -126,7 +94,7 @@ function freeEntitlements(): BillingEntitlements {
       currentPeriodEnd: null,
       autoRenewing: false,
     },
-    limits: getLimits("free"),
+    limits: getLimits("free", plans),
     source: null,
     play: null,
   };
@@ -143,7 +111,7 @@ const findWebRow = (rows: Promise<StripeSubscription[]>) =>
 
 /**
  * Plan and limits for the per-request hot paths (chat, search): one query on each
- * subscription table, no call to Stripe or Google. Pages that display subscription
+ * subscription table (the plans' numbers are kept a minute), no call to Stripe or Google. Pages that display subscription
  * details use getBillingEntitlements.
  *
  * ponytail: `store` and `webRows` are parameters only so the tests can pass fakes.
@@ -153,19 +121,12 @@ export async function getSessionEntitlements(
   store?: PlayStore,
   webRows = stripeRows
 ): Promise<BillingEntitlements> {
-  const free = freeEntitlements();
   if (isGuestId(userId)) {
-    return {
-      ...free,
-      plan: "guest",
-      limits: {
-        ...free.limits,
-        chatRequests: GUEST_CHAT_LIMIT,
-        window: GUEST_RATE_LIMIT_WINDOW,
-      },
-    };
+    const plans = await planLimits();
+    return { ...freeEntitlements(plans), plan: "guest", limits: getLimits("guest", plans) };
   }
-  const [web, play] = await Promise.all([
+  const [plans, web, play] = await Promise.all([
+    planLimits(),
     findWebRow(webRows(userId)),
     Promise.resolve()
       .then(() => (store ?? playStore()).findByUser(userId))
@@ -174,7 +135,7 @@ export async function getSessionEntitlements(
         return [];
       }),
   ]);
-  return combine(free, web, play);
+  return combine(plans, web, play);
 }
 
 /** The same with subscription details, after refetching a lapsed Play subscription. */
@@ -186,7 +147,8 @@ export async function getBillingEntitlements(
   // Guests have no subscription to look up.
   if (isGuestId(userId)) return getSessionEntitlements(userId);
 
-  const [web, rows] = await Promise.all([
+  const [plans, web, rows] = await Promise.all([
+    planLimits(),
     findWebRow(webRows(userId)),
     Promise.resolve()
       .then(() => refreshedPlayRows(userId, store ?? playStore()))
@@ -195,15 +157,16 @@ export async function getBillingEntitlements(
         return null;
       }),
   ]);
-  const entitlements = combine(freeEntitlements(), web, rows ?? []);
+  const entitlements = combine(plans, web, rows ?? []);
   return web === undefined || !rows ? { ...entitlements, lookupFailed: true } : entitlements;
 }
 
 function combine(
-  free: BillingEntitlements,
+  plans: Plans,
   web: StripeSubscription | null | undefined,
   rows: PlaySubscription[]
 ): BillingEntitlements {
+  const free = freeEntitlements(plans);
   const entitled = rows.filter((row) => isEntitled(row));
   // The one that grants access, else the latest still worth showing (on hold,
   // paused, pending).
@@ -229,7 +192,7 @@ function combine(
           autoRenewing: !web.cancelAtPeriodEnd,
         }
       : free.subscription,
-    limits: getLimits(plan),
+    limits: getLimits(plan, plans),
     source: web ? (entitled.length > 0 ? "both" : "web") : entitled.length > 0 ? "play" : null,
     play: current
       ? {

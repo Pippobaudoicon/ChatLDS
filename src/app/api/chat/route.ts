@@ -36,11 +36,7 @@ import {
   createMemoryTools,
   getUserMemoryBrief,
 } from "@/lib/memory/conversation-memory";
-import { getSessionEntitlements, maxResponseSources } from "@/lib/billing/entitlements";
-import {
-  recordBillingUsage,
-  setBillingUsageSnapshot,
-} from "@/lib/billing/usage";
+import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { buildChatHistory, createAnswerSources, fitFixedChunks } from "@/lib/chat/history";
 import {
   isChatGenerationActive,
@@ -110,6 +106,20 @@ const MAX_OUTPUT_TOKENS = getPositiveInt(
 );
 
 export async function POST(req: Request) {
+  // A counted request that ends with no answer gives its message back. Failures while
+  // streaming do it in `answerChat`.
+  let giveBack = async () => {};
+  try {
+    const response = await answerChat(req, (counted) => (giveBack = counted));
+    if (!response.ok) await giveBack();
+    return response;
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
+}
+
+async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void>) => void) {
   const startTime = Date.now();
   // High-resolution clock for the latency trace (independent phase durations +
   // milestones). `startTime` (wall clock) is kept for the legacy latencyMs field.
@@ -148,8 +158,8 @@ export async function POST(req: Request) {
   const entitlements = await latency.phase("entitlements", () =>
     getSessionEntitlements(userId)
   );
-  const effectiveTopK = Math.min(topK, entitlements.limits.maxTopK);
-  const maxSources = maxResponseSources(entitlements.isPro);
+  const { maxSources } = entitlements.limits;
+  const effectiveTopK = Math.min(topK, maxSources);
   // "Super" (every namespace) is a signed-in feature; guests stay on the standard set.
   const sources =
     entitlements.plan === "guest"
@@ -175,6 +185,7 @@ export async function POST(req: Request) {
     }
   }
 
+  let giveBack = async () => {};
   const limitChatRequest = getChatRateLimiter(entitlements);
   if (limitChatRequest) {
     const rateLimitResult = await latency
@@ -187,26 +198,9 @@ export async function POST(req: Request) {
       await releasePendingInitialTurn();
       return rateLimitedResponse(rateLimitResult, entitlements);
     }
-
-    after(() =>
-      setBillingUsageSnapshot(userId, "chat", {
-        used: Math.max(0, rateLimitResult.limit - rateLimitResult.remaining),
-        limit: rateLimitResult.limit,
-        remaining: rateLimitResult.remaining,
-        window: entitlements.limits.window,
-        resetAt: rateLimitResult.reset,
-      })
-    );
+    giveBack = rateLimitResult.giveBack;
+    onCounted(giveBack);
   }
-
-  after(() =>
-    recordBillingUsage(
-      userId,
-      "chat",
-      entitlements.limits.chatRequests,
-      entitlements.limits.window
-    )
-  );
 
   // Extract latest user question from UIMessage parts (AI SDK v6 format)
   const lastMessage = uiMessages.at(-1);
@@ -575,6 +569,8 @@ export async function POST(req: Request) {
   // where after() throws. A promise, not a callback: the response may already be closed.
   const keepAlive = AsyncResource.bind((task: Promise<void>) => after(task));
 
+  let wroteText = false;
+
   const result = streamText({
     model: gateway(CHAT_MODEL),
     // Prompt cache: tools, instructions and history must be the same bytes on every
@@ -594,6 +590,16 @@ export async function POST(req: Request) {
         delayInMs: 20,
         chunking: "word",
       }),
+      // A failure with no text written yet gives the message back. Not in `onError`: it runs
+      // before the text has come through the transforms above.
+      () =>
+        new TransformStream({
+          async transform(part, controller) {
+            if (part.type === "text-delta" && part.text.trim()) wroteText = true;
+            if (part.type === "error" && !wroteText) await giveBack();
+            controller.enqueue(part);
+          },
+        }),
     ],
 
     onChunk: ({ chunk }) => {
@@ -670,6 +676,7 @@ export async function POST(req: Request) {
       // A blank answer is a failed turn: nothing is saved, and a regenerate keeps the old answer.
       if (!text.trim()) {
         await markGenerationErrorSafely();
+        await giveBack();
         return;
       }
 
@@ -768,6 +775,7 @@ export async function POST(req: Request) {
       if (notifyToken) keepAlive(sendAnswerReady(notifyToken, conversation.id));
       } catch (error) {
         await markGenerationErrorSafely();
+        if (!text.trim()) await giveBack();
         throw safeError("chat answer save", error);
       }
     },
@@ -804,6 +812,8 @@ export async function POST(req: Request) {
           tools: chatTools,
           // Off by default since ai 7.0.17x: a failed tool's error text stays on the server.
           redactToolErrors: true,
+          // No client shows it, and with no answer text it would be an answer the refund makes free.
+          sendReasoning: false,
           generateMessageId: () => streamMessageId,
           messageMetadata: ({ part }) => {
             // Send the sources as soon as a tool step has retrieved them, or the
@@ -831,6 +841,13 @@ export async function POST(req: Request) {
       );
     },
     generateId,
+    // A dropped model connection breaks the stream: no error part, only this.
+    onError: () => {
+      if (!wroteText) keepAlive(giveBack());
+      // Else the chat stays "generating". Only a turn still streaming is marked.
+      keepAlive(markGenerationErrorSafely());
+      return "An error occurred."; // The default text.
+    },
     onFinish: () => {
       writeProgress = null;
     },
