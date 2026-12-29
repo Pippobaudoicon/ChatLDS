@@ -756,7 +756,7 @@ Read this first before deep code exploration.
   - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
     `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual.
     `helps` (migration `0026_study_lessons_helps.sql`; apply before deploying, then load the lessons again): jsonb `{ title, url, text }`,
-    the Church's "Scripture Helps" page on the passage, 5,700 to 15,200 characters in 2027; null for a week without (Easter, Christmas)
+    the Church's "Scripture Helps" page on the passage, 5,700 to 16,800 characters in 2027 (English and Italian); null for a week without (Easter, Christmas)
     or whose page could not be read. Lists of lessons leave out `content` and `helps`. The chat
     reads only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
