@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
-import { clientReset, planKey, planLimiter } from "@/lib/billing/limits";
+import { planKey, planLimiter } from "@/lib/billing/limits";
 import { getViewer, isGuestId } from "@/lib/auth/guest";
 import { REALTIME_VOICE_ENABLED } from "@/lib/realtime/config";
 import { runVoiceSemanticSearch } from "@/lib/realtime/voice";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
         {
           error: "Rate limit exceeded",
           plan: entitlements.plan,
-          reset: clientReset(result.reset),
+          reset: null,
           upgradeUrl: entitlements.isPro ? null : "/billing",
         },
         {

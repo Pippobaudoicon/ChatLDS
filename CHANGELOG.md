@@ -23,8 +23,13 @@
   `SUBSCRIPTION_PRO_CHAT_RATE_LIMIT`, `SUBSCRIPTION_FREE_SEARCH_RATE_LIMIT`, `SUBSCRIPTION_PRO_SEARCH_RATE_LIMIT`.
 - The billing page, the limit messages (English, Italian, Spanish) and the privacy policy say that used messages come back
   gradually.
-- A reset more than 24 hours away is sent as `null` (429 body and `usage.*.resetAt`): the Android app shows only a
-  clock time, so it now says to try again later. `Retry-After` and the headers are unchanged.
+- Chat and search send no reset time (`reset` of the 429 body and `usage.*.resetAt` are `null`): the Android app
+  shows only a clock time, so it now says to try again later. `Retry-After` and the headers still carry it.
+- A chat message that gets no answer is given back: a refused request (400, 404, 409), a server or model error, or an
+  empty answer. A stopped answer, and one that fails after it began, stay counted. The guests' per-IP counter is
+  given back too, and also when it is the one that refuses; it starts from zero like the others.
+- The rate limiters no longer record Upstash analytics, which were kept without expiry.
+- A Pro user at the limit is no longer offered Pro. The plan card says "more sources per answer".
 - The usage shown by the billing page and the apps is read from the counter that enforces the limit, not from a second one.
 
 ## 0.12.188

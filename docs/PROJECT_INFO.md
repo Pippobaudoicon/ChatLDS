@@ -513,10 +513,15 @@ Read this first before deep code exploration.
 - The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`. There is no hourly or per-minute limit on
   chat or search. It approximates sliding with fixed 30-day blocks: requests come back a few at a
   time, and `reset` / `resetAt` is the latest moment by which at least one is back, not the moment
-  all are (after lowering a limit below what someone used it can take longer).
-  These limiters keep no in-memory cache of refusals. The `reset` of the chat, search and
-  voice `429` bodies and `usage.*.resetAt` are `null` when more than 24 hours away (`clientReset`,
-  `limits.ts`): the apps show only the clock time. Headers and admin `user-limits` are unchanged.
+  all are (after lowering a limit below what someone used it can take longer). These limiters keep no in-memory cache of refusals and record no Upstash analytics. The
+  `reset` of the chat, search and voice `429` bodies and `usage.*.resetAt` are always `null`: the apps
+  show only the clock time. `Retry-After`, the headers and admin `user-limits` carry the real value.
+  Guests are also capped per IP (four times their limit, `rag:ratelimit:chat:monthly:guest-ip`).
+- A `POST /api/chat` that ends with no answer (non-2xx, throw, model or stream error before any text,
+  empty answer) gives its message back, once (`giveBack` of `getChatRateLimiter`), to the 30-day block
+  it was counted in. A stopped answer (the server goes on and saves it) and one that fails after some
+  text stay counted. A failed refund is only logged. Not covered: voice session starts, and a
+  generation cut off by the function time limit. Test: `test:chat-refund`.
 - `POST /api/realtime/token` and `POST /api/realtime/tool` (web voice prototype,
   0.12.86; both `404` unless `NEXT_PUBLIC_REALTIME_VOICE=1`; signed-in only: `401`
   without a user, `403` for guests)

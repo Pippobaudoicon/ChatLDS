@@ -12,6 +12,7 @@ import { createAuth, startSession } from "@/lib/auth/server";
 import { getSessionEntitlements } from "@/lib/billing/entitlements";
 import { getBillingUsageSummary, planKey, planLimiter, userLimits } from "@/lib/billing/limits";
 import { planLimits, planLimitsInput } from "@/lib/billing/plan-limits";
+import { getChatRateLimiter } from "@/lib/chat/rate-limit";
 import { cookieOf } from "./browser-cookies";
 import { captureConsole } from "./capture-console";
 
@@ -54,6 +55,11 @@ function sql({ query, params }: { query: string; params: unknown[] }) {
 // ---------- the counters: what Upstash's sliding-window scripts do, within one window ----------
 const counters = new Map<string, number>();
 function redis([name, hash, , key, , , limit]: string[]) {
+  if (name === "incrby") {
+    counters.set(hash, (counters.get(hash) ?? 0) - 1); // only ever used to give one back
+    return { result: counters.get(hash) };
+  }
+  if (name === "del") return { result: Number(counters.delete(hash)) };
   if (name.toLowerCase() !== "evalsha") return { result: 1 };
   const used = counters.get(key) ?? 0;
   if (hash.startsWith("ee3a3265")) return { result: [Number(limit) - used, Number(limit)] }; // getRemaining
@@ -280,6 +286,10 @@ void (async () => {
   check("and anna's stay", (await usedBy("anna")) === "1,3");
   await call(boss, "reset-usage", { userId: "anna", kind: "search" });
   check("reset search: only the searches", (await usedBy("anna")) === "1,0");
+  const asked = await getChatRateLimiter(lowered)!(new Request("https://chatlds.it/api/chat"), "anna");
+  await call(boss, "reset-usage", { userId: "anna", kind: "chat" });
+  await asked.giveBack();
+  check("reset while an answer is failing: the message given back does not go below zero", asked.success && (await usedBy("anna")) === "0,0");
   const unknown = [await call(boss, "reset-usage", { userId: "nobody", kind: "chat" }), await service("reset-usage", { userId: "nobody", kind: "chat" })];
   check("an unknown user → 404", unknown.every((r) => r.status === 404 && r.json.code === "USER_NOT_FOUND"));
   check("an unknown kind → 400", (await call(boss, "reset-usage", { userId: "anna", kind: "all" })).status === 400);

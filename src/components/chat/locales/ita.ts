@@ -197,7 +197,7 @@ export const ita = {
     errorBusy: "Sto ancora rispondendo in questa chat. Attendi un attimo e riprova.",
     errorChanged: "Questa risposta era già cambiata in un'altra scheda o su un altro dispositivo, quindi non l'ho rigenerata. Rileggi la chat e riprova.",
     errorQuotaGuest: "Hai usato i messaggi disponibili senza account. Registrati gratis per continuare con limiti molto più ampi.",
-    errorQuota: "Hai raggiunto il limite di messaggi su 30 giorni. I messaggi tornano un po’ alla volta, quindi possono volerci giorni. Passa a Pro o riprova più tardi.",
+    errorQuota: "Hai raggiunto il limite di messaggi su 30 giorni. I messaggi tornano un po’ alla volta, quindi possono volerci giorni. Riprova più tardi.",
     errorRetry: "Riprova",
     followUps: {
       label: "Suggerimenti",
@@ -225,7 +225,7 @@ export const ita = {
     usageUnavailable: "L'utilizzo dettagliato richiede Redis. I limiti continuano a essere applicati quando Redis è configurato.",
     billingDisabled: "Al momento non è possibile acquistare un piano sul sito.",
     closeToLimitTitle: "Sei vicino al limite",
-    closeToLimitDescription: "Passa a Pro per avere più richieste e una finestra di recupero più ampia.",
+    closeToLimitDescription: "Passa a Pro per avere più richieste e più fonti per risposta.",
     freePlan: "Free",
     proPlan: "Pro",
     active: "Attivo",

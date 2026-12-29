@@ -314,10 +314,11 @@ delete confirmation must say "An active Google Play subscription will be cancell
   stays, and is only the results of one search on `/api/search`.
 - Shapes unchanged: `429 { "error": "Rate limit exceeded", "plan", "reset", "upgradeUrl" }`,
   `limits.window` (now `"30d"`), `usage.chat|search.{used, limit, remaining, resetAt, …}`.
-- `reset` (429 body) and `usage.*.resetAt` are `null` when more than 24 hours away, so a clock time
-  alone is never misleading: say "try again later" then. `Retry-After` and `X-RateLimit-Reset` always
-  carry the real value. It is the latest moment by which at least one request is back; messages come
-  back a few at a time, so don't promise a full reset.
+- `reset` (429 body) and `usage.*.resetAt` are always `null` for chat and search, as a clock time
+  alone would mislead: say "try again later". `Retry-After` and `X-RateLimit-Reset` carry the real
+  value: the latest moment by which at least one request is back (messages come back a few at a time).
+- A `/api/chat` request that gets no answer (400, 404, 409, error, empty answer) does not count. Don't
+  decrement a local counter on send; read `usage` again.
 
 ## Limits (0.12.171)
 
