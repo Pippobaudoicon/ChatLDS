@@ -1520,7 +1520,7 @@ Reference template: `.env.example`.
 - Chat lifecycle test: `pnpm run test:chat-lifecycle` (pure, network-free coverage
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
-- Plan limits: `pnpm run test:plan-limits` (fallback to the code, validation, a change in force, one user's usage reset, who is refused)
+- Plan limits: `pnpm run test:plan-limits` (fallback to the code, validation, a change in force, one user's usage reset, previews' counters apart from production's, who is refused); `NODE_ENV=test` as for the auth tests below
 - Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish; the owner's changes win, and a database failure falls back). Their endpoints are in `test:admin`.
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
