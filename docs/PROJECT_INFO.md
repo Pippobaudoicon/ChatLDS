@@ -91,7 +91,10 @@ Read this first before deep code exploration.
   sidebar toggle, new chat, wordmark, language, and Log in for guests (the sidebar footer too); Sign up is only in the chat guest banner),
   the desktop sidebar starts collapsed each visit (not persisted; the onboarding
   tour opens it for sidebar steps), and an empty chat centers the composer with
-  the greeting above it and three suggestion cards below it. The composer shows
+  the greeting above it and three suggestion cards below it. Behind the composer's top edge
+  a "Come, Follow Me" tab (`StudyTab.tsx`, 0.12.194) opens a panel with the weeks of the year and four questions to send
+  (`study.choices` in the locales, with the week's dates and passage). It is out of the page's flow, so nothing moves when it loads, and it
+  is not there without its endpoint, with a draft or once the chat has started. The composer shows
   the response-style picker (icon + label pill that opens an upward menu of
   described styles with a "Use for new chats" checkbox) and the Super toggle.
 - Branding: the logo is the Liahona-around-a-spark mark whose masters live in
@@ -510,6 +513,11 @@ Read this first before deep code exploration.
   same), Pro 30; one topic search still brings at most the `topK` the client asks (20), and free has one per answer.
   Read at most once a minute per server instance (`planLimits()`), so a change is in force everywhere within a minute.
   Results per search on `/search` are apart (`maxTopK`, env vars, 10 and 20) and not in the admin app.
+- Plan capabilities (0.12.192; `src/lib/billing/capabilities.ts`): what guests, Free and Pro can do, in code only. The routes check
+  `entitlements.capabilities`, never `plan`: `chatSources` (chat and `/api/search` drop any other collection), `retrievalCalls`
+  (`semantic_search` calls per answer: 1, Pro 2), `refreshMemory` (`POST /api/memory`, Pro). `studySources` and `maxStudyExcerpts`
+  are for the weekly study and not read yet. Super is open to Free for now. A failed subscription lookup reads as Free. The web
+  controls (Super toggle, refresh button) still go by plan, and voice always uses `ALL_SOURCES`.
 - The chat and search limits are an Upstash sliding window, counters `rag:ratelimit:{chat,search}:monthly:<plan>`,
   and `rag:ratelimit:dev:…` unless `VERCEL_ENV` is `production` (`limiterName`, `src/lib/billing/limits.ts`): production and
   previews share one Redis, and all other keys in it. There is no hourly or per-minute limit on
@@ -570,7 +578,7 @@ Read this first before deep code exploration.
 - `GET /api/billing/subscription`
   - Auth required.
   - Returns normalized Free/Pro entitlements from Stripe **or** Google Play
-    plus `usage`, read from the limiters' own counters; `source` (`web|play|both|null`) and `play`
+    plus `capabilities` (see plan capabilities above) and `usage` (read from the limiters' own counters); `source` (`web|play|both|null`) and `play`
     (`productId, basePlanId, state, expiresAt, autoRenewing` or null). `source` is
     absent while `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is unset or unusable, so the app
     offers no purchase `verify` could not check. Refetches from Google the user's Play
@@ -754,8 +762,11 @@ Read this first before deep code exploration.
     answer (null for guests, who follow Free). `admin_reader` has no grant on it.
 - `study_lessons` (migration `0021_study_lessons.sql`; apply before deploying, then load it, §11)
   - One row per "Come, Follow Me" week and language (eng, ita, spa), primary key `start_date` (a Monday) + `language`:
-    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual. The chat
-    reads only this table; `study_weeks` is the app's reminder and the admin app's.
+    `manual`, `title`, `passage`, `url` and `content` (the whole lesson as text), from the official manual.
+    `helps` (migration `0026_study_lessons_helps.sql`; apply before deploying, then load the lessons again): jsonb `{ title, url, text }`,
+    the Church's "Scripture Helps" page on the passage, 5,700 to 16,800 characters in 2027 (English and Italian); null for a week without (Easter, Christmas)
+    or whose page could not be read. Lists of lessons leave out `content` and `helps`. The chat
+    and the home page's tab read only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
@@ -1035,7 +1046,9 @@ Notes:
     so the model sees the whole talk rather than whichever chunks semantic search
     surfaced (`matchType` exact/confirmed, `completedTalk: true`; `false` when the source cap left some of its parts out).
   - `come_follow_me` (0.12.167) — the "Come, Follow Me" program from `study_lessons` (`src/lib/study-lessons.ts`).
-    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. Returns one citable
+    `find` is a day, a book, chapter or holiday in English, or a year; `language` is eng, ita or spa. `study: true` (0.12.193; to
+    understand or study a week) adds a second source, the week's Scripture Helps (`gospel_study:<lang>:scripture-helps:<start date>`,
+    about 2,500 tokens), or a note when it has none. Otherwise it returns one citable
     source: the whole lesson (`gospel_study`, authority `study_manual`, about 4,400 tokens), or a year's schedule (about
     2,400) when a year is asked or words match nothing. A book or chapter out of the program gives no source, only the
     note "Not studied in 2026 or 2027" (the years in the table). Of several weeks that match, the next one from today; the others are in
@@ -1284,6 +1297,9 @@ Reference template: `.env.example`.
   - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
 - "Come, Follow Me":
   - `src/lib/study-lessons.ts` (weeks, search, calendar), `src/lib/rag/tools/come-follow-me/`
+  - `src/app/api/study-lessons/route.ts` (public, 0.12.194): the weeks of the manual a `day` belongs to, `{weeks: [{startDate, dates, title,
+    passage}]}` (`manualWeeks`: takes the dates out of the stored title and writes them from `startDate`). The client sends the day, so the CDN can
+    cache the answer. Not `study-weeks`, the app's reminder.
   - `src/lib/study-lessons-import.ts` (reads the manual), used by `scripts/db/load-study-lessons.ts` and
     `src/app/api/cron/study-lessons/route.ts` (`CRON_SECRET`)
 - User settings:
@@ -1346,6 +1362,7 @@ Reference template: `.env.example`.
   - `src/components/billing/BillingContext.tsx`
   - `src/lib/billing/entitlements.ts`
   - `src/lib/billing/plan-limits.ts` (the plans' numbers, changed in the admin app)
+  - `src/lib/billing/capabilities.ts` (what each plan can do, in code)
   - `src/lib/billing/usage.ts`
   - `src/lib/billing/play.ts` (Google Play Billing core, see §10)
   - `src/lib/google/service-account.ts` (Google access tokens, one cached per scope)
@@ -1521,6 +1538,7 @@ Reference template: `.env.example`.
   for pending/active stale state, resume eligibility, turn ownership, tail-turn
   idempotency, bounded client claim recovery, the status row chunk by chunk through the installed AI SDK, and sidebar paging)
 - Plan limits: `pnpm run test:plan-limits` (fallback to the code, validation, a change in force, one user's usage reset, previews' counters apart from production's, who is refused); `NODE_ENV=test` as for the auth tests below
+- Plan capabilities: `pnpm run test:capabilities` (each plan and a failed lookup, through the real chat, search, memory and billing routes; no network)
 - Guardrails: `pnpm run test:guardrails` (every rule is in every prompt and has examples in Italian, English and Spanish; the owner's changes win, and a database failure falls back). Their endpoints are in `test:admin`.
 - Retrieval eval: `pnpm run eval` (golden set in `scripts/eval/dataset.ts`; reports
   MRR/recall/structural checks with the cross-encoder reranker off vs on, writes
@@ -1580,6 +1598,10 @@ Reference template: `.env.example`.
 - "Come, Follow Me" lessons: `pnpm run db:load-lessons -- <database host, up to the first dot>` loads into `study_lessons` every manual listed on
   the Church's "Come, Follow Me" page, in three languages, and stops if `DATABASE_URL` is on another host. A manual is
   written only when all its pages were read and its weeks follow one another; running it again picks up corrections.
+  Each lesson also gets the Scripture Helps page it links to, when there is one: a week without is loaded with `helps` null and
+  named in the summary, and never replaces a text already there. After 200 s no more of them are read, so the cron ends in its 300 s; the cron
+  does not come back for them, running the command again does. `--dry-run` in place of the host reads the pages of every manual, prints
+  weeks, Scripture Helps and lengths, and does not open the database.
   Next year's manual comes by itself: `/api/cron/study-lessons`, Mondays 05:00 UTC from September to January, loads one
   missing manual and language per run. 500 means a page could not be read or a language has no lesson two weeks from
   now: see `errors` in the response and `[study-lessons]` in the log. The lessons we had stay, and the next Monday retries.

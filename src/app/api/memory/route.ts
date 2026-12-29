@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   // Manual refresh is a Pro feature — free users' memory still updates via the
   // cron job, they just can't trigger (and spam) it by hand.
   const entitlements = await getBillingEntitlements(userId);
-  if (!entitlements.isPro) {
+  if (!entitlements.capabilities.refreshMemory) {
     return Response.json(
       { error: "Manual memory refresh is a Pro feature", plan: entitlements.plan, upgradeUrl: "/billing" },
       { status: 403, headers: { "Cache-Control": "private, no-store" } }

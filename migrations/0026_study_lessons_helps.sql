@@ -1,0 +1,1 @@
+ALTER TABLE "study_lessons" ADD COLUMN "helps" jsonb;

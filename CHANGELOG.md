@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.12.195
+
+- **"Come, Follow Me", study it on your own**: the question it sends now asks for what makes a study interesting. It starts with the
+  reading, then asks for the verses to read slowly, the details people usually miss (words, context, links to other passages) from the
+  Scripture Helps, and open questions that come from those details. Before, it only said "let's study the lesson together", and the answer
+  tended to follow the prompt's five fixed points. In the three languages; the other three ways to go on are unchanged.
+
+## 0.12.194
+
+- **"Come, Follow Me" in the empty chat**: a thin tab behind the top edge of the message box shows this week's passage. It opens
+  a panel with the week's lesson and a ruler for the 52 weeks of the year, and four ways to go on: study it, a family evening, questions to
+  ponder, help to prepare the lesson. Each sends a normal question with the dates and passage of the week chosen. Also for guests; it
+  leaves when there is text in the box or a chat has started.
+- New public endpoint `GET /api/study-lessons?day=YYYY-MM-DD&language=ita`: the weeks of the manual that day belongs to. For the
+  apps too (`docs/MOBILE.md`). `GET /api/study-weeks`, for the app's reminder, is unchanged.
+
+## 0.12.193
+
+- To study a "Come, Follow Me" week ("let's study this week's lesson together"), the chat also reads the Church's **Scripture
+  Helps** for its passage (historical and doctrinal background) and cites them as a second source. The answer goes through a key
+  verse, its background, how it leads to Christ, a conference talk and a question to ponder, and invites to seek personal revelation. "What do we study
+  on Sunday?" is answered as before, and lessons for a class are still not written.
+- `study_lessons` has a new column, `helps`. Migration `0026_study_lessons_helps.sql`: apply it **before** deploying, then run
+  `pnpm run db:load-lessons` to fill it for the lessons already there.
+- The lesson import reads the Scripture Helps each lesson links to. A week without them (Easter and Christmas in 2027), or whose page fails, is
+  loaded anyway and named in the summary; loading again never replaces a text with nothing.
+- `pnpm run db:load-lessons -- --dry-run` reads the Church's pages and prints what it finds, without the database.
+
+## 0.12.192
+
+- What each plan can do is now in one place in the code, `src/lib/billing/capabilities.ts`: collections in chat and search, topic
+  searches per answer, manual memory refresh. Nothing changes for users: Super stays open to Free, and guests keep the standard
+  collections. Two fields for the weekly study (`studySources`, `maxStudyExcerpts`) are there but not used yet.
+- `capabilities` is new in `GET /api/billing/subscription` and `POST /api/billing/play/verify`; nothing else changed there.
+
+## 0.12.191
+
+- Opening a chat no longer downloads and runs the code, formula and diagram tools (about 315 KB compressed) unless an answer may
+  need them, and no longer formats every answer twice. Answers look the same.
+
 ## 0.12.190
 
 - **The owner can change the plans' limits from the admin app, without a release**: chat messages and searches per 30 days for

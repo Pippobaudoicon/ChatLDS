@@ -68,7 +68,6 @@ import {
   userTurnIndexBefore,
 } from "@/lib/chat/turn";
 import { safeError } from "@/lib/safe-error";
-import { ALL_SOURCES } from "@/lib/types";
 import type {
   AssistantVersion,
   ChatProgressData,
@@ -92,7 +91,6 @@ const V6_ON_CHUNK_TYPES = new Set([
   "raw",
 ]);
 const DEFAULT_MAX_OUTPUT_TOKENS = 6000;
-const MAX_RETRIEVAL_CALLS = 2;
 
 const getPositiveInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number(value);
@@ -160,11 +158,8 @@ async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void
   );
   const { maxSources } = entitlements.limits;
   const effectiveTopK = Math.min(topK, maxSources);
-  // "Super" (every namespace) is a signed-in feature; guests stay on the standard set.
-  const sources =
-    entitlements.plan === "guest"
-      ? requestedSources.filter((source) => ALL_SOURCES.includes(source))
-      : requestedSources;
+  const { chatSources, retrievalCalls } = entitlements.capabilities;
+  const sources = requestedSources.filter((source) => chatSources.includes(source));
 
   // Only the trigger marks a regenerate: "Try again" resends the history with the
   // last message's id as a submit, and must answer that question as a new turn.
@@ -534,9 +529,9 @@ async function answerChat(req: Request, onCounted: (giveBack: () => Promise<void
         topK: effectiveTopK,
         initialChunks,
         maxChunks: maxSources,
-        // semantic_search calls per turn: one for free/guest. Specific scripture/talk lookups
+        // semantic_search calls per turn: the plan's number. Specific scripture/talk lookups
         // always run; parallel calls split the source cap (see claimChunks).
-        maxRetrievalCalls: entitlements.isPro ? MAX_RETRIEVAL_CALLS : 1,
+        maxRetrievalCalls: retrievalCalls,
         onSources: answerSources.add,
         codeOf: history.codeOf,
         onProgress: (progress) => {

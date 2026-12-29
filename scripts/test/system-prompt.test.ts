@@ -20,6 +20,9 @@ for (const style of RESPONSE_STYLE_IDS) {
   const prompt = buildSystemPrompt(style);
   check(`${style}: forbids a closing list of sources`, prompt.includes("Do not add a closing list"));
   check(`${style}: asks for linked source names`, prompt.includes("write that name as a markdown link"));
+  check(`${style}: to study a week, come_follow_me with the Scripture Helps`, prompt.includes("call come_follow_me with study true"));
+  check(`${style}: what is studied, or when, still needs a short answer`, prompt.includes("needs come_follow_me alone and a short answer"));
+  check(`${style}: a study of the week ends with personal revelation and is no class plan`, prompt.includes("to seek personal revelation in prayer and to listen to the Spirit. It explains the week to who is studying it: it is not a plan for teaching a class."));
   check(`${style}: no longer asks to cite by title`, !prompt.includes("Cite sources by title"));
 }
 
