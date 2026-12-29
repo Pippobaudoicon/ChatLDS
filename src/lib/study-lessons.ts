@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { studyLessons } from "@/lib/db/schema";
 import { foldText, parseReferences } from "@/lib/scripture/references";
-import type { LessonLanguage, ScriptureHelps } from "@/lib/types";
+import { UI_LANGUAGE_BCP47, type LessonLanguage, type ManualWeek, type ScriptureHelps } from "@/lib/types";
 
 const { content: _content, helps: _helps, ...withoutTexts } = getTableColumns(studyLessons);
 
@@ -46,6 +46,27 @@ export function todayIn(timeZone: string | null, now = new Date()): string {
   } catch {
     return now.toISOString().slice(0, 10);
   }
+}
+
+/** "4–10 gennaio 2027", from the Monday: the dates written in the Spanish titles have mistakes ("9 – 1 agosto"). */
+const weekDates = ({ startDate, language }: Lesson) =>
+  new Intl.DateTimeFormat(UI_LANGUAGE_BCP47[language], { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .formatRange(new Date(startDate), new Date(addDays(startDate, 6)))
+    .replace(/\s*–\s*/, "–")
+    .replace(/\b0/g, ""); // Italian ranges come as "04–10"
+
+/** The weeks of the manual a day (YYYY-MM-DD) belongs to, from the lessons of one language; undefined when we don't have it. */
+export function manualWeeks(lessons: Lesson[], day: string): ManualWeek[] | undefined {
+  const current = lessons.find(({ startDate }) => startDate === mondayOf(day));
+  if (!current) return undefined;
+  return lessons
+    .filter((lesson) => manualYear(lesson) === manualYear(current))
+    .map((lesson) => ({
+      startDate: lesson.startDate,
+      dates: weekDates(lesson),
+      title: lesson.title.replace(/^[^:]*: /, "").replace(/,$/, ""), // stored as "January 4–10: We Have Come…"
+      passage: lesson.passage,
+    }));
 }
 
 /** The chapters of an English passage as the manual writes it: "Luke 8; 13", "Galatians", "1 and 2 Peter". */

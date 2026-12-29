@@ -16,6 +16,13 @@ export type SourceType =
 export type CorpusLanguage = "ita" | "eng";
 /** "Come, Follow Me" lessons are also in Spanish; the rest of the corpus is not. */
 export type LessonLanguage = CorpusLanguage | "spa";
+/** A "Come, Follow Me" week as `GET /api/study-lessons` gives it. */
+export interface ManualWeek {
+  startDate: string; // its Monday, YYYY-MM-DD
+  dates: string; // "4–10 gennaio 2027"
+  title: string;
+  passage: string; // "Matteo 2; Luca 2", or "Natale"
+}
 /** The Church's "Scripture Helps" page on the passage of a "Come, Follow Me" week. */
 export interface ScriptureHelps {
   title: string;

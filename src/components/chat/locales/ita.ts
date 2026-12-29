@@ -100,6 +100,18 @@ export const ita = {
       "Io, Nefi, essendo nato da buoni genitori",
     ],
   },
+  study: {
+    title: "Vieni e seguimi",
+    thisWeek: "Questa settimana",
+    slider: "Settimana da studiare",
+    // The sentence under the ruler: a link, and the question it sends.
+    choices: [
+      { before: "Studiala ", label: "da solo", question: "Studiamo insieme la lezione di Vieni e seguimi ({dates}, {passage})." },
+      { before: ", ", label: "in famiglia", question: "Prepariamo una serata familiare sulla lezione di Vieni e seguimi ({dates}, {passage})." },
+      { before: " o ", label: "con qualche domanda", question: "Fammi delle domande per riflettere sulla lezione di Vieni e seguimi ({dates}, {passage})." },
+      { before: ", oppure ", label: "prepara la lezione", question: "Insegno la lezione di Vieni e seguimi ({dates}, {passage}). Aiutami a prepararmi: spiegami i temi principali, trovami passi e discorsi e dammi domande per la classe." },
+    ],
+  },
   empty: {
     title: "Come posso aiutarti oggi?",
     subtitle: "Fai una domanda a ChatLDS...",

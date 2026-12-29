@@ -164,6 +164,19 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   "eng": { "passage", "questions": [...] }, "ita": {...}, "spa": {...} }] }`: the week we are in (sometimes also the
   one just over) and the next ones, six at most. `startDate` is a Monday; the first question is Monday's; with fewer
   than seven they start over. The app shows the daily study reminder by itself, from its last good answer.
+- **GET `/api/study-lessons?day=2026-12-29&language=ita`** (0.12.194) — public, no auth, cached 1 h: `{ "weeks": [{ "startDate":
+  "2027-01-04", "dates": "4–10 gennaio 2027", "title": "Siamo venuti per adorarLo", "passage": "Matteo 2; Luca 2" }] }`: every
+  week of the "Come, Follow Me" manual that `day` belongs to (52, or 53 in some years), oldest first, for the home page.
+  - `day` (required) is today on the phone's clock, not UTC: the 2027 manual starts on 28 December 2026. The current week is the last
+    one with `startDate` (a Monday) not after `day`.
+  - `language`: `eng`, `ita` or `spa`; any other, or none, gives English.
+  - Show `dates`, `title` (with its quotation marks) and `passage` as they are: no date to take out of the title. `passage` can be a
+    holiday ("Natale") and is up to 60 characters, or more: when it does not fit, the site shows the whole books that do and how many are left
+    ("Matteo 21–23 +3"; "Luca 8; 13" is one book), and "JS–Matteo" for "Joseph Smith – Matteo" (`src/lib/passage-label.ts`).
+  - `400`: `day` missing or not a date. `404`: we don't have that manual. In both, and on any error, don't show the tab.
+  - The questions the site sends, in three languages, are in `study.choices` in `src/components/chat/locales/`. They must have `dates`
+    and `passage` of the week chosen, or the assistant takes today's week. The one for a class asks for material only: the
+    assistant does not write lessons ("Talks and lessons" below).
 - **Sources in Spanish** (0.12.167): a source's `language` can also be `"spa"` (only "Come, Follow Me" lessons). The apps
   read it as free text: nothing to change.
 - **Talks and lessons** (0.12.178): asked to write one, the chat gives questions, passages and a first step instead (only

@@ -100,6 +100,18 @@ export const spa = {
       "Yo, Nefi, nací de buenos padres",
     ],
   },
+  study: {
+    title: "Ven, sígueme",
+    thisWeek: "Esta semana",
+    slider: "Semana de estudio",
+    // The sentence under the ruler: a link, and the question it sends.
+    choices: [
+      { before: "Estúdiala ", label: "por tu cuenta", question: "Estudiemos juntos la lección de Ven, sígueme ({dates}, {passage})." },
+      { before: ", ", label: "en familia", question: "Preparemos una noche de hogar en familia sobre la lección de Ven, sígueme ({dates}, {passage})." },
+      { before: " o ", label: "con algunas preguntas", question: "Hazme preguntas para meditar sobre la lección de Ven, sígueme ({dates}, {passage})." },
+      { before: ", o bien ", label: "prepara la lección", question: "Enseño la lección de Ven, sígueme ({dates}, {passage}). Ayúdame a prepararme: explícame los temas principales, búscame pasajes y discursos y dame preguntas para la clase." },
+    ],
+  },
   empty: {
     title: "¿Cómo puedo ayudarte hoy?",
     subtitle: "Haz una pregunta a ChatLDS...",

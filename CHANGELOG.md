@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.194
+
+- **"Come, Follow Me" in the empty chat**: a thin tab behind the top edge of the message box shows this week's passage. It opens
+  a panel with the week's lesson and a ruler for the 52 weeks of the year, and four ways to go on: study it, a family evening, questions to
+  ponder, help to prepare the lesson. Each sends a normal question with the dates and passage of the week chosen. Also for guests; it
+  leaves when there is text in the box or a chat has started.
+- New public endpoint `GET /api/study-lessons?day=YYYY-MM-DD&language=ita`: the weeks of the manual that day belongs to. For the
+  apps too (`docs/MOBILE.md`). `GET /api/study-weeks`, for the app's reminder, is unchanged.
+
 ## 0.12.193
 
 - To study a "Come, Follow Me" week ("let's study this week's lesson together"), the chat also reads the Church's **Scripture

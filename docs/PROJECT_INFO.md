@@ -91,7 +91,10 @@ Read this first before deep code exploration.
   sidebar toggle, new chat, wordmark, language, and Log in for guests (the sidebar footer too); Sign up is only in the chat guest banner),
   the desktop sidebar starts collapsed each visit (not persisted; the onboarding
   tour opens it for sidebar steps), and an empty chat centers the composer with
-  the greeting above it and three suggestion cards below it. The composer shows
+  the greeting above it and three suggestion cards below it. Behind the composer's top edge
+  a "Come, Follow Me" tab (`StudyTab.tsx`, 0.12.194) opens a panel with the weeks of the year and four questions to send
+  (`study.choices` in the locales, with the week's dates and passage). It is out of the page's flow, so nothing moves when it loads, and it
+  is not there without its endpoint, with a draft or once the chat has started. The composer shows
   the response-style picker (icon + label pill that opens an upward menu of
   described styles with a "Use for new chats" checkbox) and the Super toggle.
 - Branding: the logo is the Liahona-around-a-spark mark whose masters live in
@@ -763,7 +766,7 @@ Read this first before deep code exploration.
     `helps` (migration `0026_study_lessons_helps.sql`; apply before deploying, then load the lessons again): jsonb `{ title, url, text }`,
     the Church's "Scripture Helps" page on the passage, 5,700 to 16,800 characters in 2027 (English and Italian); null for a week without (Easter, Christmas)
     or whose page could not be read. Lists of lessons leave out `content` and `helps`. The chat
-    reads only this table; `study_weeks` is the app's reminder and the admin app's.
+    and the home page's tab read only this table; `study_weeks` is the app's reminder and the admin app's.
 - `rag_messages`
   - UUID conversation FK, integer message id, role (`user|assistant`), content,
     `sources_json`, `versions_json`, `details_json`, timestamp.
@@ -1294,6 +1297,9 @@ Reference template: `.env.example`.
   - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
 - "Come, Follow Me":
   - `src/lib/study-lessons.ts` (weeks, search, calendar), `src/lib/rag/tools/come-follow-me/`
+  - `src/app/api/study-lessons/route.ts` (public, 0.12.194): the weeks of the manual a `day` belongs to, `{weeks: [{startDate, dates, title,
+    passage}]}` (`manualWeeks`: takes the dates out of the stored title and writes them from `startDate`). The client sends the day, so the CDN can
+    cache the answer. Not `study-weeks`, the app's reminder.
   - `src/lib/study-lessons-import.ts` (reads the manual), used by `scripts/db/load-study-lessons.ts` and
     `src/app/api/cron/study-lessons/route.ts` (`CRON_SECRET`)
 - User settings:

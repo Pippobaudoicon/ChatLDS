@@ -25,6 +25,7 @@ import { ResponseStylePicker } from "./ResponseStylePicker";
 import { VoiceChat } from "./VoiceChat";
 import { REALTIME_VOICE_ENABLED } from "@/lib/realtime/config";
 import { EmptyGreeting, EmptySuggestions } from "./EmptyState";
+import { StudyTab } from "./StudyTab";
 import { ChatMessage } from "./ChatMessage";
 import { ShareChat } from "./ShareChat";
 import {
@@ -82,6 +83,9 @@ interface ChatInterfaceProps {
   initialGenerationStatus?: ChatGenerationStatus;
   resumeStreamEnabled?: boolean;
 }
+
+const FADES_FOR_STUDY =
+  "transition-[opacity,visibility,min-height] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none group-has-data-[study=open]/chat:invisible group-has-data-[study=open]/chat:opacity-0";
 
 type EnsuredConversation = { id: string; initialMessageId?: number };
 
@@ -772,7 +776,7 @@ export function ChatInterface({
     <PromptInput
       data-tour="composer"
       onSubmit={handlePromptSubmit}
-      className="relative **:data-[slot=input-group]:h-auto **:data-[slot=input-group]:rounded-3xl **:data-[slot=input-group]:border **:data-[slot=input-group]:border-border **:data-[slot=input-group]:bg-card **:data-[slot=input-group]:shadow-[0_8px_30px_-12px_rgb(0_0_0/0.5)]"
+      className="relative rounded-3xl bg-background **:data-[slot=input-group]:h-auto **:data-[slot=input-group]:rounded-3xl **:data-[slot=input-group]:border **:data-[slot=input-group]:border-border **:data-[slot=input-group]:bg-card **:data-[slot=input-group]:shadow-[0_8px_30px_-12px_rgb(0_0_0/0.5)]"
     >
       {/* text-base md:* is the codebase-wide input convention (see
           ui/textarea.tsx): iOS Safari zooms the viewport when focusing an
@@ -835,7 +839,7 @@ export function ChatInterface({
   );
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="group/chat flex flex-col h-full min-h-0">
       {resolvedConversationId && (
         <ShareChat
           conversationId={resolvedConversationId}
@@ -853,9 +857,11 @@ export function ChatInterface({
       {/* One tree for both layouts so the composer never remounts (keeps focus
           and draft): an empty chat centers greeting + composer + suggestions
           (on mobile the composer stays docked at the bottom, suggestions sit
-          above it); once there are messages the list fills and the composer docks. */}
+          above it); once there are messages the list fills and the composer docks.
+          While the study panel is open the rest of the home fades, and on desktop
+          the composer moves down if the panel needs the room. */}
       {isEmptyChat ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-6 md:justify-end md:pb-8">
+        <div className={`flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-6 md:justify-end md:pb-14 md:group-has-data-[study=open]/chat:min-h-[min(26rem,calc(100dvh-16rem))] ${FADES_FOR_STUDY}`}>
           <EmptyGreeting language={language} userName={userDisplayName} />
         </div>
       ) : (
@@ -942,7 +948,10 @@ export function ChatInterface({
               {text.chat.tooLong.replace("{max}", String(MAX_QUESTION_CHARS))}
             </p>
           )}
-          {composer}
+          <div className="relative">
+            {isEmptyChat && <StudyTab language={language} hidden={hasDraft} onSelect={handleSubmit} />}
+            {composer}
+          </div>
           <p className="mt-1.5 text-balance text-center text-[11px] text-muted-foreground/60">
             {isEmptyChat ? text.app.unofficial : text.chat.disclaimer}
           </p>
@@ -950,7 +959,8 @@ export function ChatInterface({
       </div>
 
       {isEmptyChat && (
-        <div className="px-4 pb-3 md:flex-[1.15] md:pb-0 md:pt-2">
+        // On a phone the study tab sits between these and the composer.
+        <div className={`px-4 pb-11 md:flex-[1.15] md:pb-0 md:pt-2 ${FADES_FOR_STUDY}`}>
           <div className="mx-auto max-w-3xl">
             <EmptySuggestions language={language} onSelect={handleSubmit} />
           </div>
