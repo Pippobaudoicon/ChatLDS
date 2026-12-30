@@ -27,13 +27,12 @@ interface VoyageRerankResponse {
  * nudges).
  *
  * Reranking is a quality enhancement, not a correctness requirement: on any API
- * error or empty response it falls back to the input order rather than failing
- * the search.
+ * error or empty response it returns null, and the caller keeps the vector order.
  */
 export async function rerankChunks(
   query: string,
   chunks: SourceChunk[]
-): Promise<SourceChunk[]> {
+): Promise<SourceChunk[] | null> {
   if (chunks.length === 0) return chunks;
 
   // Sort by current (cosine) score first so we rerank the GLOBALLY strongest
@@ -63,24 +62,24 @@ export async function rerankChunks(
     });
   } catch (error) {
     console.error("Voyage rerank request failed; keeping input order", error);
-    return chunks;
+    return null;
   }
 
   if (!response.ok) {
     console.error(`Voyage rerank error ${response.status}: ${await response.text()}`);
-    return chunks;
+    return null;
   }
 
   const data = (await response.json()) as VoyageRerankResponse;
   const results = data.data ?? [];
-  if (results.length === 0) return chunks;
+  if (results.length === 0) return null;
 
   const reranked = results
     .filter((r) => r.index >= 0 && r.index < pool.length)
     .map((r) => ({ ...pool[r.index], score: r.relevance_score }))
     .sort((a, b) => b.score - a.score);
 
-  if (reranked.length === 0) return chunks;
+  if (reranked.length === 0) return null;
 
   // Anything not given a relevance score (Voyage omissions + the beyond-cap
   // tail) MUST rank below every reranked chunk: their cosine scores are on a

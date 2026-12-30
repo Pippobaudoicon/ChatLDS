@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.199
+
+- **Search when the reranker fails halfway**: a question in Italian or Spanish makes two rerank requests, one for the translated General
+  Handbook and one for the other sources. If only one failed (a 429, for example), reranker scores were compared with vector scores, and
+  the handbook took almost every place (9.8 of 10 on average over 20 questions). Now, if either fails, the order is the one without
+  rerank, for all sources. Nothing changes when both answer, or for English questions.
+
 ## 0.12.198
 
 - **General Handbook in Italian and Spanish**: a question in Italian or Spanish now searches the handbook in that language, with the
