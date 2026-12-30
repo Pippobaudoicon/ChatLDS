@@ -738,7 +738,11 @@ export async function refreshActiveUsersMemory(
   // Due: not looked at for a week (or never), and a message of theirs is newer than what the
   // memory covers. The longest waiting first.
   const pending = await db
-    .select({ clerkUserId: conversations.clerkUserId })
+    .select({
+      clerkUserId: conversations.clerkUserId,
+      summarizedAt: conversationMemories.summarizedAt,
+      updatedAt: conversationMemories.updatedAt,
+    })
     .from(messages)
     .innerJoin(conversations, eq(conversations.id, messages.conversationId))
     .leftJoin(conversationMemories, eq(conversationMemories.clerkUserId, conversations.clerkUserId))
@@ -753,6 +757,7 @@ export async function refreshActiveUsersMemory(
     .groupBy(
       conversations.clerkUserId,
       conversationMemories.summarizedAt,
+      conversationMemories.updatedAt,
       conversationMemories.lastMessageAt
     )
     .having(sql`${conversationMemories.lastMessageAt} is null or max(${messages.createdAt}) > ${conversationMemories.lastMessageAt}`)
@@ -761,19 +766,25 @@ export async function refreshActiveUsersMemory(
   const results = [];
   let usersScanned = 0;
   let usersFailed = 0;
-  for (const { clerkUserId: userId } of pending) {
+  for (const { clerkUserId: userId, summarizedAt, updatedAt } of pending) {
     if (clock() - startedAt >= CRON_START_BUDGET_MS) break;
     usersScanned += 1;
     try {
-      // Marked before the work: a user who fails, has nothing to save or outlasts the
-      // function goes to the back of the queue for a week. updatedAt is what the user sees.
+      // Marked before the work, dated 6 days back: a user who fails or outlasts the function
+      // is due again the next day. A success overwrites it with now. The mark leaves updatedAt
+      // (what the user sees) alone, while a success writes both together: apart, the last try
+      // failed too, and this one is dated now, to wait a week.
+      const failedBefore = Boolean(
+        summarizedAt && updatedAt && Math.abs(summarizedAt.getTime() - updatedAt.getTime()) > 3600_000
+      );
+      const mark = new Date(clock() - (failedBefore ? 0 : 6 * 24 * 3600_000));
       await db
         .insert(conversationMemories)
-        .values({ clerkUserId: userId, summarizedAt: new Date(clock()) })
+        .values({ clerkUserId: userId, summarizedAt: mark })
         .onConflictDoUpdate({
           target: conversationMemories.clerkUserId,
           set: {
-            summarizedAt: new Date(clock()),
+            summarizedAt: mark,
             updatedAt: sql`${conversationMemories.updatedAt}`,
           },
         });
@@ -783,6 +794,8 @@ export async function refreshActiveUsersMemory(
         conversationLimit: CRON_REFRESH_CONVERSATION_LIMIT,
       });
       results.push({ userId, ...result });
+      // A model error is returned, not thrown.
+      if (result.conversationsFailed > 0) usersFailed += 1;
     } catch (error) {
       usersFailed += 1;
       console.error("Failed to refresh user memory", {

@@ -5,7 +5,9 @@
 - **Memory reaches everyone with new chats**: the memory cron now runs every day (03:00 UTC, was Sunday) and takes every signed-in
   user who has a question newer than their memory and was not looked at for a week, the longest waiting first. Before, it took the
   2 users of the 40 most recent conversations, and the others waited for good. It starts no new user after 90 seconds (the rest
-  go the next day), an error on one user no longer stops the others, and a failure is retried a week later.
+  go the next day), an error on one user no longer stops the others. A failed update is retried the next day, and after a second failure once a week.
+  A weekly or monthly rollup that fails on its own waits for the next chat.
+- The cron logs its counts (never user ids).
 - Weekly and monthly rollups call the model only when there is a chat newer than the saved one (before: every 24 hours), and also
   take the chats no rollup has seen yet, so last week's are not lost for a user processed on a Monday.
 - `CHAT_MEMORY_CRON_USER_LIMIT` is gone. No migration.

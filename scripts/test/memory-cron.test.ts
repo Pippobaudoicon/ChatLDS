@@ -10,22 +10,28 @@ import {
 type Options = NonNullable<Parameters<typeof refreshActiveUsersMemory>[0]>;
 
 // The real query builder over a fake driver: it keeps the SQL and answers the selection.
-const run = async (users: string[], refresh: (userId: string) => Promise<void>, seconds = 0) => {
+const run = async (
+  users: (string | [string, string, string])[],
+  refresh: (userId: string) => Promise<void | number>,
+  seconds = 0
+) => {
   const queries: { sql: string; params: unknown[] }[] = [];
   let now = Date.parse("2026-12-30T03:00:00Z");
   const db = drizzle(async (sql, params) => {
     queries.push({ sql, params });
-    return { rows: sql.startsWith("select") ? users.map((user) => [user]) : [] };
+    // A user alone has no memory yet; else [id, summarizedAt, updatedAt].
+    const rows = users.map((user) => (typeof user === "string" ? [user, null, null] : user));
+    return { rows: sql.startsWith("select") ? rows : [] };
   }, { schema });
   const result = await refreshActiveUsersMemory({
     db: db as unknown as Options["db"],
     clock: () => now,
     refresh: async (userId) => {
       now += seconds * 1000;
-      await refresh(userId);
+      const modelErrors = (await refresh(userId)) ?? 0;
       return {
         enabled: true, conversationsScanned: 1, conversationsUpdated: 1,
-        conversationsSkipped: 0, conversationsFailed: 0, periodsUpdated: 0,
+        conversationsSkipped: 0, conversationsFailed: modelErrors, periodsUpdated: 0,
       };
     },
   });
@@ -71,6 +77,22 @@ void (async () => {
   const marks = failing.queries.filter((query) => query.sql.startsWith("insert"));
   assert.equal(marks.length, 2);
   assert.match(marks[0].sql, /do update set "summarized_at" = \$\d+, "updated_at" = "rag_conversation_memories"."updated_at"$/);
+
+  // A model error comes back as a result, and counts as a failed user too.
+  const modelError = await run(["a", "b"], async (id) => (id === "a" ? 1 : 0));
+  assert.equal(modelError.result.usersFailed, 1);
+  assert.equal(modelError.result.usersScanned, 2);
+
+  // Retry: the mark is 6 days back (due tomorrow), or now when the last try failed too.
+  const mark = async (user: string | [string, string, string]) =>
+    (await run([user], async () => {})).queries[1].params.filter((param) => param !== user[0] && param !== user);
+  const [tomorrow, nextWeek] = ["2026-12-24T03:00:00.000Z", "2026-12-30T03:00:00.000Z"];
+  assert.ok((await mark("new")).every((param) => param === tomorrow));
+  // Last one succeeded: both dates were written together.
+  assert.ok((await mark(["ok", "2026-12-20 03:00:30", "2026-12-20 03:00:31"])).every((p) => p === tomorrow));
+  // The mark moved summarizedAt only, with and without a saved memory.
+  assert.ok((await mark(["failed", "2026-12-23 03:00:00", "2026-12-20 03:00:00"])).every((p) => p === nextWeek));
+  assert.ok((await mark(["failed_new", "2026-12-23 03:00:00", "2026-12-29 03:00:00"])).every((p) => p === nextWeek));
 
   // Rollups: a model call only when a chat is newer than the saved one.
   const now = new Date("2026-12-29T03:00:00Z"); // a Tuesday
