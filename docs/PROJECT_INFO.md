@@ -627,6 +627,25 @@ Read this first before deep code exploration.
     manual (spam-prone) trigger is gated.
   - Refreshes recent-conversation memory and period rollups, then returns the updated memory snapshot.
     Memory model calls (also from feedback and cron) are capped at 8,000 output tokens.
+    Weekly/monthly rollups are rewritten only when a chat is newer than the saved one (manual
+    `force=true` always), from the period's start or the last rollup, whichever is earlier.
+    Cron, manual refresh and rollups read the user's questions only, never the answers: up to 40
+    a chat, from 20 chats (cron: `CHAT_MEMORY_CRON_CONVERSATION_LIMIT`; manual:
+    `CHAT_MEMORY_MANUAL_CONVERSATION_LIMIT`) or 50 (rollups). The prompt is cut at 8,000
+    characters from the end: chats go newest first, and so do the questions within a chat (the
+    prompt says so), so the oldest are what is cut.
+- `GET /api/cron/memory` (daily, 03:00 UTC, `CRON_SECRET`)
+  - Due: non-guest users with a question newer than `rag_conversation_memories.last_message_at`
+    (or none saved) whose `summarized_at` is at least 6.5 days old (or missing), oldest first.
+  - Before each user's work `summarized_at` is set 6 days back, so a failure or a killed function
+    is due again the next day; a success overwrites it. If the last try failed too
+    (`summarized_at` and `updated_at` over 1 h apart) it is set to now, to wait a week: a user who
+    always fails is tried on days 0, 1, 8, 15 and does not hold the queue. Such a row can have an
+    empty `summary`, which readers treat as no memory. A rollup failing on its own is not retried
+    until the next chat.
+  - No new user starts after 90 s of the 180 s limit; the rest go the next day. Capacity is
+    therefore bounded: watch `usersPending` against `usersScanned` (and `usersFailed`, which
+    counts thrown and model errors) in the `Memory cron:` log line, which has counts only.
 - `GET /api/conversations`
   - List user conversations (latest first), including `generationStatus` for
     sidebar activity indicators. Optional `?q=` filters by title
