@@ -174,6 +174,10 @@ export function preferTranslation(chunks: SourceChunk[], language: Language): So
   );
 }
 
+// How many translated handbook chunks the reranker gets, whatever topK is. Vector order alone is not enough: for
+// "¿Qué es un consejo de membresía y cuándo es necesario?" section 32.6.1, the best one, is 22nd.
+const TRANSLATED_HANDBOOK_CANDIDATES = 50;
+
 /**
  * The General Handbook is also in Italian and Spanish, the other `handbook` manuals only in English. When its
  * translation was found, drop the English one, and the chapters of the "Selections" (an extract of the same
@@ -471,8 +475,8 @@ export async function retrieve(
   // (the turn's locked scripture language); TRANSLATED_SOURCES also in that language
   // when it differs from the index language. Study Helps is English-only, regardless
   // of the index language used for the query.
-  const search = async (source: SourceType, vector: number[], sourceLanguage: LessonLanguage) =>
-    (await queryVectors(source, vector, topK, { language: { $eq: sourceLanguage } })).map((match) =>
+  const search = async (source: SourceType, vector: number[], sourceLanguage: LessonLanguage, limit = topK) =>
+    (await queryVectors(source, vector, limit, { language: { $eq: sourceLanguage } })).map((match) =>
       toChunk(source, sourceLanguage, match)
     );
   const results = await Promise.all([
@@ -491,7 +495,7 @@ export async function retrieve(
     ),
     // An extra on top of the English handbook: if it fails, the search goes on without it.
     ...(original && originalVector
-      ? [search("handbook", originalVector, original.language).catch((error): SourceChunk[] => {
+      ? [search("handbook", originalVector, original.language, useRerank ? TRANSLATED_HANDBOOK_CANDIDATES : topK).catch((error): SourceChunk[] => {
           console.error(`Handbook search in ${original.language} failed; keeping the English handbook`, error);
           return [];
         })]

@@ -12,7 +12,9 @@
   "General Handbook: Selections" (an extract of it, only in English) that came back translated. The other English-only manuals stay.
 - `semantic_search` takes `language` (`eng`, `ita`, `spa`) in place of `scriptureLanguage`, and `originalQuery`, the query in Italian or
   Spanish. For these questions: one more vector search, in parallel, and one more text in the same embedding request. With `RAG_RERANK`
-  on, the translated handbook is scored in its own request, in parallel. English questions run the same searches as before.
+  on, the translated handbook is scored in its own request, in parallel, and that request gets its 50 closest chunks whatever the
+  number of results asked for: the best section can be far down in vector order (32.6.1, on when a membership council is required, was
+  22nd in Spanish and never reached the reranker). English questions run the same searches as before.
 
 ## 0.12.195
 

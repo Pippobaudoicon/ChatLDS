@@ -157,6 +157,7 @@ async function handbookCheck() {
     let texts: string[] = [];
     const searches: string[] = [];
     const reranks: string[] = [];
+    let translatedLimit = 0;
     globalThis.fetch = (async (url: string, init: { body: string }) => {
       const body = JSON.parse(init.body);
       if (url.includes("/embeddings")) {
@@ -169,6 +170,7 @@ async function handbookCheck() {
       }
       const [source, lang] = body.filter.must.map((m: { match: { value: string } }) => m.match.value);
       searches.push(`${source}/${lang}: ${texts[body.query[0]]}`);
+      if (source === "handbook" && lang !== "eng") translatedLimit = body.limit;
       if (loaded === "error" && source === "handbook" && lang !== "eng") return new Response("down", { status: 500 });
       return Response.json({ result: { points: source !== "handbook" ? [] : lang === "eng" ? points : loaded ? translated(lang) : [] } });
     }) as unknown as typeof fetch;
@@ -176,7 +178,7 @@ async function handbookCheck() {
       language: "eng", defaultSources: ["scriptures", "conference", "handbook"], defaultTopK: 10, context: createRagToolContext({ codeOf: createSourceCodes() }),
     });
     const out = (await semantic.execute!({ query: "temple recommend", language, originalQuery }, { toolCallId: "t", messages: [], context: {} })) as { chunks: { id: string; url: string }[] };
-    return { ids: out.chunks.map((c) => c.id.split(":").filter((_, i) => i === 1 || i === 3 || i === 4).join("/")), urls: out.chunks.map((c) => c.url), searches: searches.sort(), reranks };
+    return { ids: out.chunks.map((c) => c.id.split(":").filter((_, i) => i === 1 || i === 3 || i === 4).join("/")), urls: out.chunks.map((c) => c.url), searches: searches.sort(), reranks, translatedLimit };
   };
   const all = english.map(({ payload }) => payload.chunk_id.split(":").filter((_, i) => i === 1 || i === 3 || i === 4).join("/"));
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -201,6 +203,10 @@ async function handbookCheck() {
     check("ita without originalQuery: searched with the English query", (await ask("ita", undefined, true)).searches.includes("handbook/ita: temple recommend"));
     const scored = await ask("ita", "raccomandazione", true, true);
     check("rerank scores the translated handbook against the original words", same(scored.reranks.sort(), ["raccomandazione x1", "temple recommend x2"]), scored.reranks.join(" | "));
+    check(
+      "rerank gets more translated handbook chunks than the results asked for",
+      scored.translatedLimit === 50 && (await ask("ita", "raccomandazione", true)).translatedLimit === 10
+    );
     check("eng: a single result is not reranked", same((await ask("eng", undefined, true, true, english.slice(0, 1))).reranks, []));
     const realError = console.error;
     const logged: string[] = [];
@@ -214,7 +220,7 @@ async function handbookCheck() {
 }
 
 handbookCheck().then(priorityCheck).then(cutTalkCheck).then(() => {
-  const total = 18;
+  const total = 19;
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);
 });

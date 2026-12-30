@@ -918,7 +918,8 @@ Notes:
   finds something, `preferTranslatedHandbook` drops the English General Handbook and the chapters of the English-only
   `general-handbook-selections` that came back translated (same chapter numbers); `leadership-lessons` and
   `member-and-leader-responsibilities` stay. If it finds nothing (translation not loaded) or fails (logged), the English results stay.
-  With `RAG_RERANK` on, the translated chunks are scored against the original query in a second, parallel request.
+  With `RAG_RERANK` on, that search returns 50 chunks (`TRANSLATED_HANDBOOK_CANDIDATES`) instead of topK, and they are scored
+  against the original query in a second, parallel request.
   In the chat and in voice the model gives language and query (`language`, `originalQuery`); `/api/search` uses the
   detected language of the query, or the UI language when it is too short to tell (`handbookLanguage()`).
   `study_helps` is English-only in Qdrant, so the retriever always queries its
