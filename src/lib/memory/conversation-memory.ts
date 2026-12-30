@@ -60,7 +60,7 @@ const MANUAL_REFRESH_MESSAGE_LIMIT = getPositiveInt(
 );
 const CRON_REFRESH_CONVERSATION_LIMIT = getPositiveInt(
   process.env.CHAT_MEMORY_CRON_CONVERSATION_LIMIT,
-  2
+  20
 );
 // The cron runs daily; a user is looked at once a week. Half a day short of 7 days, so the
 // run at the same hour a week later still finds them due.
@@ -196,12 +196,14 @@ async function loadConversationMemoryInput({
     .orderBy(desc(conversations.updatedAt))
     .limit(limit);
 
+  // The user's questions only: long answers would fill the prompt's cap, and they say little
+  // about the user.
   const messagesPerConversation = await Promise.all(
     recentConversations.map((conversation) =>
       db
-        .select({ role: messages.role, content: messages.content, createdAt: messages.createdAt })
+        .select({ content: messages.content })
         .from(messages)
-        .where(eq(messages.conversationId, conversation.id))
+        .where(and(eq(messages.conversationId, conversation.id), eq(messages.role, "user")))
         .orderBy(desc(messages.createdAt))
         .limit(MANUAL_REFRESH_MESSAGE_LIMIT)
     )
@@ -284,7 +286,7 @@ export async function refreshPeriodSummary(
     `Period: ${since.toISOString()} to ${periodEnd.toISOString()}`,
     "Existing rollup:",
     existing?.summary || "(none)",
-    "Recent conversations in this period:",
+    "Recent conversations in this period (the user's questions only):",
     input.sections.join("\n\n---\n\n"),
   ].join("\n\n");
 
@@ -513,12 +515,9 @@ export async function getUserMemorySnapshot(clerkUserId: string) {
   };
 }
 
-function formatMessagesForMemory(inputMessages: Array<{ role: string; content: string }>) {
+function formatMessagesForMemory(inputMessages: Array<{ content: string }>) {
   return inputMessages
-    .map((message, index) => {
-      const role = message.role === "assistant" ? "Assistant" : "User";
-      return `${index + 1}. ${role}: ${truncate(message.content, 1800)}`;
-    })
+    .map((message, index) => `${index + 1}. User: ${truncate(message.content, 1800)}`)
     .join("\n\n");
 }
 
@@ -569,7 +568,7 @@ export async function refreshRecentConversationMemory({
     "Do not store source text, citations, doctrinal claims, private speculation, or sensitive inferences. Keep this as one ongoing summary, not one note per conversation.",
     "Existing recent-conversations memory:",
     existing?.summary || "(none)",
-    "Recent conversations:",
+    "Recent conversations (the user's questions only):",
     input.sections.join("\n\n---\n\n"),
   ].join("\n\n");
 

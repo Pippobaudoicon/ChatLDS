@@ -5,6 +5,7 @@ import * as schema from "../../src/lib/db/schema";
 import {
   refreshActiveUsersMemory,
   refreshPeriodSummary,
+  refreshRecentConversationMemory,
 } from "../../src/lib/memory/conversation-memory";
 
 type Options = NonNullable<Parameters<typeof refreshActiveUsersMemory>[0]>;
@@ -12,7 +13,7 @@ type Options = NonNullable<Parameters<typeof refreshActiveUsersMemory>[0]>;
 // The real query builder over a fake driver: it keeps the SQL and answers the selection.
 const run = async (
   users: (string | [string, string, string])[],
-  refresh: (userId: string) => Promise<void | number>,
+  refresh: (userId: string, conversationLimit?: number) => Promise<void | number>,
   seconds = 0
 ) => {
   const queries: { sql: string; params: unknown[] }[] = [];
@@ -26,9 +27,9 @@ const run = async (
   const result = await refreshActiveUsersMemory({
     db: db as unknown as Options["db"],
     clock: () => now,
-    refresh: async (userId) => {
+    refresh: async (userId, options) => {
       now += seconds * 1000;
-      const modelErrors = (await refresh(userId)) ?? 0;
+      const modelErrors = (await refresh(userId, options?.conversationLimit)) ?? 0;
       return {
         enabled: true, conversationsScanned: 1, conversationsUpdated: 1,
         conversationsSkipped: 0, conversationsFailed: modelErrors, periodsUpdated: 0,
@@ -93,6 +94,42 @@ void (async () => {
   // The mark moved summarizedAt only, with and without a saved memory.
   assert.ok((await mark(["failed", "2026-12-23 03:00:00", "2026-12-20 03:00:00"])).every((p) => p === nextWeek));
   assert.ok((await mark(["failed_new", "2026-12-23 03:00:00", "2026-12-29 03:00:00"])).every((p) => p === nextWeek));
+
+  // Only the user's questions are read, so long answers don't push them out of the capped
+  // prompt: the cron reads up to 20 chats, and all 15 questions of 5 chats arrive.
+  let limit: number | undefined;
+  await run(["a"], async (_id, conversationLimit) => void (limit = conversationLimit));
+  assert.equal(limit, 20);
+  let prompt = "";
+  const reading = drizzle(async (sql, params) => {
+    if (sql.startsWith("select") && sql.includes('from "rag_conversations"')) {
+      return { rows: [1, 2, 3, 4, 5].map((n) => [`c${n}`, "t", "ita", "2026-12-29 10:00:00"]) };
+    }
+    if (sql.startsWith("select") && sql.includes('from "rag_messages"')) {
+      const all = [1, 2, 3].flatMap((n) => [
+        ["user", `domanda ${params[0]}.${n} ${"q".repeat(150)}`],
+        ["assistant", "risposta ".repeat(500)],
+      ]);
+      // The query is newest first; answers are left out only if it asks for the user's.
+      return { rows: all.filter(([role]) => !params.includes("user") || role === "user").reverse().map(([, text]) => [text]) };
+    }
+    return { rows: [] };
+  }, { schema });
+  await refreshRecentConversationMemory({
+    clerkUserId: "user_1", force: true, conversationLimit: 20,
+    db: reading as unknown as Options["db"],
+    model: new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        prompt = JSON.stringify(options.prompt);
+        throw new Error("no");
+      },
+    }),
+  });
+  for (const chat of [1, 2, 3, 4, 5]) {
+    for (const n of [1, 2, 3]) assert.ok(prompt.includes(`domanda c${chat}.${n}`), `question c${chat}.${n}`);
+  }
+  assert.ok(!prompt.includes("risposta"));
+  logged.length = 0;
 
   // Rollups: a model call only when a chat is newer than the saved one.
   const now = new Date("2026-12-29T03:00:00Z"); // a Tuesday

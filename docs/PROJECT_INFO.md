@@ -629,6 +629,10 @@ Read this first before deep code exploration.
     Memory model calls (also from feedback and cron) are capped at 8,000 output tokens.
     Weekly/monthly rollups are rewritten only when a chat is newer than the saved one (manual
     `force=true` always), from the period's start or the last rollup, whichever is earlier.
+    Cron, manual refresh and rollups read the user's questions only, never the answers: up to 40
+    a chat, from 20 chats (cron: `CHAT_MEMORY_CRON_CONVERSATION_LIMIT`; manual:
+    `CHAT_MEMORY_MANUAL_CONVERSATION_LIMIT`) or 50 (rollups). The prompt is cut at 8,000
+    characters from the end: chats go newest first, questions oldest first within a chat.
 - `GET /api/cron/memory` (daily, 03:00 UTC, `CRON_SECRET`)
   - Due: non-guest users with a question newer than `rag_conversation_memories.last_message_at`
     (or none saved) whose `summarized_at` is at least 6.5 days old (or missing), oldest first.
