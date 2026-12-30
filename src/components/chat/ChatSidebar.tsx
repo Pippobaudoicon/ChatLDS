@@ -29,7 +29,6 @@ import {
 import { cn } from '@/lib/utils';
 import { useUser } from '@/lib/auth/client';
 
-import { version } from '../../../package.json';
 import { ConfirmDialog } from './ConfirmDialog';
 import { formatText, uiText } from './i18n';
 import { useLanguage } from './language-context';
@@ -212,7 +211,6 @@ export function ChatSidebar({
             <Image src="/icons/logo-mark-white.png" alt="" width={24} height={24} loading="eager" unoptimized className="shrink-0" />
             <span className="font-brand text-base font-semibold tracking-tight truncate">ChatLDS</span>
         </div>
-        <span className="text-[9px] text-muted-foreground/50">v{version}</span>
         {onCollapse && (
           <button
             type="button"
@@ -348,6 +346,7 @@ export function ChatSidebar({
         isPending={isPending}
         subscriptionPlan={subscriptionPlan}
         onReplayTutorial={replayTutorial}
+        onClose={onClose}
         onNavigate={handlePageNavigation}
       />
 

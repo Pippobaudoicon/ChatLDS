@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { DownloadIcon, ShareIcon, XIcon } from "lucide-react";
 import { pickLanguage } from "@/components/chat/i18n";
 
@@ -29,6 +30,7 @@ function readCopy() {
 }
 
 export function InstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isIOS, setIsIOS] = useState(false);
@@ -86,7 +88,8 @@ export function InstallPrompt() {
     sessionStorage.setItem(DISMISSED_KEY, "1");
   }, []);
 
-  if (!visible) return null;
+  // On /novita it would cover the page title.
+  if (!visible || pathname === "/novita") return null;
 
   // iOS: show manual instructions
   if (isIOS) {

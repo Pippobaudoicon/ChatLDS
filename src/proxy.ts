@@ -17,6 +17,7 @@ import { sessionUserId } from "@/lib/auth/user";
 // account they sign in to, and trades old Clerk sessions for ours.
 const GUEST_PATHS = [
   "/chat",
+  "/novita",
   "/api/chat",
   "/api/conversations",
   "/api/feedback",

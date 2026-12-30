@@ -126,6 +126,7 @@ Read this first before deep code exploration.
   cited, or still streaming: all sources. Label: "5 fonti citate" closed, "5 fonti citate ·
   21 recuperate" open; "21 fonti" when nothing is cited or while streaming.
 - Conversation CRUD in sidebar (create/list/open/delete) and title updates.
+- "Novità" page (`/novita`, guests too): what changed, reached from the sidebar, with a dot until opened.
 - UUID conversation URLs and API identifiers.
 - Semantic search endpoint (`/api/search`) for retrieval-only use cases.
 - Dedicated semantic search page (`/search`) for authenticated retrieval-only source inspection.
@@ -142,7 +143,7 @@ Read this first before deep code exploration.
   `ALL_SOURCES`). Guests get no long-term memory (memory writers and the
   cron skip `guest:` ids). On the first page load after sign-in/up, the proxy moves
   the guest's conversations and feedback to the account and clears the
-  cookie. The proxy hands out the guest cookie only on `/chat*`, `/api/chat*`,
+  cookie. The proxy hands out the guest cookie only on `/chat*`, `/novita`, `/api/chat*`,
   `/api/conversations*`, `/api/feedback`, `/api/settings`,
   `/api/billing/subscription` (`GUEST_PATHS`, plain path check). It does no
   auth checks: every page and route checks auth where it reads data, via
@@ -1326,6 +1327,10 @@ Reference template: `.env.example`.
     `src/app/api/auth/handoff/route.ts` (native billing handoff)
   - `src/app/api/auth/[...all]/route.ts` (Better Auth), `src/app/api/auth/clerk/route.ts` (token swap)
   - `src/app/api/cron/auth-events/route.ts` (daily, `CRON_SECRET`: deletes old sign-in log rows)
+- "Novità" (0.12.200):
+  - `src/lib/whats-new.ts` (the list; rule in §12), `src/app/(app)/novita/` and `src/components/news/` (page, open to guests;
+    the unread dot, last id seen in localStorage `news:seen`)
+  - `src/app/api/whats-new/route.ts` (public): `{items: [{id, date, on, web?, app?, title, body}]}`
 - "Come, Follow Me":
   - `src/lib/study-lessons.ts` (weeks, search, calendar), `src/lib/rag/tools/come-follow-me/`
   - `src/app/api/study-lessons/route.ts` (public, 0.12.194): the weeks of the manual a `day` belongs to, `{weeks: [{startDate, dates, title,
@@ -1715,6 +1720,19 @@ Reference template: `.env.example`.
   GitHub private reporting is unavailable. It does not promise a support schedule.
 - `LICENSE` contains the standard Apache 2.0 text; `LICENSE.md` explains its scope.
   Application licensing does not relicense third-party corpus material.
+
+### Novità (what users are told)
+
+- `src/lib/whats-new.ts` is the list, newest first: the page `/novita` and `GET /api/whats-new` read it.
+- **If someone using ChatLDS notices the change or can use it, write the item in Italian, English and Spanish in the same PR.
+  Tommaso reads the Italian text before it is published.** Never announce internal fixes, speed, security or admin work. Several
+  visible touches together are one item. App-only news goes in the first website release after that version is on Play.
+- `date` is the day the item goes out on the website: check it again at release time. A new item always goes on top, also
+  when the date is the same: the unread dot, on the website and in the app, comes back only if the top item changes.
+- `web` is the production website version it holds from; `app` the oldest app version that has it, only when it needed a
+  new one. A published `id` and `date` never change.
+- The newest `CHANGELOG.md` section has a line `Novità: <id>` (or `<id>, <id>`), or `Novità: nessuna`: `pnpm run docs:guard`
+  fails without it.
 
 ### Active implementation plan
 

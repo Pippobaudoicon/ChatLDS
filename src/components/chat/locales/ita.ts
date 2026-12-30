@@ -9,6 +9,14 @@ export const ita = {
     unofficial:
       "ChatLDS è un progetto indipendente e non ufficiale. Non è affiliato, sponsorizzato né approvato dalla Chiesa di Gesù Cristo dei Santi degli Ultimi Giorni.",
   },
+  news: {
+    title: "Novità",
+    subtitle: "Cosa è cambiato in ChatLDS, in breve.",
+    unread: "Ci sono novità da leggere",
+    on: { both: "Sito e app", web: "Solo sito", app: "Solo app" },
+    web: "Sito",
+    app: "App",
+  },
   sidebar: {
     newChat: "Nuova chat",
     search: "Cerca fonti",
