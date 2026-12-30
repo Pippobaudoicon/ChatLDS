@@ -11,7 +11,7 @@ export const spa = {
   },
   news: {
     title: "Novedades",
-    subtitle: "Lo que ha cambiado en ChatLDS, en breve.",
+    subtitle: "Lo que ha cambiado en ChatLDS, en pocas palabras.",
     unread: "Hay novedades por leer",
     on: { both: "Sitio y app", web: "Solo sitio", app: "Solo app" },
     web: "Sitio",

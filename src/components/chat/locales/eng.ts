@@ -11,7 +11,7 @@ export const eng = {
   },
   news: {
     title: "What’s new",
-    subtitle: "What has changed in ChatLDS, in short.",
+    subtitle: "What has changed in ChatLDS, in brief.",
     unread: "There is news to read",
     on: { both: "Website and app", web: "Website only", app: "App only" },
     web: "Website",

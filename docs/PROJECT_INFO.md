@@ -1727,8 +1727,10 @@ Reference template: `.env.example`.
 - **If someone using ChatLDS notices the change or can use it, write the item in Italian, English and Spanish in the same PR.
   Tommaso reads the Italian text before it is published.** Never announce internal fixes, speed, security or admin work. Several
   visible touches together are one item. App-only news goes in the first website release after that version is on Play.
-- `date` is the day it reached users; `web` the production website version it holds from; `app` the oldest app version
-  that has it, only when it needed a new one. A published `id` and `date` never change.
+- `date` is the day the item goes out on the website: check it again at release time. A new item always goes on top, also
+  when the date is the same: the unread dot, on the website and in the app, comes back only if the top item changes.
+- `web` is the production website version it holds from; `app` the oldest app version that has it, only when it needed a
+  new one. A published `id` and `date` never change.
 - The newest `CHANGELOG.md` section has a line `Novità: <id>` (or `<id>, <id>`), or `Novità: nessuna`: `pnpm run docs:guard`
   fails without it.
 

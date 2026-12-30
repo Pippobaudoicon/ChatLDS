@@ -59,15 +59,15 @@ export const WHATS_NEW: WhatsNewItem[] = [
     app: "0.1.143",
     ita: {
       title: "Condividi una chat",
-      body: "Crea un link per far leggere una chat a chi vuoi, tutta o fino alla risposta che scegli. Chi lo apre può solo leggere, e puoi togliere il link quando vuoi.",
+      body: "Crea un link per far leggere una chat, tutta o fino alla risposta che scegli. Chi ha il link può solo leggere, e puoi toglierlo quando vuoi. Per condividere serve un account.",
     },
     eng: {
       title: "Share a chat",
-      body: "Create a link so anyone you choose can read a chat, all of it or up to the answer you pick. They can only read, and you can remove the link whenever you like.",
+      body: "Create a link to let others read a chat, all of it or up to the answer you pick. Anyone with the link can only read, and you can remove it whenever you like. You need an account to share.",
     },
     spa: {
       title: "Comparte un chat",
-      body: "Crea un enlace para que quien tú quieras lea un chat, entero o hasta la respuesta que elijas. Quien lo abre solo puede leer, y puedes quitar el enlace cuando quieras.",
+      body: "Crea un enlace para que otros lean un chat, entero o hasta la respuesta que elijas. Quien tenga el enlace solo puede leer, y puedes quitarlo cuando quieras. Para compartir necesitas una cuenta.",
     },
   },
   {
@@ -77,15 +77,15 @@ export const WHATS_NEW: WhatsNewItem[] = [
     web: "0.12.179",
     ita: {
       title: "Un aiuto migliore per discorsi e lezioni",
-      body: "ChatLDS ti propone domande, passi e una scaletta, così il messaggio resta tuo. Per la serata familiare prepara invece un programma completo, con inno e tempi.",
+      body: "ChatLDS ti propone domande e passi delle Scritture, e per un discorso anche una scaletta, se la chiedi: così il messaggio resta tuo. Per la serata familiare prepara invece un programma completo, con inno e tempi.",
     },
     eng: {
       title: "Better help with talks and lessons",
-      body: "ChatLDS offers questions, passages and an outline, so the message stays yours. For family home evening it prepares a full plan, with a hymn and timings.",
+      body: "ChatLDS offers questions and scripture passages, and for a talk an outline too if you ask, so the message stays yours. For home evening it prepares a full plan, with a hymn and times.",
     },
     spa: {
-      title: "Más ayuda para discursos y lecciones",
-      body: "ChatLDS te propone preguntas, pasajes y un esquema, para que el mensaje siga siendo tuyo. Para la noche de hogar prepara un programa completo, con himno y tiempos.",
+      title: "Mejor ayuda para discursos y lecciones",
+      body: "ChatLDS te propone preguntas y pasajes de las Escrituras y, para un discurso, también un esquema si lo pides: así el mensaje sigue siendo tuyo. Para la noche de hogar prepara un programa completo, con himno y tiempos.",
     },
   },
   {
@@ -121,7 +121,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
     },
     spa: {
       title: "Un recordatorio para estudiar",
-      body: "Elige una hora: si ese día aún no has abierto la app, te llega una pregunta sobre la lección de la semana. Se activa en Configuración.",
+      body: "Elige una hora: si ese día aún no has abierto la app, te llega una pregunta sobre la lección de la semana. Se activa en Ajustes.",
     },
   },
   {
@@ -134,7 +134,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
       body: "Puoi uscire dall’app mentre ChatLDS scrive: quando ha finito arriva una notifica. La tua domanda non compare mai nell’avviso.",
     },
     eng: {
-      title: "We tell you when the answer is ready",
+      title: "We’ll let you know when the answer is ready",
       body: "You can leave the app while ChatLDS is writing: a notification arrives when it’s done. Your question never appears in it.",
     },
     spa: {
