@@ -479,7 +479,14 @@ export async function retrieve(
     (await queryVectors(source, vector, limit, { language: { $eq: sourceLanguage } })).map((match) =>
       toChunk(source, sourceLanguage, match)
     );
-  const results = await Promise.all([
+  const [translated, ...results] = await Promise.all([
+    // An extra on top of the English handbook: if it fails, the search goes on without it.
+    original && originalVector
+      ? search("handbook", originalVector, original.language, useRerank ? TRANSLATED_HANDBOOK_CANDIDATES : topK).catch((error): SourceChunk[] => {
+          console.error(`Handbook search in ${original.language} failed; keeping the English handbook`, error);
+          return [];
+        })
+      : [],
     ...vectors.flatMap((vector) =>
       sources.flatMap((source) => {
         const languages =
@@ -493,30 +500,26 @@ export async function retrieve(
         return languages.map((sourceLanguage) => search(source, vector, sourceLanguage));
       })
     ),
-    // An extra on top of the English handbook: if it fails, the search goes on without it.
-    ...(original && originalVector
-      ? [search("handbook", originalVector, original.language, useRerank ? TRANSLATED_HANDBOOK_CANDIDATES : topK).catch((error): SourceChunk[] => {
-          console.error(`Handbook search in ${original.language} failed; keeping the English handbook`, error);
-          return [];
-        })]
-      : []),
   ]);
 
-  const deduped = preferTranslatedHandbook(preferTranslation(mergeChunks(results.flat()), scriptureLanguage));
+  const withHandbook = (handbook: SourceChunk[]) =>
+    preferTranslatedHandbook(preferTranslation(mergeChunks([...results.flat(), ...handbook]), scriptureLanguage));
+  const deduped = withHandbook(translated);
 
   // Cross-encoder rerank (flag-gated): scores every candidate against the query
   // directly, calibrating relevance across namespaces/languages. Primary sort
   // signal when enabled; the topic/entity boost below is a small secondary nudge.
   // The translated handbook is scored against the question in its own language.
   const inOriginal = (c: SourceChunk) => c.source === "handbook" && c.language === original?.language;
-  const reranked = useRerank && deduped.length > 1
-    ? (
-        await Promise.all([
-          rerankChunks(query, deduped.filter((c) => !inOriginal(c))),
-          rerankChunks(original?.query ?? query, deduped.filter(inOriginal)),
-        ])
-      ).flat()
-    : deduped;
+  let reranked = deduped;
+  if (useRerank && deduped.length > 1) {
+    const [others, handbook] = await Promise.all([
+      rerankChunks(query, deduped.filter((c) => !inOriginal(c))),
+      rerankChunks(original?.query ?? query, deduped.filter(inOriginal)),
+    ]);
+    // Reranker and vector scores are on different scales: if one request failed, use neither, as with rerank off.
+    reranked = others && handbook ? [...others, ...handbook] : withHandbook(translated.slice(0, topK));
+  }
 
   // Light lexical nudge: bump chunks whose enriched topics/entities match query terms.
   const queryTokens = new Set(tokenizeForBoost(query));

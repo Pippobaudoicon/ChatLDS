@@ -219,8 +219,45 @@ async function handbookCheck() {
   }
 }
 
-handbookCheck().then(priorityCheck).then(cutTalkCheck).then(() => {
-  const total = 19;
+// Voyage answers for the translated handbook but not for the other sources (429), or the other way round: vector
+// scores (about 0.5) and reranker scores (about 0.9) can't be compared, so the order is the one without rerank.
+async function rerankFailureCheck() {
+  const point = (id: string, score: number) => ({ id: "", score, payload: { chunk_id: id, title: id } });
+  const talks = Array.from({ length: 10 }, (_, i) => point(`conference:eng:2019:04:talk-${i}:c1:v1`, 0.6 - i / 100));
+  const chapters = Array.from({ length: 50 }, (_, i) => point(`handbook:ita:manual:general-handbook:${i + 1}-page:c1:v1`, 0.595 - i / 100));
+  // An English chapter whose translation is only past topK: without rerank it stays.
+  const english = [point("handbook:eng:manual:general-handbook-selections:30-callings:c1:v1", 0.58)];
+  const realFetch = globalThis.fetch;
+  const realError = console.error;
+  const ask = async (language: "eng" | "ita", rerank: boolean, fails?: "talks" | "handbook") => {
+    globalThis.fetch = (async (url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      if (url.includes("/embeddings")) return Response.json({ data: body.input.map(() => ({ embedding: [0] })) });
+      if (url.includes("/rerank")) {
+        if ((body.query === "domanda" ? "handbook" : "talks") === fails) return new Response("slow down", { status: 429 });
+        return Response.json({ data: body.documents.map((_: string, index: number) => ({ index, relevance_score: 0.9 - index / 1000 })) });
+      }
+      const [source, lang] = body.filter.must.map((m: { match: { value: string } }) => m.match.value);
+      const points = source === "conference" ? talks : lang === "ita" ? chapters : english;
+      return Response.json({ result: { points: points.slice(0, body.limit) } });
+    }) as unknown as typeof fetch;
+    const chunks = await retriever.retrieve("question", ["conference", "handbook"], "eng", 10, { rerank, multiQuery: false, diversity: false, original: { language, query: "domanda" } });
+    return chunks.map((c) => `${c.id} ${c.score}`).join("\n");
+  };
+  console.error = () => {};
+  try {
+    const plain = await ask("ita", false);
+    check("ita: one rerank request fails, order as without rerank", plain.includes("selections:30") && (await ask("ita", true, "talks")) === plain && (await ask("ita", true, "handbook")) === plain, plain);
+    check("ita: both rerank requests answer, their scores are used", (await ask("ita", true)).includes(" 0.9"));
+    check("eng: rerank fails, order as without rerank", (await ask("eng", true, "talks")) === (await ask("eng", false)));
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = realError;
+  }
+}
+
+handbookCheck().then(rerankFailureCheck).then(priorityCheck).then(cutTalkCheck).then(() => {
+  const total = 22;
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);
 });
