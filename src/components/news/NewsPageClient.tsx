@@ -53,7 +53,7 @@ export function NewsPageClient() {
                     <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       <span className="rounded-full border border-border px-2 py-0.5">{t.on[on]}</span>
                       <span>
-                        {[web && `${t.web} ${web}`, app && `${t.app} ${app}`].filter(Boolean).join(" · ")}
+                        {web ? `${t.web} ${web}` : `${t.app} ${app}`}
                       </span>
                     </p>
                   </article>
