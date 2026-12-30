@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.197
+
+- **Memory reaches everyone with new chats**: the memory cron now runs every day (03:00 UTC, was Sunday) and takes every signed-in
+  user who has a question newer than their memory and was not looked at for a week, the longest waiting first. Before, it took the
+  2 users of the 40 most recent conversations, and the others waited for good. It starts no new user after 90 seconds (the rest
+  go the next day), an error on one user no longer stops the others. A failed update is retried the next day, and after a second failure once a week.
+  A weekly or monthly rollup that fails on its own waits for the next chat.
+- The cron logs its counts (never user ids).
+- **Memory reads your questions only**: answers are no longer sent to the memory model (cron, manual refresh, rollups), and the
+  cron reads up to 20 recent chats instead of 2. The cap per model call is unchanged (8,000 characters), so the cost per call is
+  too; past it, the oldest chats and, within a chat, the oldest questions are cut first (questions are sent newest first). The message count on the Memory page now counts questions.
+- Weekly and monthly rollups call the model only when there is a chat newer than the saved one (before: every 24 hours), and also
+  take the chats no rollup has seen yet, so last week's are not lost for a user processed on a Monday.
+- `CHAT_MEMORY_CRON_USER_LIMIT` is gone. No migration.
+
 ## 0.12.195
 
 - **"Come, Follow Me", study it on your own**: the question it sends now asks for what makes a study interesting. It starts with the

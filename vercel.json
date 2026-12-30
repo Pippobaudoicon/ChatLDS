@@ -18,7 +18,7 @@
   "crons": [
     {
       "path": "/api/cron/memory",
-      "schedule": "0 3 * * 0"
+      "schedule": "0 3 * * *"
     },
     {
       "path": "/api/cron/auth-events",
