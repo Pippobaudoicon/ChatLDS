@@ -627,6 +627,16 @@ Read this first before deep code exploration.
     manual (spam-prone) trigger is gated.
   - Refreshes recent-conversation memory and period rollups, then returns the updated memory snapshot.
     Memory model calls (also from feedback and cron) are capped at 8,000 output tokens.
+    Weekly/monthly rollups are rewritten only when a chat is newer than the saved one (manual
+    `force=true` always), from the period's start or the last rollup, whichever is earlier.
+- `GET /api/cron/memory` (daily, 03:00 UTC, `CRON_SECRET`)
+  - Due: non-guest users with a question newer than `rag_conversation_memories.last_message_at`
+    (or none saved) whose `summarized_at` is at least 6.5 days old (or missing), oldest first.
+  - `summarized_at` is set before each user's work, so a failure, an empty result or a killed
+    function waits a week and does not hold the queue. Such a row can have an empty `summary`,
+    which readers treat as no memory.
+  - No new user starts after 90 s of the 180 s limit; the rest go the next day. Capacity is
+    therefore bounded: watch `usersPending` against `usersScanned` in the response.
 - `GET /api/conversations`
   - List user conversations (latest first), including `generationStatus` for
     sidebar activity indicators. Optional `?q=` filters by title

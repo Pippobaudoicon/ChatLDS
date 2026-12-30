@@ -1,5 +1,5 @@
 import { generateObject, gateway, tool } from "ai";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { isGuestId } from "@/lib/auth/guest";
@@ -58,14 +58,15 @@ const MANUAL_REFRESH_MESSAGE_LIMIT = getPositiveInt(
   process.env.CHAT_MEMORY_MANUAL_MESSAGE_LIMIT,
   40
 );
-const CRON_REFRESH_USER_LIMIT = getPositiveInt(
-  process.env.CHAT_MEMORY_CRON_USER_LIMIT,
-  2
-);
 const CRON_REFRESH_CONVERSATION_LIMIT = getPositiveInt(
   process.env.CHAT_MEMORY_CRON_CONVERSATION_LIMIT,
   2
 );
+// The cron runs daily; a user is looked at once a week. Half a day short of 7 days, so the
+// run at the same hour a week later still finds them due.
+const CRON_REFRESH_AFTER_MS = 6.5 * 24 * 60 * 60 * 1000;
+// No new user starts after this: what is left of the route's 180s is for the one running.
+const CRON_START_BUDGET_MS = 90_000;
 
 // No defaults: a missing key must fail, not become "" or [] (strict providers
 // also require every key). No maximums either: an answer a bit too long is
@@ -256,21 +257,31 @@ export async function refreshPeriodSummary(
     return false;
   }
 
+  // Reaches back past the period's start to what no rollup has seen yet: the cron can reach a
+  // user on any weekday, so their last week's chats may still be waiting.
+  const since = new Date(Math.min(
+    periodStart.getTime(),
+    existing?.refreshedAt.getTime() ?? now.getTime() - 7 * 24 * 60 * 60 * 1000
+  ));
   const input = await loadConversationMemoryInput({
     clerkUserId,
     limit: 50,
-    periodStart,
+    periodStart: since,
     periodEnd,
     db,
   });
 
-  if (input.sections.length === 0) return false;
+  if (!input.latestConversationAt || input.sections.length === 0) return false;
+  // Nothing new since the saved rollup: no model call.
+  if (existing?.summary && !options.force && input.latestConversationAt <= existing.refreshedAt) {
+    return false;
+  }
 
   const prompt = [
     `Update the ongoing ${cadence} memory rollup for a personal LDS RAG assistant.`,
     "Preserve useful durable information from the existing rollup, add new recurring interests and preferences, and remove stale details when contradicted.",
     "Do not include private speculation. Do not quote full source text. Keep it useful for future personalization.",
-    `Period: ${periodStart.toISOString()} to ${periodEnd.toISOString()}`,
+    `Period: ${since.toISOString()} to ${periodEnd.toISOString()}`,
     "Existing rollup:",
     existing?.summary || "(none)",
     "Recent conversations in this period:",
@@ -489,7 +500,7 @@ export async function getUserMemorySnapshot(clerkUserId: string) {
       conversationCount: period.conversationRefsJson.length,
       refreshedAt: period.refreshedAt,
     })),
-    conversationMemory: recentConversationMemory
+    conversationMemory: recentConversationMemory?.summary
       ? {
           summary: recentConversationMemory.summary,
           topics: recentConversationMemory.topicsJson,
@@ -546,7 +557,8 @@ export async function refreshRecentConversationMemory({
     return { status: "empty", conversationsScanned: input.conversations.length };
   }
 
-  if (existing && !force && isConversationMemoryFresh(existing, input.latestConversationAt)) {
+  // An empty summary is only the cron's mark that it tried: nothing is saved yet.
+  if (existing?.summary && !force && isConversationMemoryFresh(existing, input.latestConversationAt)) {
     return { status: "skipped", conversationsScanned: input.conversations.length };
   }
 
@@ -697,11 +709,20 @@ export async function refreshUserMemory(
   };
 }
 
-export async function refreshActiveUsersMemory(options: { userLimit?: number } = {}) {
+export async function refreshActiveUsersMemory(
+  // ponytail: only so the test can pass a fake database, user refresh and clock.
+  { db: fakeDb, refresh = refreshUserMemory, clock = Date.now }: {
+    db?: Db;
+    refresh?: typeof refreshUserMemory;
+    clock?: () => number;
+  } = {}
+) {
   if (!MEMORY_ENABLED) {
     return {
       enabled: false,
+      usersPending: 0,
       usersScanned: 0,
+      usersFailed: 0,
       usersUpdated: 0,
       conversationsScanned: 0,
       conversationsUpdated: 0,
@@ -712,31 +733,70 @@ export async function refreshActiveUsersMemory(options: { userLimit?: number } =
     };
   }
 
-  const db = getDb();
-  const userLimit = options.userLimit ?? CRON_REFRESH_USER_LIMIT;
-  const recentConversationOwners = await db
+  const startedAt = clock();
+  const db = fakeDb ?? getDb();
+  // Due: not looked at for a week (or never), and a message of theirs is newer than what the
+  // memory covers. The longest waiting first.
+  const pending = await db
     .select({ clerkUserId: conversations.clerkUserId })
-    .from(conversations)
-    .orderBy(desc(conversations.updatedAt))
-    .limit(userLimit * 20);
-
-  const userIds = [...new Set(recentConversationOwners.map((row) => row.clerkUserId))]
-    .filter((userId) => !isGuestId(userId))
-    .slice(0, userLimit);
+    .from(messages)
+    .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+    .leftJoin(conversationMemories, eq(conversationMemories.clerkUserId, conversations.clerkUserId))
+    .where(and(
+      eq(messages.role, "user"),
+      notLike(conversations.clerkUserId, "guest:%"),
+      or(
+        isNull(conversationMemories.clerkUserId),
+        lt(conversationMemories.summarizedAt, new Date(startedAt - CRON_REFRESH_AFTER_MS))
+      )
+    ))
+    .groupBy(
+      conversations.clerkUserId,
+      conversationMemories.summarizedAt,
+      conversationMemories.lastMessageAt
+    )
+    .having(sql`${conversationMemories.lastMessageAt} is null or max(${messages.createdAt}) > ${conversationMemories.lastMessageAt}`)
+    .orderBy(sql`${conversationMemories.summarizedAt} asc nulls first`);
 
   const results = [];
-  for (const userId of userIds) {
-    const result = await refreshUserMemory(userId, {
-      force: false,
-      forcePeriods: false,
-      conversationLimit: CRON_REFRESH_CONVERSATION_LIMIT,
-    });
-    results.push({ userId, ...result });
+  let usersScanned = 0;
+  let usersFailed = 0;
+  for (const { clerkUserId: userId } of pending) {
+    if (clock() - startedAt >= CRON_START_BUDGET_MS) break;
+    usersScanned += 1;
+    try {
+      // Marked before the work: a user who fails, has nothing to save or outlasts the
+      // function goes to the back of the queue for a week. updatedAt is what the user sees.
+      await db
+        .insert(conversationMemories)
+        .values({ clerkUserId: userId, summarizedAt: new Date(clock()) })
+        .onConflictDoUpdate({
+          target: conversationMemories.clerkUserId,
+          set: {
+            summarizedAt: new Date(clock()),
+            updatedAt: sql`${conversationMemories.updatedAt}`,
+          },
+        });
+      const result = await refresh(userId, {
+        force: false,
+        forcePeriods: false,
+        conversationLimit: CRON_REFRESH_CONVERSATION_LIMIT,
+      });
+      results.push({ userId, ...result });
+    } catch (error) {
+      usersFailed += 1;
+      console.error("Failed to refresh user memory", {
+        clerkUserId: userId,
+        error: errorSummary(error),
+      });
+    }
   }
 
   return {
     enabled: true,
-    usersScanned: userIds.length,
+    usersPending: pending.length,
+    usersScanned,
+    usersFailed,
     usersUpdated: results.filter(
       (result) => result.conversationsUpdated > 0 || result.periodsUpdated > 0
     ).length,
