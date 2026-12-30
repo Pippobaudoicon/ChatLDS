@@ -6,8 +6,8 @@ export interface WhatsNewItem {
   id: string;
   date: string; // YYYY-MM-DD, when it reached users
   on: "web" | "app" | "both"; // where it can be used
-  web?: string; // website version it holds from
-  app?: string; // oldest app version that has it, when it needed a new one
+  web?: string; // website version it holds from: on "both" and "web"
+  app?: string; // on "both" and "app": the app version it needs, or the one on Play that day if it came from the server
   ita: { title: string; body: string };
   eng: { title: string; body: string };
   spa: { title: string; body: string };
@@ -19,6 +19,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
     date: "2026-12-30",
     on: "both",
     web: "0.12.199",
+    app: "0.1.151",
     ita: {
       title: "Il Manuale generale in italiano",
       body: "Se fai una domanda in italiano, ChatLDS cerca nel Manuale generale in italiano e il collegamento apre la pagina italiana. Lo stesso vale per lo spagnolo.",
@@ -75,6 +76,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
     date: "2026-12-25",
     on: "both",
     web: "0.12.179",
+    app: "0.1.111",
     ita: {
       title: "Un aiuto migliore per discorsi e lezioni",
       body: "ChatLDS ti propone domande e passi delle Scritture, e per un discorso anche una scaletta, se la chiedi: così il messaggio resta tuo. Per la serata familiare prepara invece un programma completo, con inno e tempi.",
@@ -93,6 +95,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
     date: "2026-12-24",
     on: "both",
     web: "0.12.169",
+    app: "0.1.111",
     ita: {
       title: "Ogni citazione apre la fonte giusta",
       body: "Tocca un numero nella risposta e si apre il passo da cui viene quella frase. Prima, a volte, se ne apriva un altro.",

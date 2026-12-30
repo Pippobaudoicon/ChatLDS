@@ -168,7 +168,8 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   "date": "2026-12-29", "on": "both", "web": "0.12.187", "app": "0.1.143", "title": "…", "body": "…" }] }`, newest first.
   - `language`: `eng`, `ita` or `spa`; any other, or none, gives English.
   - `on` is always there: `web`, `app` or `both`, where it can be used. The app shows `app` and `both`.
-  - `web` and `app` are the versions it holds from, each left out when that side needed no new version.
+  - `both` has `web` and `app`, `web` only `web`, `app` only `app`. `app` is the app version needed to have it or, when it
+    came from the server, the one on Play that day. The app shows only `app`; the website only `web` (`app` when app-only).
   - `id` and `date` never change once published, so the newest `id` can tell what has been read.
 - **GET `/api/study-lessons?day=2026-12-29&language=ita`** (0.12.194) — public, no auth, cached 1 h: `{ "weeks": [{ "startDate":
   "2027-01-04", "dates": "4–10 gennaio 2027", "title": "Siamo venuti per adorarLo", "passage": "Matteo 2; Luca 2" }] }`: every
