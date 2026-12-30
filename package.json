@@ -1,6 +1,6 @@
 {
   "name": "chatlds",
-  "version": "0.12.196",
+  "version": "0.12.198",
   "license": "Apache-2.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",
@@ -42,7 +42,7 @@
     "test:answer-push": "tsx scripts/test/answer-push.test.ts",
     "test:chat-history": "tsx scripts/test/chat-history.test.ts",
     "test:guest": "tsx scripts/test/guest-access.test.ts",
-    "test:memory": "tsx scripts/test/memory.test.ts",
+    "test:memory": "tsx scripts/test/memory.test.ts && tsx scripts/test/memory-cron.test.ts",
     "test:follow-ups": "tsx scripts/test/follow-ups.test.ts",
     "test:feedback": "tsx scripts/test/feedback.test.ts",
     "test:share-chat": "tsx scripts/test/share-chat.test.ts",
