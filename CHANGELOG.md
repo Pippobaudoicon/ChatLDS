@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.200
+
+Novità: nessuna
+
+- **Novità**: a new page, `/novita`, open to guests, says what changed in ChatLDS in Italian, English and Spanish, with the date and
+  the website and app versions. It is reached from the sidebar, where a "Novità v0.12.200" row replaces the plain version number. A purple
+  dot (on the menu button and on the entry) says there is something not yet read; the browser remembers it, nothing is stored on the server.
+- New public endpoint `GET /api/whats-new?language=ita`, the same list for the apps (`docs/MOBILE.md`).
+- The list is `src/lib/whats-new.ts`. `pnpm run docs:guard` now fails unless the newest entry of this file has a `Novità:` line
+  (ids from that list, or `nessuna`). No migration, no new environment variables.
+
 ## 0.12.199
 
 - **Search when the reranker fails halfway**: a question in Italian or Spanish makes two rerank requests, one for the translated General

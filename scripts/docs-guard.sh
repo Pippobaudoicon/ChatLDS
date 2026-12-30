@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The newest CHANGELOG section says what it announces (docs/PROJECT_INFO.md, "Novità").
+news="$(awk '/^## /{n++} n==1' CHANGELOG.md | sed -n 's/^Novità: *//p')"
+if [[ -z "${news}" ]]; then
+  echo '[docs-guard] The newest CHANGELOG.md section needs a line "Novità: <id>" (ids of src/lib/whats-new.ts) or "Novità: nessuna".' >&2
+  exit 1
+fi
+for id in ${news//,/ }; do
+  if [[ "${id}" != nessuna ]] && ! grep -qF "id: \"${id}\"" src/lib/whats-new.ts; then
+    echo "[docs-guard] \"Novità: ${id}\" in CHANGELOG.md is not an id of src/lib/whats-new.ts." >&2
+    exit 1
+  fi
+done
+
 # Fails when core project files changed but project docs were not updated.
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

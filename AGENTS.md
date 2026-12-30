@@ -16,6 +16,9 @@ If you change core architecture, APIs, integrations, environment requirements,
 or major user flows, update `docs/PROJECT_INFO.md` in the same change.
 For each change, update version of the project in `package.json` (by third decimal) and add a changelog entry in `CHANGELOG.md`.
 
+The newest changelog entry has a line `Novità: <id>` or `Novità: nessuna` (rule in `docs/PROJECT_INFO.md`, "Novità"): a change
+users notice gets its item in `src/lib/whats-new.ts` in the same PR.
+
 If any change would impact the native apps (`../chatlds-app`, SwiftUI/Compose), make sure to update the relevant mobile docs in `docs/MOBILE.md` and add a changelog entry in `CHANGELOG.md, and update the related mobile code in `chatlds-app` in the same change if needed. 
 EXAMPLE: the apps' hand-copied models are a subset of `ChatLDS/src/lib/types.ts` +
 `src/lib/api/validation.ts`. If the API contract changes server-side, update it.

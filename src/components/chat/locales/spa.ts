@@ -9,6 +9,14 @@ export const spa = {
     unofficial:
       "ChatLDS es un proyecto independiente y no oficial. No está afiliado, patrocinado ni respaldado por La Iglesia de Jesucristo de los Santos de los Últimos Días.",
   },
+  news: {
+    title: "Novedades",
+    subtitle: "Lo que ha cambiado en ChatLDS, en breve.",
+    unread: "Hay novedades por leer",
+    on: { both: "Sitio y app", web: "Solo sitio", app: "Solo app" },
+    web: "Sitio",
+    app: "App",
+  },
   sidebar: {
     newChat: "Nueva chat",
     search: "Buscar fuentes",
