@@ -8,6 +8,7 @@ import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ShareTrigger } from "@/components/chat/ShareChat";
 import { LanguageProvider } from "@/components/chat/language-context";
 import { LanguageToggle } from "@/components/chat/LanguageToggle";
+import { NEWS_DOT, useUnseenNews } from "@/components/news/unseen-news";
 import { useLanguage } from "@/components/chat/language-context";
 import { uiText } from "@/components/chat/i18n";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
@@ -67,6 +68,10 @@ function AppShellContent({ children }: AppShellProps) {
     (billingOverview.plan === "pro" || billingOverview.billingStatus !== "unavailable")
       ? billingOverview.plan
       : null;
+  // The dot leads to "Novità" in the sidebar, so it sits on what opens it.
+  const unseenNews = useUnseenNews();
+  const withNews = (label: string) => (unseenNews ? `${label}. ${text.news.unread}` : label);
+  const newsDot = unseenNews && <span aria-hidden="true" className={`${NEWS_DOT} right-1.5 top-1.5`} />;
   const swipeStartRef = useRef<
     | {
         x: number;
@@ -223,20 +228,22 @@ function AppShellContent({ children }: AppShellProps) {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            aria-label={text.app.openMenu}
-            className={`${TOP_BAR_ICON_BUTTON} md:hidden`}
+            aria-label={withNews(text.app.openMenu)}
+            className={`${TOP_BAR_ICON_BUTTON} relative md:hidden`}
           >
             <PanelLeftIcon className="h-5 w-5" />
+            {newsDot}
           </button>
           {!desktopOpen && (
             <button
               type="button"
               onClick={() => setDesktopOpen(true)}
-              aria-label={text.app.openSidebar}
+              aria-label={withNews(text.app.openSidebar)}
               title={text.app.openSidebar}
-              className={`${TOP_BAR_ICON_BUTTON} ${TOP_BAR_ENTER} hidden md:flex`}
+              className={`${TOP_BAR_ICON_BUTTON} ${TOP_BAR_ENTER} relative hidden md:flex`}
             >
               <PanelLeftIcon className="h-5 w-5" />
+              {newsDot}
             </button>
           )}
           <button

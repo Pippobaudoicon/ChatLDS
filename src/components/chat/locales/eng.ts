@@ -9,6 +9,14 @@ export const eng = {
     unofficial:
       "ChatLDS is an independent, unofficial project. It is not affiliated with, sponsored or endorsed by The Church of Jesus Christ of Latter-day Saints.",
   },
+  news: {
+    title: "What’s new",
+    subtitle: "What has changed in ChatLDS, in brief.",
+    unread: "There is news to read",
+    on: { both: "Website and app", web: "Website only", app: "App only" },
+    web: "Website",
+    app: "App",
+  },
   sidebar: {
     newChat: "New Chat",
     search: "Search sources",

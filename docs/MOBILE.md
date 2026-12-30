@@ -164,6 +164,12 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   "eng": { "passage", "questions": [...] }, "ita": {...}, "spa": {...} }] }`: the week we are in (sometimes also the
   one just over) and the next ones, six at most. `startDate` is a Monday; the first question is Monday's; with fewer
   than seven they start over. The app shows the daily study reminder by itself, from its last good answer.
+- **GET `/api/whats-new?language=ita`** (0.12.200) — public, no auth, cached 5 min: `{ "items": [{ "id": "condividi-chat",
+  "date": "2026-12-29", "on": "both", "web": "0.12.187", "app": "0.1.143", "title": "…", "body": "…" }] }`, newest first.
+  - `language`: `eng`, `ita` or `spa`; any other, or none, gives English.
+  - `on` is always there: `web`, `app` or `both`, where it can be used. The app shows `app` and `both`.
+  - `web` and `app` are the versions it holds from, each left out when that side needed no new version.
+  - `id` and `date` never change once published, so the newest `id` can tell what has been read.
 - **GET `/api/study-lessons?day=2026-12-29&language=ita`** (0.12.194) — public, no auth, cached 1 h: `{ "weeks": [{ "startDate":
   "2027-01-04", "dates": "4–10 gennaio 2027", "title": "Siamo venuti per adorarLo", "passage": "Matteo 2; Luca 2" }] }`: every
   week of the "Come, Follow Me" manual that `day` belongs to (52, or 53 in some years), oldest first, for the home page.

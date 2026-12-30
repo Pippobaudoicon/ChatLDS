@@ -6,10 +6,13 @@ import {
   CircleHelpIcon,
   CreditCardIcon,
   LogOutIcon,
+  SparklesIcon,
   UserIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { NEWS_DOT, useUnseenNews } from "@/components/news/unseen-news";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,17 +26,19 @@ import { signOut, useUser } from "@/lib/auth/client";
 import type { SubscriptionPlan } from "@/lib/billing/entitlements";
 import { cn } from "@/lib/utils";
 
+import { version } from "../../../../package.json";
 import { uiText } from "../i18n";
 
 type UiText = ReturnType<typeof uiText>;
 
-/** Account, plan badge, memory and billing. */
+/** Novità, account, plan badge, memory and billing. */
 export function SidebarFooter({
   text,
   isGuest,
   isPending,
   subscriptionPlan,
   onReplayTutorial,
+  onClose,
   onNavigate,
 }: {
   text: UiText;
@@ -41,15 +46,30 @@ export function SidebarFooter({
   isPending: boolean;
   subscriptionPlan: SubscriptionPlan | null;
   onReplayTutorial: () => void;
+  onClose?: () => void;
   onNavigate: (path: "/memory" | "/billing" | "/account") => void;
 }) {
   const router = useRouter();
   const { user } = useUser();
+  const unseenNews = useUnseenNews();
   const subscriptionPlanLabel =
     subscriptionPlan === "pro" ? text.billing.proPlan : text.billing.freePlan;
 
   return (
     <div className="pb-safe border-t border-border/40 px-3 py-3">
+      <Link
+        href="/novita"
+        onClick={onClose}
+        className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      >
+        <span className="relative">
+          <SparklesIcon className="h-4 w-4" aria-hidden="true" />
+          {unseenNews && <span aria-hidden="true" className={cn(NEWS_DOT, "-right-1 -top-1")} />}
+        </span>
+        {text.news.title}
+        {unseenNews && <span className="sr-only">{text.news.unread}</span>}
+        <span className="ml-auto text-xs text-muted-foreground/60">v{version}</span>
+      </Link>
       <div className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1">
         {isGuest ? (
           // Sign up lives only in the chat guest banner; here, as in the top bar, just Log in.
