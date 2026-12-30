@@ -78,6 +78,7 @@ stub("@/lib/memory/conversation-memory", {
 });
 stub("@/lib/rag/language-routing", {
   getIndexLanguage: () => "eng",
+  handbookLanguage: () => "eng",
   routeQueryLanguage: async (searchQuery: string) => ({ searchQuery, indexLanguage: "eng" }),
 });
 stub("@/lib/rag/retriever", { retrieve: async (_query: string, sources: string[]) => ((seen.search = sources), []) });

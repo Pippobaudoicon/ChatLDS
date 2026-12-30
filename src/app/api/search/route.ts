@@ -2,6 +2,7 @@ import { getUserId } from "@/lib/auth/user";
 import { retrieve } from "@/lib/rag/retriever";
 import {
   getIndexLanguage,
+  handbookLanguage,
   routeQueryLanguage,
 } from "@/lib/rag/language-routing";
 import {
@@ -75,6 +76,7 @@ export async function GET(req: Request) {
     effectiveTopK,
     {
       scriptureLanguage: uiLanguage === "ita" ? "ita" : "eng",
+      original: { language: handbookLanguage(languageRouting.inputLanguageCode, uiLanguage), query },
     }
   );
 

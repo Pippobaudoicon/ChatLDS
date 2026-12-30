@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import {
   detectPromptLanguage,
+  handbookLanguage,
   routeQueryLanguage,
   getRoutingModel,
   getRoutingFallbackModel,
@@ -100,6 +101,18 @@ async function main() {
     // `und` must carry no concrete language name and no scripture preference.
     const undShapeOk = c.code !== "und" || (got.name === "the user's language" && got.scriptureLanguage === undefined);
     check(c.label, codeOk && scriptureOk && undShapeOk, JSON.stringify(got));
+  }
+
+  // ── /api/search: the General Handbook is searched in the language of the query ─
+  for (const [q, ui, want] of [
+    ["Quali sono i doveri del vescovo?", "eng", "ita"],
+    ["¿Cuáles son los deberes del obispo?", "ita", "spa"],
+    ["What does the handbook say about abortion?", "ita", "eng"],
+    ["aborto", "spa", "spa"], // too short to tell: the UI language
+    ["aborto", "fra", "eng"],
+  ] as const) {
+    const got = handbookLanguage(detectPromptLanguage(q).code, ui);
+    check(`handbook language of "${q}" (UI ${ui}) -> ${want}`, got === want, got);
   }
 
   // ── Identity: English prompt on English index skips the model entirely ────
