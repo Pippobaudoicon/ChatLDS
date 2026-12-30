@@ -1,7 +1,7 @@
 import { filterScripturesByLanguage, retrieve } from "@/lib/rag/retriever";
 import { cacheKey, getFromCache, setInCache } from "@/lib/rag/cache";
 import { isGraphRerankEnabled, retrievalFlagsSignature } from "@/lib/rag/flags";
-import type { Language, SourceChunk, SourceType } from "@/lib/types";
+import type { Language, LessonLanguage, SourceChunk, SourceType } from "@/lib/types";
 import { expandRelatedContext } from "./related-context";
 import { graphRerank } from "./graph-rerank";
 
@@ -20,6 +20,8 @@ export interface RunSemanticRetrievalParams {
   language: Language;
   /** Indexed language required for every scripture chunk in the result. */
   scriptureLanguage: Language;
+  /** Language of the user's question, and the query in it: they pick the General Handbook's language. */
+  original: { language: LessonLanguage; query: string };
 }
 
 export interface SemanticRetrievalResult {
@@ -41,13 +43,14 @@ export async function runSemanticRetrieval({
   topK,
   language,
   scriptureLanguage,
+  original,
 }: RunSemanticRetrievalParams): Promise<SemanticRetrievalResult> {
   const key = cacheKey(
     query,
     language,
     sources,
     topK,
-    `${retrievalFlagsSignature()}sl${scriptureLanguage}`
+    `${retrievalFlagsSignature()}sl${scriptureLanguage}${original.language === "eng" ? "" : `ol${original.language}:${original.query}`}`
   );
   const cached = await getFromCache(key);
   const sourceSet = new Set(sources);
@@ -61,6 +64,7 @@ export async function runSemanticRetrieval({
   } else {
     const primary = await retrieve(query, sources, language, topK, {
       scriptureLanguage,
+      original,
     });
     // Attach a bounded slice of each top hit's cross-references / study-help
     // context (the graph projected into Pinecone metadata) for fuller answers.

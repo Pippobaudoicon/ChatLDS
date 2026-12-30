@@ -177,7 +177,7 @@ Architecture and plan: `docs/MOBILE_APP_PLAN.md` (written for the old Expo app) 
   - The questions the site sends, in three languages, are in `study.choices` in `src/components/chat/locales/`. They must have `dates`
     and `passage` of the week chosen, or the assistant takes today's week. The one for a class asks for material only: the
     assistant does not write lessons ("Talks and lessons" below).
-- **Sources in Spanish** (0.12.167): a source's `language` can also be `"spa"` (only "Come, Follow Me" lessons). The apps
+- **Sources in Spanish** (0.12.167): a source's `language` can also be `"spa"` ("Come, Follow Me" lessons and, since 0.12.198, the General Handbook). The apps
   read it as free text: nothing to change.
 - **Talks and lessons** (0.12.178): asked to write one, the chat gives questions, passages and a first step instead (only
   the outline of a talk is given, when asked for). The rule is in the server's prompt, so the apps get it with no update

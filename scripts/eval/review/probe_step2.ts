@@ -49,7 +49,7 @@ const log = (r: Record<string, unknown>) => { rows.push(r); console.log(JSON.str
 async function main() {
   // Monson (cause C: speaker was a post-filter over the top 36)
   for (const [id, tool, input] of [
-    ["pres-monson-rescue/semantic", "semantic_search", { query: "What did President Thomas S. Monson teach about rescuing others?", scriptureLanguage: "ita" }],
+    ["pres-monson-rescue/semantic", "semantic_search", { query: "What did President Thomas S. Monson teach about rescuing others?", language: "ita" }],
     ["pres-monson-rescue/conference", "search_conference_talks", { query: "going to the rescue of others", speaker: "Thomas S. Monson" }],
     ["conf-monson-temple", "search_conference_talks", { query: "blessings of the temple", speaker: "Thomas S. Monson" }],
     ["conf-monson-kindness-ita", "search_conference_talks", { query: "kindness, charity and love", speaker: "Thomas S. Monson" }],
@@ -105,12 +105,12 @@ async function main() {
     ["xref-tg-grace", "Topical Guide entry Grace: list of scriptures", "study_helps:eng:scriptures:tg:grace"],
     ["xref-tg-charity", "Topical Guide entry Charity: list of scriptures", "study_helps:eng:scriptures:tg:charity"],
   ] as const) {
-    const { sources } = await call("semantic_search", { query, scriptureLanguage: "eng" });
+    const { sources } = await call("semantic_search", { query, language: "eng" });
     const rank = sources.findIndex((c) => c.id.startsWith(prefix));
     log({ id, tgFound: rank >= 0, rank: rank >= 0 ? rank + 1 : null, gsOrBdInstead: sources.filter((c) => /:(gs|bd):/.test(c.id)).length });
   }
   // authority_level in the payload
-  const { payload } = await call("semantic_search", { query: "the family is central to the Creator's plan", scriptureLanguage: "eng" });
+  const { payload } = await call("semantic_search", { query: "the family is central to the Creator's plan", language: "eng" });
   log({ id: "authority-in-payload", withAuthority: payload.chunks.filter((c) => c.authority).length, n: payload.chunks.length });
   writeFileSync(process.argv[2] ?? join(here, "out/probe_step2.json"), JSON.stringify(rows, null, 1));
 }

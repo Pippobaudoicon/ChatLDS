@@ -34,7 +34,7 @@ export async function rerankChunks(
   query: string,
   chunks: SourceChunk[]
 ): Promise<SourceChunk[]> {
-  if (chunks.length <= 1) return chunks;
+  if (chunks.length === 0) return chunks;
 
   // Sort by current (cosine) score first so we rerank the GLOBALLY strongest
   // candidates, not whatever happened to arrive first in the namespace /

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.198
+
+- **General Handbook in Italian and Spanish**: a question in Italian or Spanish now searches the handbook in that language, with the
+  question's own words, in the chat, in `/search` and in the voice prototype. Title, text and link (`?lang=ita`, `?lang=spa`) are the
+  translated ones. The other sources are searched as before; in Spanish only the handbook exists.
+- Until the translation is in the vector index, or if nothing comes back or that search fails, the English handbook is used as before:
+  release and load can go in any order. Results are cached for 1 hour, so a question asked just before the load can still show the
+  English text for that long.
+- No section comes back in two languages: with the translation found, the English handbook is left out, and so are the chapters of the
+  "General Handbook: Selections" (an extract of it, only in English) that came back translated. The other English-only manuals stay.
+- `semantic_search` takes `language` (`eng`, `ita`, `spa`) in place of `scriptureLanguage`, and `originalQuery`, the query in Italian or
+  Spanish. For these questions: one more vector search, in parallel, and one more text in the same embedding request. With `RAG_RERANK`
+  on, the translated handbook is scored in its own request, in parallel, and that request gets its 50 closest chunks whatever the
+  number of results asked for: the best section can be far down in vector order (32.6.1, on when a membership council is required, was
+  22nd in Spanish and never reached the reranker). English questions run the same searches as before.
+
 ## 0.12.197
 
 - **Memory reaches everyone with new chats**: the memory cron now runs every day (03:00 UTC, was Sunday) and takes every signed-in

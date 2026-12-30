@@ -1,7 +1,7 @@
 import { generateText, gateway, Output } from "ai";
 import { detectAll } from "tinyld";
 import { z } from "zod";
-import type { CorpusLanguage, Language } from "@/lib/types";
+import type { CorpusLanguage, Language, LessonLanguage, UiLanguage } from "@/lib/types";
 import { isLanguageRoutingEnabled } from "@/lib/rag/flags";
 import { errorSummary } from "@/lib/safe-error";
 
@@ -172,6 +172,17 @@ function isConfidentLanguage(
     wordCount >= PROMPT_LANGUAGE_FALLBACK_MIN_WORDS &&
     (!second || second.accuracy < PROMPT_LANGUAGE_FALLBACK_MAX_SECONDARY)
   );
+}
+
+/**
+ * Language a search query is written in, of those the General Handbook has: `code` as detected ("it", "es-MX"),
+ * the UI language when it was too short to tell ("und"), English for any other.
+ */
+export function handbookLanguage(code: string, uiLanguage: UiLanguage): LessonLanguage {
+  const detected = code.toLowerCase().split("-")[0];
+  if (detected === "it") return "ita";
+  if (detected === "es") return "spa";
+  return detected === "und" && (uiLanguage === "ita" || uiLanguage === "spa") ? uiLanguage : "eng";
 }
 
 /**
