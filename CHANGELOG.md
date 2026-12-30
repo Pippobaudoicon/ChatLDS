@@ -5,8 +5,9 @@
 - **General Handbook in Italian and Spanish**: a question in Italian or Spanish now searches the handbook in that language, with the
   question's own words, in the chat, in `/search` and in the voice prototype. Title, text and link (`?lang=ita`, `?lang=spa`) are the
   translated ones. The other sources are searched as before; in Spanish only the handbook exists.
-- Until the translation is in the vector index, or if nothing comes back, the English handbook is used as before: release and load can go in
-  any order. Results are cached for 1 hour, so a question asked just before the load can still show the English text for that long.
+- Until the translation is in the vector index, or if nothing comes back or that search fails, the English handbook is used as before:
+  release and load can go in any order. Results are cached for 1 hour, so a question asked just before the load can still show the
+  English text for that long.
 - No section comes back in two languages: with the translation found, the English handbook is left out, and so are the chapters of the
   "General Handbook: Selections" (an extract of it, only in English) that came back translated. The other English-only manuals stay.
 - `semantic_search` takes `language` (`eng`, `ita`, `spa`) in place of `scriptureLanguage`, and `originalQuery`, the query in Italian or

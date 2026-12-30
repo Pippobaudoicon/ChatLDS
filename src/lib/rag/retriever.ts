@@ -489,7 +489,13 @@ export async function retrieve(
         return languages.map((sourceLanguage) => search(source, vector, sourceLanguage));
       })
     ),
-    ...(original && originalVector ? [search("handbook", originalVector, original.language)] : []),
+    // An extra on top of the English handbook: if it fails, the search goes on without it.
+    ...(original && originalVector
+      ? [search("handbook", originalVector, original.language).catch((error): SourceChunk[] => {
+          console.error(`Handbook search in ${original.language} failed; keeping the English handbook`, error);
+          return [];
+        })]
+      : []),
   ]);
 
   const deduped = preferTranslatedHandbook(preferTranslation(mergeChunks(results.flat()), scriptureLanguage));
@@ -499,7 +505,7 @@ export async function retrieve(
   // signal when enabled; the topic/entity boost below is a small secondary nudge.
   // The translated handbook is scored against the question in its own language.
   const inOriginal = (c: SourceChunk) => c.source === "handbook" && c.language === original?.language;
-  const reranked = useRerank
+  const reranked = useRerank && deduped.length > 1
     ? (
         await Promise.all([
           rerankChunks(query, deduped.filter((c) => !inOriginal(c))),

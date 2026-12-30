@@ -152,7 +152,7 @@ async function handbookCheck() {
   ];
   const translated = (language: string) => [book(language, "general-handbook", "26-temple-recommends", 0.85)];
   const realFetch = globalThis.fetch;
-  const ask = async (language: "eng" | "ita" | "spa", originalQuery: string | undefined, loaded: boolean, rerank = false) => {
+  const ask = async (language: "eng" | "ita" | "spa", originalQuery: string | undefined, loaded: boolean | "error", rerank = false, points = english) => {
     process.env.RAG_RERANK = String(rerank);
     let texts: string[] = [];
     const searches: string[] = [];
@@ -169,8 +169,8 @@ async function handbookCheck() {
       }
       const [source, lang] = body.filter.must.map((m: { match: { value: string } }) => m.match.value);
       searches.push(`${source}/${lang}: ${texts[body.query[0]]}`);
-      const points = source !== "handbook" ? [] : lang === "eng" ? english : loaded ? translated(lang) : [];
-      return Response.json({ result: { points } });
+      if (loaded === "error" && source === "handbook" && lang !== "eng") return new Response("down", { status: 500 });
+      return Response.json({ result: { points: source !== "handbook" ? [] : lang === "eng" ? points : loaded ? translated(lang) : [] } });
     }) as unknown as typeof fetch;
     const semantic = createSemanticSearchTool({
       language: "eng", defaultSources: ["scriptures", "conference", "handbook"], defaultTopK: 10, context: createRagToolContext({ codeOf: createSourceCodes() }),
@@ -201,13 +201,20 @@ async function handbookCheck() {
     check("ita without originalQuery: searched with the English query", (await ask("ita", undefined, true)).searches.includes("handbook/ita: temple recommend"));
     const scored = await ask("ita", "raccomandazione", true, true);
     check("rerank scores the translated handbook against the original words", same(scored.reranks.sort(), ["raccomandazione x1", "temple recommend x2"]), scored.reranks.join(" | "));
+    check("eng: a single result is not reranked", same((await ask("eng", undefined, true, true, english.slice(0, 1))).reranks, []));
+    const realError = console.error;
+    const logged: string[] = [];
+    console.error = (...args: unknown[]) => void logged.push(String(args[0]));
+    const failed = await ask("ita", "raccomandazione", "error");
+    console.error = realError;
+    check("ita: the English handbook stays when the search in Italian fails", same(failed.ids, all) && logged.some((l) => l.includes("Handbook search in ita failed")), failed.ids.join(" | "));
   } finally {
     globalThis.fetch = realFetch;
   }
 }
 
 handbookCheck().then(priorityCheck).then(cutTalkCheck).then(() => {
-  const total = 16;
+  const total = 18;
   console.log(`\n${total - failures}/${total} passed`);
   if (failures > 0) process.exit(1);
 });

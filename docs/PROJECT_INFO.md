@@ -917,7 +917,7 @@ Notes:
   it: for `ita` / `spa` it adds one `handbook` search in that language with that query, next to the English one. If it
   finds something, `preferTranslatedHandbook` drops the English General Handbook and the chapters of the English-only
   `general-handbook-selections` that came back translated (same chapter numbers); `leadership-lessons` and
-  `member-and-leader-responsibilities` stay. If it finds nothing (translation not loaded), the English results stay.
+  `member-and-leader-responsibilities` stay. If it finds nothing (translation not loaded) or fails (logged), the English results stay.
   With `RAG_RERANK` on, the translated chunks are scored against the original query in a second, parallel request.
   In the chat and in voice the model gives language and query (`language`, `originalQuery`); `/api/search` uses the
   detected language of the query, or the UI language when it is too short to tell (`handbookLanguage()`).
