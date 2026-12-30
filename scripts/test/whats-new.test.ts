@@ -17,9 +17,8 @@ for (const { id, date, on, web, app, ita, eng, spa } of WHATS_NEW) {
   for (const text of [ita, eng, spa]) assert.ok(text.title.trim() && text.body.trim(), `${id}: a language is missing`);
   if (web) assert.match(web, /^0\.12\.\d+$/, id);
   if (app) assert.match(app, /^0\.1\.\d+$/, id);
-  assert.ok(web || app, `${id}: no version`);
-  if (on === "web") assert.ok(!app, id);
-  if (on === "app") assert.ok(!web, id);
+  assert.equal(Boolean(web), on !== "app", `${id}: web version`);
+  assert.equal(Boolean(app), on !== "web", `${id}: app version`);
 }
 
 async function items(query: string) {

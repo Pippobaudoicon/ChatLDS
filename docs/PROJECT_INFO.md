@@ -1729,8 +1729,10 @@ Reference template: `.env.example`.
   visible touches together are one item. App-only news goes in the first website release after that version is on Play.
 - `date` is the day the item goes out on the website: check it again at release time. A new item always goes on top, also
   when the date is the same: the unread dot, on the website and in the app, comes back only if the top item changes.
-- `web` is the production website version it holds from; `app` the oldest app version that has it, only when it needed a
-  new one. A published `id` and `date` never change.
+- Website and app versions stay apart. An item `on` `both` has `web` and `app`, `web` only `web`, `app` only `app`
+  (`pnpm run test:whats-new` fails otherwise). `web` is the production website version it holds from; `app` the app version
+  needed to have it or, when it came from the server, the one on Play that day. The app shows only the `app` version;
+  `/novita` shows only the `web` one, and `app` for an app-only item. A published `id` and `date` never change.
 - The newest `CHANGELOG.md` section has a line `Novità: <id>` (or `<id>, <id>`), or `Novità: nessuna`: `pnpm run docs:guard`
   fails without it.
 

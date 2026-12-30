@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.201
+
+Novità: nessuna
+
+- The Novità page shows one version per item: the website's, or the app's for an app-only item.
+- Every item for the app (`both` and `app`) now has `app`, also in `GET /api/whats-new`; the test requires it.
+
 ## 0.12.200
 
 Novità: nessuna
