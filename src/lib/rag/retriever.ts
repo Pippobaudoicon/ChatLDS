@@ -1,6 +1,6 @@
 import { embedQueries, embedQuery } from "./embedder";
 import { INDEXED_LANGUAGES } from "@/lib/types";
-import type { SourceChunk, SourceType, Language } from "@/lib/types";
+import type { SourceChunk, SourceType, Language, LessonLanguage } from "@/lib/types";
 import {
   parseScriptureSelection,
   bookMetadataName,
@@ -36,7 +36,7 @@ export function tidySourceText(text: string): string {
 
 function toChunk(
   source: SourceType,
-  language: Language,
+  language: LessonLanguage,
   match: {
     id: string;
     score?: number;
@@ -171,6 +171,30 @@ export function preferTranslation(chunks: SourceChunk[], language: Language): So
   );
   return chunks.filter(
     (c) => !TRANSLATED_SOURCES.has(c.source) || c.language === language || !translated.has(docKey(c))
+  );
+}
+
+// How many translated handbook chunks the reranker gets, whatever topK is. Vector order alone is not enough: for
+// "¿Qué es un consejo de membresía y cuándo es necesario?" section 32.6.1, the best one, is 22nd.
+const TRANSLATED_HANDBOOK_CANDIDATES = 50;
+
+/**
+ * The General Handbook is also in Italian and Spanish, the other `handbook` manuals only in English. When its
+ * translation was found, drop the English one, and the chapters of the "Selections" (an extract of the same
+ * handbook, with the same chapter numbers) that came back translated. Nothing translated: all the English stays.
+ */
+export function preferTranslatedHandbook(chunks: SourceChunk[]): SourceChunk[] {
+  // handbook:ita:manual:general-handbook:26-temple-recommends:c17:v1
+  const manual = (c: SourceChunk) => c.id.split(":")[3];
+  const chapter = (c: SourceChunk) => parseInt(c.id.split(":")[4], 10);
+  const translated = new Set(
+    chunks.filter((c) => manual(c) === "general-handbook" && c.language !== "eng").map(chapter)
+  );
+  if (translated.size === 0) return chunks;
+  return chunks.filter(
+    (c) =>
+      c.language !== "eng" ||
+      (manual(c) !== "general-handbook" && !(manual(c) === "general-handbook-selections" && translated.has(chapter(c))))
   );
 }
 
@@ -387,6 +411,8 @@ export interface RetrieveOptions {
   multiQuery?: boolean;
   /** Restrict scripture chunks to this indexed prompt language. */
   scriptureLanguage?: Language;
+  /** The question's language and the query in it: the General Handbook is searched with these too. */
+  original?: { language: LessonLanguage; query: string };
   /**
    * Own-topic reference queries only: how many structured passage chunks stay pinned on top of the
    * semantic results. Defaults to topK/2; lookup_scripture_passage passes topK so the passage is whole.
@@ -440,14 +466,28 @@ export async function retrieve(
   const queries = useMultiQuery
     ? [query, ...(await generateQueryVariants(query, getCorpusLanguageName(language)))]
     : [query];
-  const vectors = await embedQueries(queries);
+  const original =
+    options.original && options.original.language !== "eng" && sources.includes("handbook") ? options.original : null;
+  const vectors = await embedQueries(original ? [...queries, original.query] : queries);
+  const originalVector = original && vectors.pop()!;
 
   // Query all variants × selected namespaces in parallel. Scriptures are bilingual
   // (the turn's locked scripture language); TRANSLATED_SOURCES also in that language
   // when it differs from the index language. Study Helps is English-only, regardless
   // of the index language used for the query.
-  const results = await Promise.all(
-    vectors.flatMap((vector) =>
+  const search = async (source: SourceType, vector: number[], sourceLanguage: LessonLanguage, limit = topK) =>
+    (await queryVectors(source, vector, limit, { language: { $eq: sourceLanguage } })).map((match) =>
+      toChunk(source, sourceLanguage, match)
+    );
+  const [translated, ...results] = await Promise.all([
+    // An extra on top of the English handbook: if it fails, the search goes on without it.
+    original && originalVector
+      ? search("handbook", originalVector, original.language, useRerank ? TRANSLATED_HANDBOOK_CANDIDATES : topK).catch((error): SourceChunk[] => {
+          console.error(`Handbook search in ${original.language} failed; keeping the English handbook`, error);
+          return [];
+        })
+      : [],
+    ...vectors.flatMap((vector) =>
       sources.flatMap((source) => {
         const languages =
           source === "scriptures"
@@ -457,21 +497,29 @@ export async function retrieve(
               : TRANSLATED_SOURCES.has(source)
                 ? [...new Set([scriptureLanguage, language])]
                 : [language];
-        return languages.map((sourceLanguage) =>
-          queryVectors(source, vector, topK, { language: { $eq: sourceLanguage } }).then(
-            (matches) => matches.map((match): SourceChunk => toChunk(source, sourceLanguage, match))
-          )
-        );
+        return languages.map((sourceLanguage) => search(source, vector, sourceLanguage));
       })
-    )
-  );
+    ),
+  ]);
 
-  const deduped = preferTranslation(mergeChunks(results.flat()), scriptureLanguage);
+  const withHandbook = (handbook: SourceChunk[]) =>
+    preferTranslatedHandbook(preferTranslation(mergeChunks([...results.flat(), ...handbook]), scriptureLanguage));
+  const deduped = withHandbook(translated);
 
   // Cross-encoder rerank (flag-gated): scores every candidate against the query
   // directly, calibrating relevance across namespaces/languages. Primary sort
   // signal when enabled; the topic/entity boost below is a small secondary nudge.
-  const reranked = useRerank ? await rerankChunks(query, deduped) : deduped;
+  // The translated handbook is scored against the question in its own language.
+  const inOriginal = (c: SourceChunk) => c.source === "handbook" && c.language === original?.language;
+  let reranked = deduped;
+  if (useRerank && deduped.length > 1) {
+    const [others, handbook] = await Promise.all([
+      rerankChunks(query, deduped.filter((c) => !inOriginal(c))),
+      rerankChunks(original?.query ?? query, deduped.filter(inOriginal)),
+    ]);
+    // Reranker and vector scores are on different scales: if one request failed, use neither, as with rerank off.
+    reranked = others && handbook ? [...others, ...handbook] : withHandbook(translated.slice(0, topK));
+  }
 
   // Light lexical nudge: bump chunks whose enriched topics/entities match query terms.
   const queryTokens = new Set(tokenizeForBoost(query));

@@ -14,7 +14,7 @@ export type SourceType =
   | "gospel_history"
   | "gospel_youth";
 export type CorpusLanguage = "ita" | "eng";
-/** "Come, Follow Me" lessons are also in Spanish; the rest of the corpus is not. */
+/** "Come, Follow Me" lessons and the General Handbook are also in Spanish; the rest of the corpus is not. */
 export type LessonLanguage = CorpusLanguage | "spa";
 /** A "Come, Follow Me" week as `GET /api/study-lessons` gives it. */
 export interface ManualWeek {

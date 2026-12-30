@@ -16,10 +16,12 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .describe("Free-text query for general topical retrieval across selected sources"),
-  scriptureLanguage: z
-    .enum(["eng", "ita"])
+  language: z.enum(["eng", "ita", "spa"]).describe("Language of the user's question; eng for any other language"),
+  originalQuery: z
+    .string()
+    .optional()
     .describe(
-      "Indexed scripture language matching the user's original prompt: ita for Italian, eng for English or unsupported languages"
+      "With language ita or spa, always: the same query in that language, in the Church's own terms. It searches the General Handbook, which is also in Italian and Spanish"
     ),
   topK: z
     .number()
@@ -87,10 +89,10 @@ export function createSemanticSearchTool({
   return tool({
     description: `Run a general semantic search across the user's selected LDS sources. Pass the query in ${corpusLanguage}; translate it yourself from the user's language while preserving names and scripture references. Use this when the question is topical and does not target a specific scripture reference or conference talk. Returns ranked chunks with the code to cite each by.`,
     inputSchema,
-    execute: async ({ query, scriptureLanguage, topK, sources }) => {
+    execute: async ({ query, language: questionLanguage, originalQuery, topK, sources }) => {
       const startedAt = Date.now();
       const effectiveScriptureLanguage =
-        context.resolveScriptureLanguage(scriptureLanguage);
+        context.resolveScriptureLanguage(questionLanguage === "ita" ? "ita" : "eng");
       const effectiveTopK = topK ?? defaultTopK;
       const requestedSources = sources && sources.length > 0 ? sources : defaultSources;
       const filteredSources = requestedSources.filter((source) => allowedSources.has(source));
@@ -107,6 +109,7 @@ export function createSemanticSearchTool({
         topK: effectiveTopK,
         language,
         scriptureLanguage: effectiveScriptureLanguage,
+        original: { language: questionLanguage, query: originalQuery?.trim() || query },
       });
 
       // Scripture hits become the exact verse window from the table (whole, numbered).

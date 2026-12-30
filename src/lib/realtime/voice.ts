@@ -18,7 +18,12 @@ const semanticSearchInput = z.object({
     .min(1)
     .max(500)
     .describe("Search query written in English (the index language), keeping names and scripture references"),
-  language: z.enum(["eng", "ita"]).describe("Scripture language: ita if the user speaks Italian, eng for anything else"),
+  language: z.enum(["eng", "ita", "spa"]).describe("Language the user speaks; eng for any other language"),
+  originalQuery: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("With language ita or spa, always: the same query in that language, to search the General Handbook"),
 });
 
 export const voiceTools = { semantic_search: tool({
@@ -39,13 +44,14 @@ const toSpeechResult = (c: SourceChunk) => ({
 
 /** Runs the voice `semantic_search` tool. Throws a ZodError on bad input. */
 export async function runVoiceSemanticSearch(input: unknown) {
-  const { query, language } = semanticSearchInput.parse(input);
+  const { query, language, originalQuery } = semanticSearchInput.parse(input);
   const { chunks } = await runSemanticRetrieval({
     query,
     sources: ALL_SOURCES,
     topK: TOP_K,
     language: getIndexLanguage(),
-    scriptureLanguage: language,
+    scriptureLanguage: language === "ita" ? "ita" : "eng",
+    original: { language, query: originalQuery?.trim() || query },
   });
   return { results: chunks.slice(0, TOP_K).map(toSpeechResult) };
 }
