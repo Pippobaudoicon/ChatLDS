@@ -217,13 +217,12 @@ async function loadConversationMemoryInput({
     const storedMessages = messagesPerConversation[index];
     if (storedMessages.length === 0) continue;
 
-    const orderedMessages = storedMessages.reverse();
-    messagesIncluded += orderedMessages.length;
+    messagesIncluded += storedMessages.length;
     sections.push([
       `Conversation: ${conversation.title || "Untitled conversation"}`,
       `Language: ${conversation.language}`,
       `Updated: ${conversation.updatedAt.toISOString()}`,
-      formatMessagesForMemory(orderedMessages),
+      formatMessagesForMemory(storedMessages),
     ].join("\n"));
   }
 
@@ -286,7 +285,7 @@ export async function refreshPeriodSummary(
     `Period: ${since.toISOString()} to ${periodEnd.toISOString()}`,
     "Existing rollup:",
     existing?.summary || "(none)",
-    "Recent conversations in this period (the user's questions only):",
+    "Recent conversations in this period (the user's questions only; newest first, both chats and the questions in each):",
     input.sections.join("\n\n---\n\n"),
   ].join("\n\n");
 
@@ -568,7 +567,7 @@ export async function refreshRecentConversationMemory({
     "Do not store source text, citations, doctrinal claims, private speculation, or sensitive inferences. Keep this as one ongoing summary, not one note per conversation.",
     "Existing recent-conversations memory:",
     existing?.summary || "(none)",
-    "Recent conversations (the user's questions only):",
+    "Recent conversations (the user's questions only; newest first, both chats and the questions in each):",
     input.sections.join("\n\n---\n\n"),
   ].join("\n\n");
 

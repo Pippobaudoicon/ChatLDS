@@ -10,7 +10,7 @@
 - The cron logs its counts (never user ids).
 - **Memory reads your questions only**: answers are no longer sent to the memory model (cron, manual refresh, rollups), and the
   cron reads up to 20 recent chats instead of 2. The cap per model call is unchanged (8,000 characters), so the cost per call is
-  too; past it, the oldest chats of the list are cut first. The message count on the Memory page now counts questions.
+  too; past it, the oldest chats and, within a chat, the oldest questions are cut first (questions are sent newest first). The message count on the Memory page now counts questions.
 - Weekly and monthly rollups call the model only when there is a chat newer than the saved one (before: every 24 hours), and also
   take the chats no rollup has seen yet, so last week's are not lost for a user processed on a Monday.
 - `CHAT_MEMORY_CRON_USER_LIMIT` is gone. No migration.

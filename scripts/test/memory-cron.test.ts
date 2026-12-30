@@ -131,6 +131,32 @@ void (async () => {
   assert.ok(!prompt.includes("risposta"));
   logged.length = 0;
 
+  // Past the cap the oldest questions fall off: of 40 in one chat, the last ones arrive.
+  const long = drizzle(async (sql) => {
+    if (sql.startsWith("select") && sql.includes('from "rag_conversations"')) {
+      return { rows: [["c1", "t", "ita", "2026-12-29 10:00:00"]] };
+    }
+    if (sql.startsWith("select") && sql.includes('from "rag_messages"')) {
+      // Newest first, as the query asks.
+      return { rows: Array.from({ length: 40 }, (_, i) => [`domanda ${40 - i}.`.padEnd(300, "q")]) };
+    }
+    return { rows: [] };
+  }, { schema });
+  await refreshRecentConversationMemory({
+    clerkUserId: "user_1", force: true, conversationLimit: 20,
+    db: long as unknown as Options["db"],
+    model: new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        prompt = JSON.stringify(options.prompt);
+        throw new Error("no");
+      },
+    }),
+  });
+  assert.ok(prompt.includes("newest first"));
+  assert.ok(prompt.includes("domanda 40.") && prompt.includes("domanda 30."));
+  assert.ok(!prompt.includes("domanda 1.") && !prompt.includes("domanda 10."));
+  logged.length = 0;
+
   // Rollups: a model call only when a chat is newer than the saved one.
   const now = new Date("2026-12-29T03:00:00Z"); // a Tuesday
   let calls = 0;
